@@ -46,7 +46,7 @@ function make(r, level) {
 const PENGUIN = [['#ff9a2e', 'M-.3 0H-.05V-.1H-.3zM.05 0H.3V-.1H.05z'], ['#232a44', oval(0, -.5, .36, .44) + oval(0, -1.02, .27, .26) + 'M-.34-.7L-.56-.3-.36-.24zM.34-.7L.56-.3.36-.24z'], ['#e8453c', 'M-.28-.86H.28V-.72H-.28zM.06-.74H.2L.26-.4H.12z'], ['#3d4768', oval(-.09, -1.12, .09, .05)]];
 const face = (y, z) => 'M' + -.17 * z + ' ' + y + 'a' + .055 * z + ' ' + .055 * z + ' 0 1 0 .001 0zM' + .17 * z + ' ' + y + 'a' + .055 * z + ' ' + .055 * z + ' 0 1 0 .001 0zM' + -.3 * z + ' ' + (y - .16 * z) + 'L' + -.06 * z + ' ' + (y - .05 * z) + 'V' + (y - .01 * z) + 'L' + -.3 * z + ' ' + (y - .1 * z) + 'zM' + .3 * z + ' ' + (y - .16 * z) + 'L' + .06 * z + ' ' + (y - .05 * z) + 'V' + (y - .01 * z) + 'L' + .3 * z + ' ' + (y - .1 * z) + 'z';
 const SNOWMAN = [['#7a5233', 'M-.42-.95L-1-1.35-.96-1.42-.38-1.05zM.42-.95L1-1.35.96-1.42.38-1.05z'], ['#b9cbe6', oval(0, -.46, .58, .5) + oval(0, -1.2, .4, .4)], ['#ffffff', oval(-.04, -.5, .53, .46) + oval(-.03, -1.23, .36, .37)], ['#1d2440', face(-1.3, 1) + oval(0, -.62, .06) + oval(0, -.38, .06)], ['#ff8a2a', 'M-.05-1.24L.05-1.1.3-1.08z']];
-const HAT = [['#232a44', 'M-.42-1.5H.42V-1.6H-.42zM-.27-1.58V-2.05H.27V-1.58z'], ['#e8453c', 'M-.27-1.62H.27V-1.74H-.27z']], ICICLES = [['#8fd3f2', 'M-.4-1.5L-.44-2.05-.2-1.72 0-2.2.2-1.72.44-2.05.4-1.5z']], BARREL = [['#8a5733', 'M-.5 0Q-.68-.6-.5-1.2H.5Q.68-.6.5 0z'], ['#a9713f', 'M-.34 0Q-.46-.6-.34-1.2H.1Q.02-.6.1 0z'], ['#4b5568', 'M-.6-.95H.6V-.82H-.6zM-.6-.36H.6V-.23H-.6z']];
+const TREE = [['#2f7d5c', 'M-1.08 0H1.08L0-1.3zM-.84-.8H.84L0-2.1zM-.6-1.5H.6L0-2.8z']], HAT = [['#232a44', 'M-.42-1.5H.42V-1.6H-.42zM-.27-1.58V-2.05H.27V-1.58z'], ['#e8453c', 'M-.27-1.62H.27V-1.74H-.27z']], ICICLES = [['#8fd3f2', 'M-.4-1.5L-.44-2.05-.2-1.72 0-2.2.2-1.72.44-2.05.4-1.5z']], BARREL = [['#8a5733', 'M-.5 0Q-.68-.6-.5-1.2H.5Q.68-.6.5 0z'], ['#a9713f', 'M-.34 0Q-.46-.6-.34-1.2H.1Q.02-.6.1 0z'], ['#4b5568', 'M-.6-.95H.6V-.82H-.6zM-.6-.36H.6V-.23H-.6z']];
 
 ZOG.add({
   id: 'snowvolley', name: 'Snowvolley', kind: 'Snowball shooter', trying: true, arcade: true, noTime: true, noResume: true, unit: 'slope',
@@ -62,7 +62,7 @@ ZOG.add({
     const big = v => v >= 10000 ? Math.round(v / 1000) + 'k' : Math.ceil(v);
     const paint = sketch(G, W, H, c => {
       const s = G.s; c.fillStyle = '#7db9e8'; c.fillRect(0, 0, W, 4); c.fillStyle = '#f3f9fe'; c.fillRect(0, 2.9, W, H); c.fillStyle = '#e2eef9'; c.beginPath(); { const a = at(-5, -3.5), b = at(5, -3.5), d = at(5, 90), e = at(-5, 90); c.moveTo(a[0], H); c.lineTo(a[0], a[1]); c.lineTo(e[0], e[1]); c.lineTo(d[0], d[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0], H); } c.fill();
-      for (let k = 9; k >= 0; k--) for (const q of [-1, 1]) { const [x, y, e] = at(q * (6.3 + k % 3 * .5), k * 7 + 2 + (q > 0 ? 3 : 0)); c.fillStyle = '#2f7d5c'; c.beginPath(); for (const [a, b] of [[0, .9], [.8, .7], [1.5, .5]]) { c.moveTo(x - b * e * 1.2, y - a * e); c.lineTo(x + b * e * 1.2, y - a * e); c.lineTo(x, y - (a + 1.3) * e); } c.fill(); }
+      for (let k = 9; k >= 0; k--) for (const q of [-1, 1]) { const [x, y, e] = at(q * (6.3 + k % 3 * .5), k * 7 + 2 + (q > 0 ? 3 : 0)); stamp(c, TREE, x, y, e); }
       const L = [...s.o].sort((a, b) => b.z - a.z);
       for (const o of L) {
         const [x, y, e] = at(o.x, o.z), hop = Math.abs(Math.sin(s.t * .13 + o.x)) * .12 * e, wob = o.hurt ? Math.sin(s.t * 2) * .06 * e : 0;

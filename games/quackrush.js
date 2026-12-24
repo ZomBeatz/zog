@@ -1,6 +1,6 @@
 /* Quackrush: lead a crowd of ducklings through the number gates, past the geese and into the Big Goose. */
 {
-const { int, pick, brag, sketch, stamp, svg, oval, caption, road, crowd, live, many } = ZOG;
+const { int, pick, brag, sketch, dot, layer, stamp, svg, oval, caption, road, crowd, live, many } = ZOG;
 /* rows = things on the path, pace = how fast you walk, close = how often both gates look good, loss = how often both are bad, keep = how much of the best possible flock the Big Goose needs. */
 const LV = { easy: { rows: 9, pace: 7.5, close: .25, loss: 0, sway: 0, keep: .4 }, medium: { rows: 13, pace: 8.5, close: .5, loss: .1, sway: .12, keep: .52 }, hard: { rows: 17, pace: 9.5, close: .7, loss: .16, sway: .3, keep: .66 }, expert: { rows: 22, pace: 10.5, close: .85, loss: .2, sway: .45, keep: .8 } };
 const GAP = 11, FIRST = 5, neat = v => { v = Math.max(1, Math.round(v)); return v > 60 ? Math.round(v / 5) * 5 : v; };
@@ -53,11 +53,14 @@ ZOG.add({
   status: (p, s) => s.fight ? 'Charge!' : s.d ? `${many(s.n, 'duckling')}. The Big Goose needs more than ${p.boss}.` : `Drag to steer. Reach the Big Goose with more than ${p.boss} ducklings.`,
   view(G) {
     const { p } = G, W = 10, H = 15.5, at = road(W, 2.6, 12.9, .92, .075), FLOCK = Array.from({ length: 71 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0;
-    const paint = sketch(G, W, H, c => {
-      const s = G.s, quad = (a, b, z0, z1, col) => { const [x0, y0] = at(a, z0), [x1] = at(b, z0), [x2, y2] = at(b, z1), [x3] = at(a, z1); c.fillStyle = col; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x2, y2); c.lineTo(x3, y2); c.fill(); };
+    const quad = (c, a, b, z0, z1, col) => { const [x0, y0] = at(a, z0), [x1] = at(b, z0), [x2, y2] = at(b, z1), [x3] = at(a, z1); c.fillStyle = col; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x2, y2); c.lineTo(x3, y2); c.fill(); };
+    const back = layer(W, H, c => {
       c.fillStyle = '#8fd3f2'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.beginPath(); for (const [x, y, q] of [[1.6, 1.1, .4], [2.2, .95, .5], [2.8, 1.15, .38], [7.6, 1.5, .34], [8.1, 1.35, .42], [8.6, 1.55, .3]]) { c.moveTo(x + q, y); c.arc(x, y, q, 0, 7); } c.fill();
-      c.fillStyle = '#86c96a'; c.fillRect(0, 2.6 + .5, W, H); c.fillStyle = '#6fb554'; c.fillRect(0, 3.1, W, .12); quad(-5, 5, -4, 200, '#f2ddb0');
-      for (let k = Math.ceil(s.d / 6) * 6 - 6; k < s.d + 60; k += 6) { const z = k - s.d; if (z < -3.5) continue; quad(-5, 5, z, z + .5, '#e6cb93'); for (const q of [-7 - k % 5 * .4, 7 + k % 7 * .3]) { const [x, y, e] = at(q, z); c.fillStyle = '#5fa347'; c.beginPath(); c.arc(x, y - .4 * e, .9 * e, 0, 7); c.fill(); if (k % 4 === 0) { c.fillStyle = '#ff8fbd'; c.beginPath(); c.arc(x - .3 * e, y - .7 * e, .16 * e, 0, 7); c.arc(x + .35 * e, y - .4 * e, .16 * e, 0, 7); c.fill(); } } }
+      c.fillStyle = '#86c96a'; c.fillRect(0, 2.6 + .5, W, H); c.fillStyle = '#6fb554'; c.fillRect(0, 3.1, W, .12); quad(c, -5, 5, -4, 200, '#f2ddb0');
+    });
+    const paint = sketch(G, W, H, c => {
+      const s = G.s; back(c);
+      for (let k = Math.ceil(s.d / 6) * 6 - 6; k < s.d + 60; k += 6) { const z = k - s.d; if (z < -3.5) continue; quad(c, -5, 5, z, z + .5, '#e6cb93'); for (const q of [-7 - k % 5 * .4, 7 + k % 7 * .3]) { const [x, y, e] = at(q, z); dot(c, '#5fa347', x, y - .4 * e, .9 * e); if (k % 4 === 0) { dot(c, '#ff8fbd', x - .3 * e, y - .7 * e, .16 * e); dot(c, '#ff8fbd', x + .35 * e, y - .4 * e, .16 * e); } } }
       const boss = p.end - s.d; if (boss < 60 && s.hp > 0) { const z = s.fight ? 3.2 : boss, [x, y, e] = at(0, z), jump = s.fight > 20 ? Math.abs(Math.sin(s.t * .35)) * .25 : 0; c.fillStyle = 'rgba(28,51,18,.25)'; c.beginPath(); c.ellipse(x, y, 2 * e, .4 * e, 0, 0, 7); c.fill(); stamp(c, GOOSE, x, y - jump, 3.3 * e); stamp(c, CROWN, x, y - jump, 3.3 * e); caption(c, s.hp, x, y - 7.6 * e - jump, Math.max(.35, 1.25 * e), '#ffd23f'); }
       for (let i = p.rows.length - 1; i >= s.i; i--) {
         const row = p.rows[i], z = row.at - s.d; if (z > 60) continue; const m = shift(row, s.t + (z > 0 ? 0 : 0));

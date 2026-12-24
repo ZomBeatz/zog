@@ -1,6 +1,6 @@
 /* Tugpin: pull the pins in the right order, so gold reaches the explorer and lava doesn't. */
 {
-const { int, pick, range, guide, brag, flow, sketch, stamp, svg, oval } = ZOG;
+const { int, pick, range, guide, brag, flow, sketch, dot, stamp, svg, oval } = ZOG;
 /* c = chambers in the shaft, side = rooms beside it, luck = how often someone pulling pins at random may win, long = fewest pulls needed. */
 const LV = { easy: { c: 2, side: [1, 2], luck: [.12, .6], long: 2 }, medium: { c: 3, side: [1, 2], luck: [.05, .34], long: 3 }, hard: { c: 3, side: [2, 3], luck: [.012, .16], long: 4 }, expert: { c: 4, side: [2, 3], luck: [.002, .06], long: 5 } };
 const W = 21, L = 7, R = 13, AIR = 0, ROCK = 1, WATER = 2, LAVA = 3, GOLD = 4, ICE = 5;
@@ -75,8 +75,8 @@ ZOG.add({
       const o = now, s = G.s; c.fillStyle = '#7a5233'; c.fillRect(0, 0, W, H); c.fillStyle = '#6a4529'; for (let y = 0; y < H; y += 2) for (let x = (y % 4) / 2; x < W; x += 4) c.fillRect(x + .1, y + .1, 1.8, .8);
       c.fillStyle = '#2c1b12'; first.forEach((k, i) => { if (k !== ROCK) { c.beginPath(); c.rect(i % W - .06, Math.floor(i / W) - .06, 1.12, 1.12); c.fill(); } });
       c.fillStyle = '#4a3120'; c.fillRect(2, H - 1.4, 17, .4);
-      for (const [k, col, r] of [[WATER, '#3aa0e0', .74], [LAVA, '#ff5a1f', .74], [ICE, '#bfe8fa', 0], [GOLD, '#d99a12', .56]]) { c.fillStyle = col; c.beginPath(); o.g.forEach((v, i) => { if (v !== k) return; const x = i % W + .5, y = Math.floor(i / W) + .5; if (r) { c.moveTo(x + r, y); c.arc(x, y, r, 0, 7); } else c.rect(x - .5, y - .5, 1.02, 1.02); }); c.fill(); }
-      c.fillStyle = '#ffd84a'; c.beginPath(); o.g.forEach((v, i) => { if (v === GOLD) { const x = i % W + .5, y = Math.floor(i / W) + .5; c.moveTo(x + .36, y); c.arc(x, y - .06, .36, 0, 7); } }); c.fill();
+      for (const [k, col, r] of [[WATER, '#3aa0e0', .74], [LAVA, '#ff5a1f', .74], [ICE, '#bfe8fa', 0], [GOLD, '#d99a12', .56]]) { c.fillStyle = col; o.g.forEach((v, i) => { if (v !== k) return; const x = i % W + .5, y = Math.floor(i / W) + .5; if (r) dot(c, col, x, y, r); else c.fillRect(x - .5, y - .5, 1.02, 1.02); }); }
+      o.g.forEach((v, i) => { if (v === GOLD) dot(c, '#ffd84a', i % W + .5, Math.floor(i / W) + .44, .36); });
       c.fillStyle = 'rgba(255,214,120,.85)'; c.beginPath(); o.g.forEach((v, i) => { if (v === LAVA && (i * 7 + (o.t >> 3)) % 5 === 0) { const x = i % W + .5, y = Math.floor(i / W) + .4; c.moveTo(x + .22, y); c.arc(x, y, .22, 0, 7); } }); c.fill();
       c.fillStyle = 'rgba(255,255,255,.4)'; o.g.forEach((v, i) => { if (v === ICE && i % 3 === 0) c.fillRect(i % W + .2, Math.floor(i / W) + .2, .5, .16); });
       const win = good(p, o), sad = !win; stamp(c, o.burnt ? SOOT : man(sad), 10.5, H - 1.4, 1.22);

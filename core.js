@@ -124,15 +124,43 @@ var ZOG = (function () {
   }
   /* Pictures as lists of [color, path], for both canvas and SVG. */
   const PATHS = new Map(), path = d => { let q = PATHS.get(d); if (!q) PATHS.set(d, q = new Path2D(d)); return q; };
-  const stamp = (c, art, x, y, z, flip, turn) => { c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); for (const [col, d] of art) { c.fillStyle = col; c.fill(path(d)); } c.restore(); };
+  /* Drawing shapes afresh sixty times a second is slow, so each picture is drawn once at about the right size and then copied. */
+  let shelf = new Map(), stored = 0; const boxes = new Map();
+  /** Draw a picture with its middle at x y and size z. box is [left, top, width, height] in its own units, and draw(c) makes it the first time. */
+  function sprite(c, key, box, x, y, z, draw, flip, turn) {
+    const px = c.getTransform().a * z, b = Math.ceil(Math.log2(Math.max(4, px)) * 2) / 2, id = key + '@' + b; let q = shelf.get(id);
+    if (!q) {
+      const e = 2 ** b, w = Math.ceil(box[2] * e) + 2, h = Math.ceil(box[3] * e) + 2; if (stored > 12e6) { shelf = new Map(); stored = 0; } stored += w * h; q = document.createElement('canvas'); q.width = w; q.height = h;
+      const k = q.getContext('2d'); k.lineCap = k.lineJoin = 'round'; k.setTransform(e, 0, 0, e, 1 - box[0] * e, 1 - box[1] * e); draw(k); q.e = e; shelf.set(id, q);
+    }
+    const e = q.e, X = box[0] - 1 / e, Y = box[1] - 1 / e; if (!flip && !turn) { c.drawImage(q, x + X * z, y + Y * z, q.width / e * z, q.height / e * z); return; }
+    c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); c.drawImage(q, X, Y, q.width / e, q.height / e); c.restore();
+  }
+  /** How much room a picture made of paths takes up. */
+  function bounds(art) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('style', 'position:absolute;width:0;height:0;visibility:hidden'); s.innerHTML = `<g>${svg(art)}</g>`; document.body.append(s); const b = s.firstChild.getBBox(); s.remove(); return [b.x, b.y, b.width, b.height];
+  }
+  function stamp(c, art, x, y, z, flip, turn) {
+    let q = boxes.get(art); if (!q) boxes.set(art, q = { key: 'art' + boxes.size, box: bounds(art) }); const draw = k => { for (const [col, d] of art) { k.fillStyle = col; k.fill(path(d)); } };
+    if (c.getTransform().a * z < 220) return sprite(c, q.key, q.box, x, y, z, draw, flip, turn); c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); draw(c); c.restore(); // very big ones are rare, so just draw them
+  }
+  /** A round blob of one color. */
+  const dot = (c, col, x, y, r) => sprite(c, 'dot' + col, [-1, -1, 2, 2], x, y, r, k => { k.fillStyle = col; k.beginPath(); k.arc(0, 0, 1, 0, 7); k.fill(); });
+  /** A picture as big as the board that only changes now and then. fill(c) draws it when it's new, or when its size or stamp changes. */
+  function layer(w, h, fill) { const q = document.createElement('canvas'), k = q.getContext('2d'); let was = ''; return (c, tag = '', more) => { const id = c.canvas.width + '|' + c.canvas.height + '|' + tag; if (id !== was) { was = id; q.width = c.canvas.width; q.height = c.canvas.height; const e = q.width / w; k.setTransform(e, 0, 0, e, 0, 0); k.lineCap = k.lineJoin = 'round'; fill(k); } if (more) more(k); c.drawImage(q, 0, 0, w, h); }; }
   const svg = art => art.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
   const oval = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0z`;
-  /** Bold text with an outline, so it reads on anything. */
-  const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => { c.font = `800 ${size}px Roboto,system-ui,sans-serif`; c.textAlign = side; c.textBaseline = 'alphabetic'; y += size * .36; if (edge) { c.strokeStyle = edge; c.lineWidth = size * .22; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y); };
+  /** Bold text with an outline, so it reads on anything. Built from ready-made letters, since the numbers change all the time. */
+  const FACE = '800 1px Roboto,system-ui,sans-serif', wide = new Map(), ruler = () => ruler.c || (ruler.c = document.createElement('canvas').getContext('2d'));
+  const breadth = ch => { let v = wide.get(ch); if (v === undefined) { const c = ruler(); c.font = FACE.replace('1px', '100px'); wide.set(ch, v = c.measureText(ch).width / 100); } return v; };
+  const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => {
+    const L = [...String(t)], W = L.reduce((n, ch) => n + breadth(ch), 0) * size, x0 = side === 'center' ? x - W / 2 : x, base = y + size * .36;
+    for (const line of edge ? [edge, null] : [null]) { let at = x0; for (const ch of L) { const v = breadth(ch); if (ch !== ' ') sprite(c, ch + (line || col) + (line ? 'o' : ''), [-.15, -1.05, v + .3, 1.45], at, base, size, k => { k.scale(.01, .01); k.font = FACE.replace('1px', '100px'); if (line) { k.strokeStyle = line; k.lineWidth = 22; k.strokeText(ch, 0, 0); } else { k.fillStyle = col; k.fillText(ch, 0, 0); } }); at += v * size; } }
+  };
   /** A road running away from you: turns a spot on it (x across, z ahead) into [x, y, size] on the board. */
   const road = (w, top, base, near, deep) => (x, z) => { const k = 1 / (1 + Math.max(-4, z) * deep); return [w / 2 + x * near * k, top + (base - top) * k, k * near]; };
   /** A crowd standing in a loose spiral, back row first: [across, ahead]. */
   const crowd = n => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = Math.sqrt(i) * .42; return [Math.cos(a) * q, Math.sin(a) * q]; }).sort((a, b) => b[1] - a[1]);
-  return { road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

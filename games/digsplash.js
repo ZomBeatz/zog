@@ -1,6 +1,6 @@
 /* Digsplash: dig a way through the sand so the water reaches a stranded fish. */
 {
-const { int, range, brag, flow, sketch, stamp, svg, oval, caption, live } = ZOG;
+const { int, range, brag, flow, sketch, dot, layer, stamp, svg, oval, caption, live } = ZOG;
 /* rocks and lava = how many of each, tub = size of the spring, slack = how much more digging you get than a careful digger needs. */
 const LV = { easy: { rocks: 4, shelves: 0, lava: 0, tub: [10, 5], slack: 2.4 }, medium: { rocks: 4, shelves: 1, lava: 2, tub: [10, 5], slack: 2 }, hard: { rocks: 4, shelves: 2, lava: 4, tub: [9, 5], slack: 1.7 }, expert: { rocks: 3, shelves: 3, lava: 5, tub: [8, 5], slack: 1.45 } };
 const W = 24, H = 34, AIR = 0, ROCK = 1, WATER = 2, LAVA = 3, EARTH = 6, DEEP = 5, TW = 6, RIM = H - 7;
@@ -53,14 +53,16 @@ ZOG.add({
   make, start, won, extra: (p, s) => `${Math.round(s.dig / p.dig * 100)}% of your spade left. ${brag(p)}`, lost: (p, s) => !won(p, s) && s.end, clock: (p, s) => `${Math.min(100, Math.floor(s.in / p.need * 100))}%`,
   status: (p, s) => s.dig <= 0 ? 'No digging left. Cross your fingers!' : s.t ? s.in ? `${p.need - s.in > 0 ? 'Keep it coming!' : 'Made it!'}` : 'Lead the water down to the tank.' : 'Drag through the sand to dig a tunnel from the water to the fish.',
   view(G) {
-    const { p } = G, seed = p.tank * 31 + p.dig; let last = null, said = -1, clock = 0, bob = 0;
+    const { p } = G, seed = p.tank * 31 + p.dig; let last = null, said = -1, clock = 0, bob = 0, fresh = 0, seen = null;
     const grains = range(150).map(i => [(i * 37 + seed) % (W * 10) / 10, (i * 91 + seed * 3) % (H * 10) / 10, i % 3]);
+    let dug = null; const hole = (c, i) => { const x = i % W, y = (i - x) / W; c.beginPath(); c.roundRect(x - .14, y - .14, 1.28, 1.28, .4); c.fill(); };
+    const sand = layer(W, H, c => { dug = new Uint8Array(W * H); c.fillStyle = '#e5b565'; c.fillRect(0, 0, W, H); for (const [x, y, k] of grains) { c.fillStyle = ['#d49f4c', '#f2cb84', '#c98f3c'][k]; c.fillRect(x, y, .28, .28); } });
+    const stone = layer(W, H, c => p.rocks.forEach(([x, y, w, h]) => { c.fillStyle = '#75675a'; c.beginPath(); c.roundRect(x, y, w, h, .45); c.fill(); c.fillStyle = '#96877a'; c.beginPath(); c.roundRect(x, y, w, h - .3, .45); c.fill(); }));
     const paint = sketch(G, W, H, c => {
-      const g = G.s.g, dots = (k, col, r) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < g.length; i++) if (g[i] === k) { const x = i % W + .5, y = (i - i % W) / W + .5; c.moveTo(x + r, y); c.arc(x, y, r, 0, 7); } c.fill(); };
-      c.fillStyle = '#e5b565'; c.fillRect(0, 0, W, H); for (const [x, y, k] of grains) { c.fillStyle = ['#d49f4c', '#f2cb84', '#c98f3c'][k]; c.fillRect(x, y, .28, .28); }
-      c.fillStyle = '#9c6a30'; c.beginPath(); for (let i = 0; i < g.length; i++) if (g[i] !== EARTH && g[i] !== ROCK) { const x = i % W, y = (i - x) / W; c.roundRect(x - .14, y - .14, 1.28, 1.28, .4); } c.fill();
+      const g = G.s.g, dots = (k, col, r) => { for (let i = 0; i < g.length; i++) if (g[i] === k) dot(c, col, i % W + .5, (i - i % W) / W + .5, r); };
+      sand(c, fresh, k => { k.fillStyle = '#9c6a30'; for (let i = 0; i < g.length; i++) if (g[i] !== EARTH && g[i] !== ROCK && !dug[i]) { dug[i] = 1; hole(k, i); } });
       dots(WATER, '#3aa0e0', .74); dots(LAVA, '#ff5a1f', .74); c.fillStyle = 'rgba(255,214,120,.85)'; c.beginPath(); for (let i = 0; i < g.length; i++) if (g[i] === LAVA && (i * 7 + Math.floor(bob * 3)) % 5 === 0) { const x = i % W + .5, y = (i - i % W) / W + .45; c.moveTo(x + .22, y); c.arc(x, y, .22, 0, 7); } c.fill();
-      p.rocks.forEach(([x, y, w, h]) => { c.fillStyle = '#75675a'; c.beginPath(); c.roundRect(x, y, w, h, .45); c.fill(); c.fillStyle = '#96877a'; c.beginPath(); c.roundRect(x, y, w, h - .3, .45); c.fill(); });
+      stone(c);
       const x = p.tank, up = RIM + DEEP - G.s.in / TW, happy = G.s.in > 5; c.fillStyle = '#6b8ea3'; c.fillRect(x - 1, RIM - 1, .7, DEEP + 2); c.fillRect(x + TW + .3, RIM - 1, .7, DEEP + 2); c.fillRect(x - 1, RIM + DEEP, TW + 2, 1); c.fillStyle = '#fff'; const line = RIM + DEEP - p.need / TW; for (let q = 0; q < 6; q++) c.fillRect(x + q + .2, line - .08, .6, .16);
       stamp(c, FISH(happy), x + TW / 2 + (happy ? Math.sin(bob * 2) * .6 : 0), happy ? Math.max(RIM + 1, up + 1.1) : RIM + DEEP - .75, 1.05, false, happy ? 0 : .12 + Math.sin(bob * 11) * .1);
       const f = Math.max(0, G.s.dig / p.dig); c.fillStyle = '#5b3a17'; c.beginPath(); c.roundRect(1, .45, W - 2, 1.1, .55); c.fill(); if (f > 0) { c.fillStyle = f < .2 ? '#e8453c' : '#ffe27a'; c.beginPath(); c.roundRect(1.15, .6, Math.max(.8, (W - 2.3) * f), .8, .4); c.fill(); }
@@ -72,7 +74,7 @@ ZOG.add({
     const run = live(G, step, () => paint());
     const spade = (x, y) => { const s = G.s; if (s.dig <= 0) return; s.dig -= dig(s.g, x, y, s.dig); s.calm = 0; };
     return {
-      w: W, h: H, step, draw() { paint(); },
+      w: W, h: H, step, draw() { if (G.s !== seen) { seen = G.s; fresh++; } paint(); }, // a new game means fresh sand
       drag(x, y, x0, y0, first) { run.begin(); run.going = true; if (first) last = [x0, y0]; if (!last) last = [x, y]; const [a, b] = last, n = Math.max(1, Math.ceil(Math.max(Math.abs(x - a), Math.abs(y - b)) * 1.5)); for (let q = 1; q <= n; q++) spade(a + (x - a) * q / n, b + (y - b) * q / n); last = [x, y]; return true; },
       drop() { last = null; }, tap(x, y) { run.begin(); spade(x, y); }
     };

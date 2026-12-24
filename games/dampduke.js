@@ -1,6 +1,6 @@
 /* Dampduke: match tiles to work the pump before the water reaches the duke's chin. */
 {
-const { int, range, brag, sketch, stamp, svg, oval, caption, path, live, HUES, MARKS } = ZOG;
+const { int, range, brag, sketch, sprite, layer, stamp, svg, oval, caption, path, live, HUES, MARKS } = ZOG;
 /* kinds = different tiles, goals = how many of each wanted tile, slack = time you get compared with a steady player. */
 const LV = { easy: { kinds: 5, goals: [14, 14], slack: 2.1 }, medium: { kinds: 5, goals: [18, 18, 14], slack: 1.65 }, hard: { kinds: 6, goals: [20, 18, 16], slack: 1.35 }, expert: { kinds: 6, goals: [26, 24, 22], slack: 1.2 } };
 const N = 7, TINT = [0, 1, 2, 3, 4, 5], LINE = 8, POST = 16, BOMB = 24, kind = v => v & 7, xy = i => [i % N, Math.floor(i / N)];
@@ -63,19 +63,19 @@ ZOG.add({
   status: (p, s) => !s.t ? 'Swap tiles to line up three. Collect the ones shown at the top.' : s.stirred ? 'No moves left, so the tiles were mixed up.' : s.water > .75 ? 'It\'s at his collar! Hurry!' : s.water > .4 ? 'The duke would like you to know his socks are wet.' : 'Collect the tiles shown at the top.',
   view(G) {
     const { p } = G, W = 10, TOP = 5.5, C = W / N, H = TOP + W; let said = '', clock = 0, sel = -1, moved = false, shown = G.s.water;
-    const tile = (c, v, x, y, z = 1, glow) => {
+    const tile = (c, v, x, y, z = 1, glow) => sprite(c, 'tile' + v + (glow ? 'g' : ''), [-.8, -.8, 1.6, 1.6], x, y, z, c => face(c, v, 0, 0, 1, glow)), face = (c, v, x, y, z, glow) => {
       const q = C * .46 * z, k = kind(v), sp = v & 24; c.fillStyle = glow ? '#fff' : 'rgba(0,0,0,.25)'; c.beginPath(); c.roundRect(x - q - (glow ? .07 : 0), y - q + (glow ? -.07 : .06), q * 2 + (glow ? .14 : 0), q * 2 + (glow ? .14 : 0), .3 * z); c.fill(); c.fillStyle = HUES[TINT[k]]; c.beginPath(); c.roundRect(x - q, y - q, q * 2, q * 2, .28 * z); c.fill(); c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.roundRect(x - q + .1, y - q + .08, q * 2 - .2, q * .7, .2 * z); c.fill();
       if (sp === LINE || sp === POST) { c.fillStyle = 'rgba(255,255,255,.9)'; for (const e of [-.36, .36]) if (sp === LINE) c.fillRect(x - q, y + e * z - .07, q * 2, .14); else c.fillRect(x + e * z - .07, y - q, .14, q * 2); } if (sp === BOMB) { c.fillStyle = '#1b1430'; c.beginPath(); c.arc(x, y, q * .86, 0, 7); c.fill(); }
       c.save(); c.translate(x, y); c.scale(.8 * z, .8 * z); c.fillStyle = sp === BOMB ? HUES[TINT[k]] : '#fff'; c.strokeStyle = 'rgba(27,20,48,.55)'; c.lineWidth = .07; const d = path(MARKS[k]); c.stroke(d); c.fill(d); c.restore();
     };
+    const back = layer(W, H, c => { c.fillStyle = '#8a6bb8'; c.fillRect(0, 0, W, TOP); c.fillStyle = '#7d5eab'; for (let y = 0; y < 6; y++) for (let x = -1; x < 6; x++) c.fillRect(x * 2 + y % 2 + .04, y + .04, 1.92, .92); for (let i = 0; i < N * N; i++) { c.fillStyle = (i + Math.floor(i / N)) % 2 ? '#3a2659' : '#352252'; const [x, y] = xy(i); c.fillRect(x * C, TOP + y * C, C + .02, C + .02); } });
     const paint = sketch(G, W, H, c => {
-      const s = G.s, dry = won(p, s); shown += ((dry ? 0 : s.water) - shown) * (dry ? .04 : .3); c.fillStyle = '#8a6bb8'; c.fillRect(0, 0, W, TOP); c.fillStyle = '#7d5eab'; for (let y = 0; y < 6; y++) for (let x = -1; x < 6; x++) c.fillRect(x * 2 + y % 2 + .04, y + .04, 1.92, .92);
+      const s = G.s, dry = won(p, s); shown += ((dry ? 0 : s.water) - shown) * (dry ? .04 : .3); back(c);
       c.fillStyle = '#6fc3f0'; if (!dry) { c.beginPath(); c.moveTo(8.7, 1.75); c.quadraticCurveTo(7.9, 1.9, 7.75 + Math.sin(s.t * .3) * .05, TOP); c.lineTo(8.8, TOP); c.quadraticCurveTo(8.7, 3, 8.95, 2.3); c.fill(); } c.fillStyle = '#7c869c'; c.fillRect(8.9, 1.6, 1.2, .9); c.fillStyle = '#5d667a'; c.fillRect(8.6, 1.45, .4, 1.2);
       const scared = dry ? 0 : s.water > .7 ? 2 : s.water > .35 ? 1 : 0, shake = scared === 2 ? Math.sin(s.t * .9) * .05 : 0; stamp(c, DUKE, 5 + shake, TOP - .1, 1.02); stamp(c, MOOD[scared], 5 + shake, TOP - .1, 1.02);
       const lift = TOP - shown * 2.75; c.fillStyle = 'rgba(42,140,210,.68)'; c.beginPath(); c.moveTo(0, TOP); c.lineTo(0, lift); for (let x = 0; x <= 10; x += .5) c.lineTo(x, lift + Math.sin(x * 1.7 + s.t * .07) * .07); c.lineTo(10, TOP); c.fill(); c.fillStyle = 'rgba(255,255,255,.75)'; for (let x = 0; x < 10; x += .5) c.fillRect(x, lift + Math.sin(x * 1.7 + s.t * .07) * .07 - .03, .5, .07);
       p.want.forEach(([k], i) => { const y = .85 + i * 1.35, n = s.want[i][1]; c.fillStyle = 'rgba(44,27,69,.8)'; c.beginPath(); c.roundRect(.2, y - .6, 2.75, 1.2, .35); c.fill(); tile(c, k, .92, y, .72); if (n) caption(c, n, 2.12, y, .8, '#fff', null); else { c.strokeStyle = '#8ff0a4'; c.lineWidth = .16; c.beginPath(); c.moveTo(1.8, y); c.lineTo(2.05, y + .25); c.lineTo(2.5, y - .28); c.stroke(); } });
-      c.fillStyle = '#2c1b45'; c.fillRect(0, TOP, W, W); c.save(); c.beginPath(); c.rect(0, TOP, W, W); c.clip(); const tip = s.idle > 300 && !G.won ? best(s) : null;
-      for (let i = 0; i < N * N; i++) { c.fillStyle = (i + Math.floor(i / N)) % 2 ? '#3a2659' : '#352252'; const [x, y] = xy(i); c.fillRect(x * C, TOP + y * C, C, C); }
+      c.save(); c.beginPath(); c.rect(0, TOP, W, W); c.clip(); const tip = s.idle > 300 && !G.won ? best(s) : null;
       const lit = tip && Math.sin(s.idle * .12) > 0 ? tip : []; for (let i = 0; i < N * N; i++) {
         let [x, y] = xy(i), z = 1; y -= s.off[i]; if (s.swap && (i === s.swap.a || i === s.swap.b)) { const o = xy(i === s.swap.a ? s.swap.b : s.swap.a), m = s.swap, f = m.ok ? m.t / 8 : m.t < 8 ? m.t / 16 : (16 - m.t) / 16; x += (o[0] - x) * f; y += (o[1] - y) * f; }
         if (s.pop && s.pop.gone.includes(i)) z = Math.max(0, 1 - s.pop.t / 12) * 1.08; if (z > 0 && s.g[i] >= 0) tile(c, s.g[i], (x + .5) * C, TOP + (y + .5) * C, z, i === sel || lit.includes(i));
