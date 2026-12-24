@@ -163,7 +163,7 @@ function menu(g) {
   const R = rec(g);
   for (const [lv, L] of Object.entries(g.levels)) {
     const b = document.createElement('button'), on = live(g, lv);
-    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && R.peak ? ' · ' + L.best(R.peak) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${numOf(g, lv)}</span>`;
+    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${numOf(g, lv)}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`);
     b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
     $('levels').append(b);
@@ -217,7 +217,7 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[lv], kept = D ? D.games[d] : L.stages ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1;
-  $('title').textContent = `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + ' ' + p.num}`;
+  $('title').textContent = L.solo ? L.name : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + ' ' + p.num}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; el.innerHTML = ''; $('pad').innerHTML = '';
   G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
@@ -253,7 +253,7 @@ function draw() {
 }
 const clock = () => G.g.clock ? G.g.clock(G.p, G.s) : time(G.secs);
 function store() {
-  if (!G || G.won) return;
+  if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
   if (G.D) { if (G.D.day === G.day) G.D.games[G.d] = { s: G.s, secs: G.secs }; } else rec(G.g).games[G.lv] = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs };
   save();
 }

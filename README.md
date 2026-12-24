@@ -22,6 +22,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Batwatch:** keep track of a few bats in a flock that all look the same
 - **Belltoll:** play back longer and longer bell tunes, forwards and backwards
 - **Brewswitch:** sort ingredients while the rule keeps changing
+- **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
