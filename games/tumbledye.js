@@ -95,6 +95,7 @@ ZOG.add({
     el.innerHTML = `<svg viewBox="0 0 ${w} ${h}"><g class="floor"></g><g class="block"></g></svg>`;
     const floor = el.querySelector('.floor'), block = el.querySelector('.block');
     pad.innerHTML = '<svg viewBox="0 0 150 66" style="height:78px;margin:auto" aria-hidden="true"></svg>';
+    const net = pad.firstChild; // kept, as a roll can finish after leaving the game
     let shown = null, frame = 0;
     const blob = (x, y) => `<path transform="translate(${X(x + .5, 0)} ${Yy(y + .5, 0)}) scale(1 ${Y})" d="M-.36-.02C-.38-.25-.17-.36.02-.33S.39-.24.36.03.23.37 0 .34-.34.2-.36-.02z" fill="${PINK}"/><ellipse cx="${X(x + .38, 0)}" cy="${Yy(y + .36, 0)}" rx=".07" ry=".035" fill="#ff8db4"/>`;
     function drawFloor(m, aim) {
@@ -127,7 +128,7 @@ ZOG.add({
     }
     function drawNet(sides) {
       const at = [[92, 23, 'under'], [44, 23, 'top'], [44, 1], [44, 45], [66, 23], [22, 23]];
-      pad.firstChild.innerHTML = at.map(([x, y], k) => `<rect x="${x}" y="${y}" width="20" height="20" rx="3" fill="${(sides >> k) & 1 ? PINK : WOOD}" stroke="#3d0f22" stroke-width="1.5"/>`).join('') +
+      net.innerHTML = at.map(([x, y], k) => `<rect x="${x}" y="${y}" width="20" height="20" rx="3" fill="${(sides >> k) & 1 ? PINK : WOOD}" stroke="#3d0f22" stroke-width="1.5"/>`).join('') +
         '<text x="54" y="37" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" stroke="#3d0f22" stroke-width="2" paint-order="stroke">top</text><text x="116" y="37" font-size="11" fill="#3d0f22">under</text>';
     }
     const move = d => { const t = near[G.s.at][d]; if (t < 0) return; G.commit(s => { const q = roll(near, K, s.at, s.m, d); s.at = q[0]; s.m = q[1]; s.rolls++; }); };
