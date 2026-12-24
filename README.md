@@ -19,6 +19,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Gravegulp:** steer a hungry grave that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Hauntback:** dual n-back memory training in a haunted house
+- **Batwatch:** keep track of a few bats in a flock that all look the same
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 

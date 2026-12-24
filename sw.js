@@ -1,6 +1,6 @@
 // Saves every game on the device so ZOG opens with no connection.
-const CACHE = 'zog-39192fd3f5';
-const FILES = ["./", "index.html", "core.js", "words.js", "zog.js", "zog.css", "WORDS-LICENSE.txt", "games/emberlot.js", "games/tallymark.js", "games/tumbledye.js", "games/marshwalk.js", "games/foglight.js", "games/rootwork.js", "games/molehush.js", "games/vaultword.js", "games/skyspell.js", "games/stitchery.js", "games/tombstack.js", "games/slimeslide.js", "games/gravegulp.js", "games/hordeline.js", "games/hauntback.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const CACHE = 'zog-dfd1269111';
+const FILES = ["./", "index.html", "core.js", "words.js", "zog.js", "zog.css", "WORDS-LICENSE.txt", "games/emberlot.js", "games/tallymark.js", "games/tumbledye.js", "games/marshwalk.js", "games/foglight.js", "games/rootwork.js", "games/molehush.js", "games/vaultword.js", "games/skyspell.js", "games/stitchery.js", "games/tombstack.js", "games/slimeslide.js", "games/gravegulp.js", "games/hordeline.js", "games/hauntback.js", "games/batwatch.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

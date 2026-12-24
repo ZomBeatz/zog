@@ -40,7 +40,7 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback']; // fixed order: changing it changes every day's draw, so raise DRAW too
-const STEPS = ['easy', 'medium', 'hard'], DRAW = 2;
+const STEPS = ['easy', 'medium', 'hard'], DRAW = 2; // games marked `trying` are new and stay out of the draw until they're here for good
 /* Each era deals its own set of games, so a new game can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day. */
 const DEALT = {}, ERAS = [{ n: 14, from: 1486 * 14 }, { n: 15, from: 1487 * 14 }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
@@ -163,7 +163,7 @@ function menu(g) {
   const R = rec(g);
   for (const [lv, L] of Object.entries(g.levels)) {
     const b = document.createElement('button'), on = live(g, lv);
-    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${numOf(g, lv)}</span>`;
+    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && R.peak ? ' · ' + L.best(R.peak) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${numOf(g, lv)}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`);
     b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
     $('levels').append(b);
