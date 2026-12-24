@@ -1,0 +1,95 @@
+/* Honkout: get the ice cream van out of a jammed beach car park. Cars only roll forward and back. */
+{
+const { int, range, HUES, guide, brag } = ZOG;
+const N = 6, ROW = 2, LV = { easy: { cars: [6, 8], best: [4, 9] }, medium: { cars: [8, 11], best: [9, 14] }, hard: { cars: [10, 12], best: [15, 21] }, expert: { cars: [10, 13], best: [22, 70] } };
+/* A car is [upright, lane, length]. Its place along the lane is what changes. Car 0 is the van, lying in ROW and leaving on the right. */
+const grid = (C, o) => { const g = new Int8Array(N * N).fill(-1); C.forEach(([v, l, n], i) => { for (let k = 0; k < n; k++) g[v ? (o[i] + k) * N + l : l * N + o[i] + k] = i; }); return g; };
+/** How far car i can roll back and forward from here. */
+function reach(C, o, i, g = grid(C, o)) {
+  const [v, l, n] = C[i], at = k => g[v ? k * N + l : l * N + k]; let a = o[i], b = o[i];
+  while (a > 0 && at(a - 1) < 0) a--; while (b + n < N && at(b + n) < 0) b++; return [a, b];
+}
+const code = o => o.reduce((t, v) => t * 5 + v, 0), out = o => o[0] === N - 2;
+/** Every position you can reach, or just the shortest way out if `quick`. */
+function explore(C, o, quick, cap = 30000) {
+  const seen = new Map([[code(o), 0]]), L = [{ o, d: 0 }];
+  for (let q = 0; q < L.length; q++) {
+    const s = L[q]; if (quick && out(s.o)) { const way = []; for (let e = s; e.from; e = e.from) way.unshift(e.m); return way; } if (L.length > cap) return null;
+    const g = grid(C, s.o), k = code(s.o); let unit = 1;
+    for (let i = C.length - 1; i >= 0; i--, unit *= 5) { const [a, b] = reach(C, s.o, i, g); for (let t = a; t <= b; t++) if (t !== s.o[i]) { const y = k + (t - s.o[i]) * unit; if (!seen.has(y)) { const z = s.o.slice(); z[i] = t; seen.set(y, L.length); L.push(quick ? { o: z, d: s.d + 1, from: s, m: [i, t] } : { o: z }); } } }
+  }
+  return quick ? null : { L, seen };
+}
+/** The hardest spot this set of cars can get into: every position's distance from the nearest way out. */
+function survey(C, o, cap) {
+  const all = explore(C, o, false, cap); if (!all) return null; const { L, seen } = all, D = new Int16Array(L.length).fill(-1), Q = [];
+  L.forEach((s, i) => { if (out(s.o)) { D[i] = 0; Q.push(i); } });
+  for (let q = 0; q < Q.length; q++) { const s = L[Q[q]].o, g = grid(C, s), k = code(s); let unit = 1; for (let i = C.length - 1; i >= 0; i--, unit *= 5) { const [a, b] = reach(C, s, i, g); for (let t = a; t <= b; t++) if (t !== s[i]) { const j = seen.get(k + (t - s[i]) * unit); if (D[j] < 0) { D[j] = D[Q[q]] + 1; Q.push(j); } } } }
+  return { L, D, Q, far: Q.length ? D[Q[Q.length - 1]] : -1 };
+}
+/** Try to squeeze in one more parked car. */
+function park(r, C, o) {
+  for (let t = 0; t < 40; t++) {
+    const v = r() < .55 ? 1 : 0, l = int(r, N), n = r() < .68 ? 2 : 3, at = int(r, N - n + 1); if (!v && l === ROW) continue; const g = grid(C, o);
+    if (range(n).every(q => g[v ? (at + q) * N + l : l * N + at + q] < 0)) { C.push([v, l, n]); o.push(at); return true; }
+  }
+  return false;
+}
+/** Start with any jam and keep swapping cars for ones that make it harder. */
+async function make(r, level, breathe) {
+  const { cars, best } = LV[level], k = cars[0] + int(r, cars[1] - cars[0] + 1), cap = 6000; let C = [[0, ROW, 2]], o = [int(r, 3)], now = null;
+  while (C.length < k) if (!park(r, C, o)) return null;
+  for (let t = 0; t < 70; t++) {
+    let c = C, z = o; if (t) { c = C.slice(); z = o.slice(); for (let q = r() < .4 ? 2 : 1; q > 0; q--) { const i = 1 + int(r, c.length - 1); c.splice(i, 1); z.splice(i, 1); } while (c.length < k) if (!park(r, c, z)) break; if (c.length < cars[0]) continue; }
+    const v = survey(c, z, cap); await breathe(); if (!v || v.far < 0 || now && v.far < now.far) { if (!t) return null; continue; } C = c; o = z; now = v; if (v.far >= best[0]) break;
+  }
+  if (now.far < best[0]) return null; const top = Math.min(best[1], now.far), fit = now.Q.filter(j => now.D[j] >= Math.max(best[0], top - 3) && now.D[j] <= top), j = fit[int(r, fit.length)];
+  return { cars: C, at: now.L[j].o, best: now.D[j] };
+}
+const start = p => ({ o: p.at.slice(), n: 0 }), roll = (p, s, [i, t]) => { if (t === s.o[i]) return; s.o[i] = t; s.n++; };
+const help = guide((p, s) => explore(p.cars, s.o, true, 1e6), roll, start);
+
+/* ---------- Looks: every car is drawn lying down, facing right, with its back left corner at 0 0 ---------- */
+const wheels = n => `<path d="M.25.03H.55V.97H.25zM${n - .58}.03h.3V.97h-.3z" fill="#20222e"/>`;
+const auto = (n, c) => `${wheels(n)}<rect x=".08" y=".1" width="${n - .16}" height=".8" rx=".24" fill="${c}"/><path d="M${n - .85}.2Q${n - .62}.5 ${n - .85}.8L${n - 1.1}.72V.28z" fill="#cbe9ff"/><path d="M.3.24Q.2.5.3.76L.5.7V.3z" fill="#cbe9ff"/><rect x=".5" y=".22" width="${n - 1.6 + .02}" height=".56" rx=".1" fill="#fff" opacity=".22"/><path d="M${n - .17}.2v.14M${n - .17}.66v.14" stroke="#fff6c9" stroke-width=".09" stroke-linecap="round"/>`;
+const VAN = `${wheels(2)}<rect x=".04" y=".06" width="1.92" height=".88" rx=".16" fill="#fff"/><path d="M.04.24H1.3V.36H.04zM.04.64H1.3V.76H.04z" fill="#ff8fbd"/><path d="M1.42.14Q1.6.5 1.42.86H1.62Q1.76.5 1.62.14z" fill="#8fd3ee"/><path d="M.4.5L1 .32V.68z" fill="#e0a92e"/><circle cx="1.05" cy=".5" r=".22" fill="#ff6f9f"/><circle cx="1.12" cy=".44" r=".06" fill="#fff"/><path d="M1.88.2v.14M1.88.66v.14" stroke="#ffd23f" stroke-width=".1" stroke-linecap="round"/>`;
+const TINTS = [1, 3, 5, 4, 6, 0, 9, 10, 8, 2, 7, 11].map(i => HUES[i]);
+
+ZOG.add({
+  id: 'honkout', name: 'Honkout', kind: 'Traffic jam escape', trying: true,
+  goal: 'Can YOU get out? Roll the parked cars out of the way until the ice cream van can drive off to the beach.',
+  theme: { bg: '#fff0b8', rise: '#ffdf7a', line: '#d9a42c', text: '#35270f', dim: '#6a5220', hot: '#c2255c', ink: '#ffffff' },
+  art: `<rect width="120" height="90" fill="#5b6275"/><path d="M96 0H120V90H96z" fill="#f2d58a"/><path d="M112 0Q106 12 112 24T112 48 112 72 112 96H120V0z" fill="#4fb3d9"/><path d="M0 30H96M0 60H96" stroke="#fff" stroke-width="2" stroke-dasharray="8 7" opacity=".6"/><g transform="translate(6 32) scale(27)">${VAN}</g><g transform="translate(92 2) rotate(90) scale(27)">${auto(2, HUES[1])}</g><g transform="translate(6 62) scale(27)">${auto(3, HUES[3])}</g><g transform="translate(6 1) scale(27)">${auto(2, HUES[5])}</g>`,
+  rules: ['Drag a car to roll it. Cars only go forward and back, never sideways.', 'You can also tap a car to roll it as far as it goes.', 'Clear the way until the ice cream van reaches the gap on the right.', 'Every jam can be solved. The game knows the fewest moves it takes, and tells you when you win.'],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.best[1] > 60 ? `${v.best[0]} moves or more` : `${v.best[0]} to ${v.best[1]} moves` }])),
+  make, start, won: (p, s) => out(s.o),
+  extra: (p, s) => s.n <= p.best ? `Out in ${s.n} moves, and nobody can beat that!` : `Out in ${s.n} moves. It can be done in ${p.best}. ${brag(p)}`,
+  status: (p, s) => s.n ? `${s.n} ${s.n === 1 ? 'move' : 'moves'} so far.` : `Get the van to the gap. It can be done in ${p.best} moves.`,
+  hint(p, s, G) {
+    const m = help.next(p, s); if (!m) return help.back(p, s, G); const [i, t] = m, d = t - s.o[i], up = p.cars[i][0];
+    return { i, t, label: 'Roll it', act: s => roll(p, s, m), text: i ? `Roll this car ${up ? d > 0 ? 'down' : 'up' : d > 0 ? 'right' : 'left'} ${Math.abs(d)}.` : out([t]) ? 'The way is clear. Go!' : `Move the van ${d > 0 ? 'forward' : 'back'} ${Math.abs(d)}.` };
+  },
+  view(G) {
+    const { p, el } = G, B = .32, W = N + B * 2 + .5, H = N + B * 2, place = (i, k) => { const [v, l] = p.cars[i]; return v ? `translate(${B + l + 1}px,${B + k}px) rotate(90deg)` : `translate(${B + k}px,${B + l}px)`; };
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M${W - .8} 0H${W - .3}Q${W} 0 ${W} .3V${H - .3}Q${W} ${H} ${W - .3} ${H}H${W - .8}z" fill="#f2d58a"/><rect width="${W - .5}" height="${H}" rx=".3" fill="#7b8398"/><rect x="${B}" y="${B}" width="${N}" height="${N}" fill="#5b6275"/><path d="M${W - .5 - B - .01} ${B + ROW}H${W}V${B + ROW + 1}H${W - .5 - B - .01}z" fill="#5b6275"/><path d="${range(5).map(i => `M${B} ${B + i + 1}h${N}M${B + i + 1} ${B}v${N}`).join('')}" stroke="#7b8398" stroke-width=".03" stroke-dasharray=".18 .14"/><path d="M${W - .72} ${B + ROW + .5}h.42m-.16-.17l.17.17-.17.17" stroke="#fff" stroke-width=".09" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g class="aim"></g>${p.cars.map((c, i) => `<g class="car" style="transition:transform .16s ease-out">${i ? auto(c[2], TINTS[(i - 1) % 12]) : VAN}</g>`).join('')}</svg>`;
+    const cars = [...el.querySelectorAll('.car')], aim = el.querySelector('.aim'); let grab = null;
+    const hit = (x, y) => { const a = Math.floor(x - B), b = Math.floor(y - B); return a < 0 || b < 0 || a >= N || b >= N ? -1 : grid(p.cars, G.s.o)[b * N + a]; };
+    const pull = (x, y, x0, y0) => { const d = grab.v ? y - y0 : x - x0; return Math.max(grab.a, Math.min(grab.b, grab.o + d)); };
+    return {
+      w: W, h: H,
+      draw() {
+        grab = null; cars.forEach((c, i) => { c.style.transition = 'transform .16s ease-out'; c.style.transform = place(i, G.s.o[i]); }); const h = G.hint;
+        if (G.won) { cars[0].style.transition = 'transform .7s ease-in'; cars[0].style.transform = place(0, N + 6); cars[0].style.opacity = 0; cars[0].style.transition += ',opacity .2s .5s'; } else cars[0].style.opacity = 1;
+        aim.innerHTML = h && h.i !== undefined ? (([v, l, n]) => { const a = Math.min(h.t, G.s.o[h.i]), k = Math.abs(h.t - G.s.o[h.i]) + n; return `<rect x="${B + (v ? l : a) + .02}" y="${B + (v ? a : l) + .02}" width="${v ? .96 : k - .04}" height="${v ? k - .04 : .96}" rx=".2" fill="#ffd23f" opacity=".85"/>`; })(p.cars[h.i]) : '';
+      },
+      drag(x, y, x0, y0, first) {
+        if (first) { const i = hit(x0, y0); if (i < 0) return false; const [a, b] = reach(p.cars, G.s.o, i); grab = { i, a, b, o: G.s.o[i], v: p.cars[i][0] }; cars[i].style.transition = 'none'; }
+        if (!grab) return false; cars[grab.i].style.transform = place(grab.i, pull(x, y, x0, y0).toFixed(3)); return true;
+      },
+      drop(x, y, x0, y0) { if (!grab) return; const g = grab, t = Math.round(pull(x, y, x0, y0)); if (t !== g.o) G.commit(s => roll(p, s, [g.i, t])); else this.draw(); },
+      tap(x, y) { const i = hit(x, y); if (i < 0) return; const [a, b] = reach(p.cars, G.s.o, i), o = G.s.o[i]; if (a === b) return ZOG.shake(cars[i].firstChild); G.commit(s => roll(p, s, [i, b - o >= o - a ? b : a])); }
+    };
+  }
+});
+ZOG.get('honkout').parts = { explore, reach, roll, grid, N };
+}

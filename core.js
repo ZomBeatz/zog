@@ -70,6 +70,35 @@ var ZOG = (function () {
   /** A band across the board: "Tap to start". */
   const veil = (w, y, title, sub, back, text, dim) => `<rect y="${y}" width="${w}" height="2.6" fill="${back}" opacity=".88"/><text x="${w / 2}" y="${y + 1.22}" font-size=".95" font-weight="800" text-anchor="middle" fill="${text}">${title}</text><text x="${w / 2}" y="${y + 2.05}" font-size=".58" font-weight="600" text-anchor="middle" fill="${dim}">${sub}</text>`;
   const shake = el => { if (el.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) el.animate([{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200); };
-  return { many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  /** Twelve colors that are easy to tell apart. Each has its own mark too, for anyone who can't go by color. */
+  const HUES = ['#e8453c', '#3d84e0', '#ffc62e', '#3fae5a', '#9a5bd0', '#ff8a2a', '#25b8c4', '#ff8fbd', '#8a5a35', '#b9e04c', '#47527a', '#f6ecd6'];
+  const MARKS = ['M-.4 0a.4.4 0 1 0 .8 0a.4.4 0 1 0-.8 0z', 'M0-.42L.44.36H-.44z', 'M-.35-.35H.35V.35H-.35z', 'M0-.48L.4 0 0 .48-.4 0z', 'M0-.48L.14-.16.47-.14.21.08.3.42 0 .23-.3.42-.21.08-.47-.14-.14-.16z', 'M-.14-.42H.14V-.14H.42V.14H.14V.42H-.14V.14H-.42V-.14H-.14z',
+    'M0 .42L-.4 0A.22.22 0 0 1 0-.24 .22.22 0 0 1 .4 0z', 'M.2-.42A.44.44 0 1 0 .2.42 .36.36 0 0 1 .2-.42z', 'M0-.48Q.36-.02.34.16A.34.32 0 0 1-.34.16Q-.36-.02 0-.48z', 'M-.4-.36H.4V-.12H-.4zM-.4.12H.4V.36H-.4z', 'M-.4-.2L-.2-.4 0-.2.2-.4.4-.2.2 0 .4.2.2.4 0 .2-.2.4-.4.2-.2 0z', 'M-.22-.4H.22L.46 0 .22.4H-.22L-.46 0z'];
+  const mark = (c, x, y, z) => `<path transform="translate(${x} ${y}) scale(${z})" d="${MARKS[c]}" fill="${c === 8 || c === 10 || c === 1 || c === 4 ? 'rgba(255,255,255,.62)' : 'rgba(20,10,30,.38)'}"/>`;
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  /** Animate one element, unless the player asked for less motion. */
+  const move = (el, frames, ms, more) => el && el.animate && !still() ? el.animate(frames, Object.assign({ duration: ms, easing: 'ease-in-out' }, more)) : null;
+  /** Hints for games where you can get stuck. solve(p, s) lists moves that win from s, or gives null; play(p, s, move) makes one. Ways already found are remembered. */
+  function guide(solve, play, start) {
+    const memo = new WeakMap(), put = (s, q) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, JSON.parse(JSON.stringify(q))); };
+    const next = (p, s) => {
+      let M = memo.get(p); if (!M) memo.set(p, M = new Map()); const k = JSON.stringify(s);
+      if (!M.has(k)) { const way = solve(p, s), q = JSON.parse(k); if (!way) M.set(k, null); else for (const m of way) { M.set(JSON.stringify(q), m); play(p, q, m); } }
+      const m = M.get(k); return m === undefined ? null : m;
+    };
+    /** Nothing wins from here, so offer the latest position that still can. */
+    const back = (p, s, G) => {
+      const H = G ? G.hist : []; let a = 0, b = H.length; // a position that can win only follows others that can
+      while (a < b) { const c = (a + b) >> 1; if (next(p, JSON.parse(H[c])) !== null) a = c + 1; else b = c; }
+      const n = H.length - a + 1;
+      return a ? { text: n > 1 ? `You can't win from here. The last ${n} moves led to a dead end.` : "You can't win from here. That last move led to a dead end.", label: n > 1 ? `Take back ${n}` : 'Take it back', back: true, act: s => put(s, JSON.parse(H[a - 1])) }
+        : { text: "You can't win from here, so it's best to start this one over.", label: 'Start over', back: true, act: s => put(s, start(p)) };
+    };
+    return { next, back };
+  }
+  /** What to say when someone wins one of the games that only ever existed in ads. */
+  const BRAGS = ['The hand in the ad could never.', 'They said only 1% could do it.', 'And it really is in the game!', 'No download needed. You already have it.', 'Finally, the game from the ad.', 'The ad always stops right before this part.', 'Turns out it wasn\'t impossible.', 'Somewhere, an ad is still failing at this.'];
+  const brag = p => BRAGS[(p.num * 5 + 3) % 8];
+  return { brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

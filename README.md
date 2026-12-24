@@ -24,6 +24,12 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Brewswitch:** sort ingredients while the rule keeps changing
 - **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
 
+**Ten games like the ones the ads pretend to be:**
+
+- **Knightsum:** climb the number towers in the right order until you can beat the dragon
+- **Fixflop:** fix a freezing cottage by picking the right tool at the right time
+- **Honkout:** roll the parked cars aside to get the ice cream van out
+
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
 Inspired by the idea of [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). The code and art here are original. Accepted words come from [SCOWL](http://wordlist.aspell.net/); see WORDS-LICENSE.txt.
