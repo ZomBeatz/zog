@@ -69,3 +69,12 @@ button:disabled{opacity:.4}
 .b-emberlot.won .out::after{display:none}.b-emberlot.won .f svg{animation:cheer .5s ease-in-out var(--w,0ms)}
 /* Foglight */
 .b-foglight .sea{fill:#93a4b5;transition:fill .25s}.b-foglight .sea.lit{fill:#ffe489}.b-foglight .post{fill:#26313f}
+/* Rootwork */
+.b-rootwork .soil{fill:#5b3425}.b-rootwork .pinned .soil{fill:#75483a}
+.b-rootwork .piece{transition:transform .16s ease-out}
+.b-rootwork .edge,.b-rootwork .root{fill:none;stroke-linejoin:round;stroke-width:.27;stroke:#2a1610}
+.b-rootwork .root{stroke-width:.19;stroke:#b58463;transition:stroke .2s}.b-rootwork .wet .root{stroke:#93e05c}
+.b-rootwork .pin{fill:none}.b-rootwork .pinned .pin{fill:#fdf0e2}
+.bud{fill:#8d9c5c;stroke:#2a1610;stroke-width:.035}.bud path{fill:#d99bb0}
+.bloom{fill:#ff7fa8;stroke:#7a1f43;stroke-width:.03}.bloom circle{fill:#ffd84a}
+.b-rootwork .bloom{transform:scale(0);transition:transform .25s}.b-rootwork .wet .bloom{transform:scale(1.15)}
