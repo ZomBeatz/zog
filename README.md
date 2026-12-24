@@ -29,10 +29,13 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Tugpin:** pull the pins in the right order, so the gold gets there and the lava does not
 - **Knightsum:** climb the number towers in the right order until you can beat the dragon
 - **Quackrush:** lead a crowd of ducklings through the ×2 gates and past the geese
+- **Dampduke:** match tiles to drain the room before the water reaches the duke
 - **Fixflop:** fix a freezing cottage by picking the right tool at the right time
+- **Finmunch:** eat fish with smaller numbers until you can swallow the shark
 - **Honkout:** roll the parked cars aside to get the ice cream van out
 - **Digsplash:** dig through the sand so the water reaches a stranded fish
 - **Snowvolley:** penguins throw snowballs at gates, barrels and snowmen
+- **Dinomerge:** merge matching dinosaurs into bigger ones to hold off the robots
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
