@@ -15,12 +15,18 @@ const slots = n => n >= 30 ? 3 : n >= 10 ? 2 : 1;
 
 const near = (px, py, a, b, c, d) => { const q = Math.max(0, Math.min(1, ((px - a) * (c - a) + (py - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2 || 1))); return Math.hypot(px - a - q * (c - a), py - b - q * (d - b)); };
 const cross = (a, b, c, d, e, f, g, h) => { const s = (x1, y1, x2, y2, x3, y3) => (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1); return s(a, b, c, d, e, f) * s(a, b, c, d, g, h) < 0 && s(e, f, g, h, a, b) * s(e, f, g, h, c, d) < 0; };
+const tables = new WeakMap();
+/** Distances and open paths between every pair of crypts, worked out once per battle. */
+function table(p) {
+  let t = tables.get(p); if (t) return t; const N = range(p.at.length);
+  t = { far: N.map(i => N.map(j => Math.hypot(p.at[i][0] - p.at[j][0], p.at[i][1] - p.at[j][1]))), clear: N.map(i => N.map(j => open(p, i, j))) }; tables.set(p, t); return t;
+}
 /** Can a horde march straight from i to j? */
-const clear = (p, i, j) => { const [a, b] = p.at[i], [c, d] = p.at[j]; return i !== j && p.at.every(([x, y], k) => k === i || k === j || near(x, y, a, b, c, d) > .8) && p.walls.every(w => !cross(a, b, c, d, ...w)); };
-const far = (p, i, j) => Math.hypot(p.at[i][0] - p.at[j][0], p.at[i][1] - p.at[j][1]);
+const clear = (p, i, j) => table(p).clear[i][j], far = (p, i, j) => table(p).far[i][j];
+const open = (p, i, j) => { const [a, b] = p.at[i], [c, d] = p.at[j]; return i !== j && p.at.every(([x, y], k) => k === i || k === j || near(x, y, a, b, c, d) > .8) && p.walls.every(w => !cross(a, b, c, d, ...w)); };
 
 /* State: o = owner and n = zombies of each crypt, up = how far along the next zombie is, l = links [from, to],
-   z = marching zombies [from, to, owner, distance walked], th = when each rival thinks next, k = random counter. */
+   z = marching zombies [from, to, owner, distance walked, lane, crypts passed through], th = when each rival thinks next, k = random counter. */
 function link(p, s, i, j) {
   if (s.l.some(e => e[0] === i && e[1] === j) || !clear(p, i, j) || s.l.filter(e => e[0] === i).length >= slots(s.n[i])) return false;
   if (s.o[i] === s.o[j]) s.l = s.l.filter(e => !(e[0] === j && e[1] === i)); // no sending back and forth
@@ -31,11 +37,12 @@ const unlink = (s, i, j) => { s.l = s.l.filter(e => !(e[0] === i && e[1] === j))
 function decide(p, s, who, wild) {
   const r = rng(p.seed + s.k++ * 7919), N = s.o.length, coming = range(N).map(() => 0), aid = range(N).map(() => 0);
   s.l.forEach(([i, j]) => { if (s.o[i] === who) aid[j]++; else if (s.o[j] === who) coming[j]++; });
-  for (const [i, j] of s.l.slice()) if (s.o[i] === who && s.o[j] === who && !coming[j] && (s.n[j] > 34 || r() < .3)) unlink(s, i, j);
+  const front = i => range(N).some(j => s.o[j] !== who && clear(p, i, j)); // can reach something to attack
+  for (const [i, j] of s.l.slice()) if (s.o[i] === who && s.o[j] === who && !coming[j] && (front(i) || !front(j)) && (s.n[j] > 34 || r() < .3)) unlink(s, i, j);
   let best = -1e9, go = null;
   for (let i = 0; i < N; i++) if (s.o[i] === who) for (let j = 0; j < N; j++) {
     if (i === j || !clear(p, i, j) || s.l.some(e => e[0] === i && e[1] === j)) continue;
-    const mine = s.o[j] === who; if (mine && (!coming[j] || coming[i])) continue;
+    const mine = s.o[j] === who, relay = mine && !coming[j] && !front(i) && front(j); if (mine && !relay && (!coming[j] || coming[i])) continue;
     const v = (mine ? 8 + coming[j] * 5 - s.n[j] * .5 : 26 - s.n[j] * (p.kind[j] === 2 ? 1.6 : .8) + aid[j] * 5 + (s.o[j] ? 5 : 0) + (p.kind[j] === 1 ? 4 : 0)) - far(p, i, j) * 1.5 + r() * wild;
     if (s.l.filter(e => e[0] === i).length >= slots(s.n[i])) { // full: swap a weaker attack for a much better one
       const old = s.l.find(e => e[0] === i && s.o[e[1]] !== who); if (!old || !mine || v < 12) continue; if (v > best) { best = v; go = [i, j, old]; } continue;
@@ -44,24 +51,36 @@ function decide(p, s, who, wild) {
   }
   if (go) { if (go[2]) unlink(s, ...go[2]); link(p, s, go[0], go[1]); }
 }
+const lane = s => (s.c = ((s.c || 0) + 1) % 3);
 function tick(p, s, dt) {
   s.t += dt; const hits = [];
   s.th.forEach((t, r) => { if (t <= s.t) { s.th[r] = s.t + p.think * (.8 + (s.k % 5) * .1); if (s.o.includes(r + 2)) decide(p, s, r + 2, p.wild); } });
   s.o.forEach((o, i) => {
     if (!o) return; s.up[i] += dt * RATE[p.kind[i]] * (.85 + s.n[i] / 75) * (o > 1 ? p.vigor : 1); // fuller crypts raise zombies faster
     if (s.up[i] < 1) return; s.up[i] -= 1;
-    const out = s.l.filter(e => e[0] === i); if (out.length) out.forEach(e => s.z.push([i, e[1], o, .5])); else s.n[i] = Math.min(CAP, s.n[i] + 1);
+    const out = s.l.filter(e => e[0] === i); if (out.length) out.forEach(e => s.z.push([i, e[1], o, .5, lane(s), 0])); else s.n[i] = Math.min(CAP, s.n[i] + 1);
   });
   for (const z of s.z) z[3] += dt * PACE;
   // Hordes that meet head-on knock each other out.
-  const dead = new Set();
-  s.z.forEach((a, x) => { if (!dead.has(x)) s.z.forEach((b, y) => { if (y > x && !dead.has(x) && !dead.has(y) && a[0] === b[1] && a[1] === b[0] && a[2] !== b[2] && a[3] + b[3] >= far(p, a[0], a[1])) { dead.add(x); dead.add(y); hits.push(['clash', a[0], a[1], a[3]]); } }); });
-  s.z = s.z.filter((z, x) => {
-    if (dead.has(x)) return false; const j = z[1]; if (z[3] < far(p, z[0], j) - .45) return true;
-    if (s.o[j] === z[2]) { s.n[j] = Math.min(CAP, s.n[j] + 1); }
+  const dead = new Set(), roads = new Map();
+  for (const z of s.z) { const k = z[0] * 64 + z[1]; if (roads.has(k)) roads.get(k).push(z); else roads.set(k, [z]); }
+  for (const [k, A] of roads) {
+    const i = k >> 6, j = k & 63, B = i < j && roads.get(j * 64 + i); if (!B) continue;
+    A.sort((a, b) => b[3] - a[3]); B.sort((a, b) => b[3] - a[3]); const L = far(p, i, j);
+    for (let x = 0, y = 0; x < A.length && y < B.length && A[x][3] + B[y][3] >= L;) { if (A[x][2] === B[y][2]) { if (A[x][3] > B[y][3]) x++; else y++; continue; } dead.add(A[x]); dead.add(B[y]); hits.push(['clash', i, j, A[x][3]]); x++; y++; }
+  }
+  const more = [];
+  s.z = s.z.filter(z => {
+    if (dead.has(z)) return false; const j = z[1]; if (z[3] < far(p, z[0], j) - .45) return true;
+    if (s.o[j] === z[2]) {
+      const on = s.n[j] >= CAP ? s.l.filter(e => e[0] === j) : [];
+      if (!on.length) s.n[j] = Math.min(CAP, s.n[j] + 1);
+      else if ((z[5] || 0) < 8) more.push([j, on[(s.turn = (s.turn || 0) + 1) % on.length][1], z[2], .5, lane(s), (z[5] || 0) + 1]); // full: march straight on through
+    }
     else { s.n[j] -= p.kind[j] === 2 ? .5 : 1; if (s.n[j] < 0) { s.o[j] = z[2]; s.n[j] = 1; s.up[j] = 0; s.l = s.l.filter(e => e[0] !== j); hits.push(['take', j, z[2]]); } else hits.push(['hit', j]); }
     return false;
   });
+  s.z.push(...more);
   s.l = s.l.filter(([i], k) => s.l.slice(0, k).filter(e => e[0] === i).length < slots(s.n[i])); // a shrinking crypt drops its extra links
   return hits;
 }
@@ -92,11 +111,11 @@ const zed = col => [['rgba(42,13,20,.28)', 'M-.16.02a.16.05 0 1 0 .32 0a.16.05 0
 const svg = a => a.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
 
 ZOG.add({
-  id: 'hordeline', name: 'Hordeline', kind: 'Zombie tower battle', arcade: true, unit: 'battle',
+  id: 'hordeline', name: 'Hordeline', kind: 'Zombie tower battle', arcade: true, unit: 'battle', v: 1,
   goal: 'Drag from your crypt to another to send a horde. Capture every rival crypt. Swipe across a line to call the horde off.',
   theme: { bg: '#5c1f2c', rise: '#7a2e3c', line: '#9c4a55', text: '#fff0e2', dim: '#ecc0b2', hot: '#ffcf4a', ink: '#2a0d14' },
   art: `<rect width="120" height="90" fill="#d79a62"/><path d="M0 62Q40 50 70 62T120 58V90H0z" fill="#c78750"/><path d="M34 60L88 36" stroke="#7ed957" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/><g transform="translate(24 62) scale(22)">${svg(cryptArt(0, COL[1]))}</g><g transform="translate(97 38) scale(20)">${svg(cryptArt(2, COL[2]))}</g><g transform="translate(48 63) scale(26)">${svg(zed(COL[1]))}</g><g transform="translate(60 57) scale(26)">${svg(zed(COL[1]))}</g><g transform="translate(72 51) scale(26)">${svg(zed(COL[1]))}</g>`,
-  rules: ["Drag from one of your green crypts to another crypt to link them. Zombies keep marching along the link until you cut it.", "Marching into a crypt that isn't yours lowers its number. Go below zero and it's yours.", "Linking to your own crypt makes it stronger.", "A crypt fills up only while it isn't sending anyone. At 10 it can hold two links, and at 30 it can hold three.", "Swipe across a link to cut it.", "Bone churches, with a steeple, raise zombies faster. Forts, with battlements, take half damage. Hordes can't cross fences."],
+  rules: ["Drag from one of your green crypts to another crypt to link them. Zombies keep marching along the link until you cut it.", "Marching into a crypt that isn't yours lowers its number. Go below zero and it's yours.", "Linking to your own crypt makes it stronger. Once it's full, at 60, everyone who arrives marches straight on along its own links.", "A crypt fills up only while it isn't sending anyone. At 10 it can hold two links, and at 30 it can hold three.", "Swipe across a link to cut it.", "Bone churches, with a steeple, raise zombies faster. Forts, with battlements, take half damage. Hordes can't cross fences."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.rivals} ${v.rivals === 1 ? 'rival' : 'rivals'}, ${{ easy: 'slow to act', medium: 'steady', hard: 'sharp', expert: 'relentless' }[k]}` }])),
   make, start,
   won: (p, s) => beaten(s) && has(s, 1),
@@ -105,16 +124,27 @@ ZOG.add({
   clock: (p, s) => { const t = Math.floor(s.t); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; },
   status: (p, s) => s.t ? `You hold ${s.o.filter(o => o === 1).length} of ${s.o.length} crypts. ${s.o.some((o, i) => o === 1 && !s.l.some(e => e[0] === i)) ? 'Drag from a crypt to send a horde.' : 'Swipe across a line to cut it.'}` : 'Drag from your green crypt to another one to send a horde.',
   view(G) {
-    const { p, el } = G; el.innerHTML = '<canvas style="width:100%;height:100%;border-radius:12px;display:block"></canvas>';
-    const cv = el.firstChild, c = cv.getContext('2d'), P = {}, path = d => P[d] = P[d] || new Path2D(d), draw = a => { for (const [col, d] of a) { c.fillStyle = col; c.fill(path(d)); } };
-    const arts = range(3).map(k => COL.map(col => cryptArt(k, col))), men = COL.map(zed); let going = false, last = 0, said = 0, aim = null, cut = null, puffs = [], bump = p.at.map(() => 0), quit = false;
+    const { p, el } = G; const css = 'position:absolute;inset:0;width:100%;height:100%;border-radius:12px'; el.innerHTML = `<canvas style="${css}"></canvas><canvas style="${css}"></canvas>`; // still ground below, everything that moves above
+    const cv = el.lastChild, c = cv.getContext('2d'), ground = el.firstChild;
+    let k = 0, huts = [], men = []; let going = false, last = 0, said = 0, aim = null, cut = null, puffs = [], bump = p.at.map(() => 0), quit = false;
     const r = rng(p.seed), tufts = range(60).map(() => [r() * W, r() * H, r()]);
     const find = (x, y, R) => { let b = -1, d0 = R; p.at.forEach(([a, e], i) => { const d = Math.hypot(a - x, e - .2 - y); if (d < d0) { d0 = d; b = i; } }); return b; };
+    /** Draw the ground, crypts and zombies once for this screen size; after that they're only stamped. */
+    function size() {
+      const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr); if (!w || !h) return false;
+      if (cv.width === w && cv.height === h && k) return true;
+      cv.width = ground.width = w; cv.height = ground.height = h; k = w / W;
+      const stamp = (art, half, up, down, z) => { const a = document.createElement('canvas'); a.width = Math.ceil(half * 2 * k * z); a.height = Math.ceil((up + down) * k * z); const q = a.getContext('2d'); q.scale(k * z, k * z); q.translate(half, up); for (const [col, d] of art) { q.fillStyle = col; q.fill(new Path2D(d)); } return { a, x: -half, y: -up, w: half * 2, h: up + down }; };
+      huts = range(3).map(t => COL.map(col => stamp(cryptArt(t, col), .95, 1.95, .8, 1.2))); men = COL.map(col => [stamp(zed(col), .4, .7, .15, 1.15), stamp(zed(col), .4, .7, .15, 1.15)]);
+      men.forEach(m => { const a = document.createElement('canvas'); a.width = m[1].a.width; a.height = m[1].a.height; const q = a.getContext('2d'); q.translate(a.width, 0); q.scale(-1, 1); q.drawImage(m[1].a, 0, 0); m[1].a = a; });
+      const g = ground.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0);
+      g.fillStyle = '#d79a62'; g.fillRect(0, 0, W, H + 1); tufts.forEach(([x, y, q]) => { g.fillStyle = q < .5 ? '#c78750' : '#e2ab74'; g.beginPath(); g.ellipse(x, y, .25 + q * .5, .08 + q * .12, 0, 0, 7); g.fill(); });
+      p.walls.forEach(([a, b, e, d]) => { g.lineCap = 'round'; g.strokeStyle = '#4b3a3f'; g.lineWidth = .1; const n = 6; g.beginPath(); for (let i = 0; i <= n; i++) { const x = a + (e - a) * i / n, y = b + (d - b) * i / n; g.moveTo(x, y + .2); g.lineTo(x, y - .45); } g.moveTo(a, b - .25); g.lineTo(e, d - .25); g.moveTo(a, b + .05); g.lineTo(e, d + .05); g.stroke(); });
+      return true;
+    }
     function paint() {
-      const s = G.s, box = el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(box.width * dpr), h = Math.round(box.height * dpr); if (!w) return;
-      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const k = w / W; c.setTransform(k, 0, 0, k, 0, 0);
-      c.fillStyle = '#d79a62'; c.fillRect(0, 0, W, H + 1); tufts.forEach(([x, y, q]) => { c.fillStyle = q < .5 ? '#c78750' : '#e2ab74'; c.beginPath(); c.ellipse(x, y, .25 + q * .5, .08 + q * .12, 0, 0, 7); c.fill(); });
-      p.walls.forEach(([a, b, e, d]) => { c.lineCap = 'round'; c.strokeStyle = '#4b3a3f'; c.lineWidth = .1; const n = 6; c.beginPath(); for (let i = 0; i <= n; i++) { const x = a + (e - a) * i / n, y = b + (d - b) * i / n; c.moveTo(x, y + .2); c.lineTo(x, y - .45); } c.moveTo(a, b - .25); c.lineTo(e, d - .25); c.moveTo(a, b + .05); c.lineTo(e, d + .05); c.stroke(); });
+      const s = G.s; if (!size()) return;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(k, 0, 0, k, 0, 0);
       c.lineCap = 'round';
       s.l.forEach(([i, j]) => {
         const [a, b] = p.at[i], [e, d] = p.at[j], L = far(p, i, j), ux = (e - a) / L, uy = (d - b) / L, both = s.l.some(q => q[0] === j && q[1] === i) ? .13 : 0, x = a + ux * .5 - uy * both, y = b + uy * .5 + ux * both, X = e - ux * .95 - uy * both, Y = d - uy * .95 + ux * both;
@@ -123,16 +153,16 @@ ZOG.add({
       });
       if (aim) { const [a, b] = p.at[aim.i], j = aim.j, ok = j >= 0 && clear(p, aim.i, j), X = j >= 0 ? p.at[j][0] : aim.x, Y = j >= 0 ? p.at[j][1] : aim.y; c.setLineDash([.25, .3]); c.strokeStyle = j >= 0 && !ok ? '#c2182f' : '#fff'; c.lineWidth = .16; c.beginPath(); c.moveTo(a, b); c.lineTo(X, Y); c.stroke(); c.setLineDash([]); if (ok) { c.beginPath(); c.ellipse(X, Y + .1, 1, .8, 0, 0, 7); c.stroke(); } }
       const things = p.at.map(([x, y], i) => [y + .5, i, x, y]);
-      s.z.forEach((z, q) => { const [a, b] = p.at[z[0]], [e, d] = p.at[z[1]], L = far(p, z[0], z[1]), t = z[3] / L, side = (q % 3 - 1) * .1, x = a + (e - a) * t - (d - b) / L * side, y = b + (d - b) * t + (e - a) / L * side + .1; things.push([y, -1, x, y - Math.abs(Math.sin(z[3] * 7)) * .07, z[2], e < a]); });
+      for (const z of s.z) { const [a, b] = p.at[z[0]], [e, d] = p.at[z[1]], L = far(p, z[0], z[1]), t = z[3] / L, side = ((z[4] || 0) - 1) * .11, x = a + (e - a) * t - (d - b) / L * side, y = b + (d - b) * t + (e - a) / L * side + .1; things.push([y, -1, x, y - Math.abs(Math.sin(z[3] * 7 + (z[4] || 0))) * .06, z[2], e < a]); }
       things.sort((a, b) => a[0] - b[0]).forEach(([, i, x, y, o, left]) => {
-        c.save(); c.translate(x, y);
-        if (i < 0) { c.scale(left ? -1.15 : 1.15, 1.15); draw(men[o]); }
+        if (i < 0) { const m = men[o][left ? 1 : 0]; c.drawImage(m.a, x + m.x * 1.15, y + m.y * 1.15, m.w * 1.15, m.h * 1.15); }
         else {
-          const z = (1 + Math.min(s.n[i], 60) / 260) * (1 + bump[i] * .14); c.scale(z, z); draw(arts[p.kind[i]][s.o[i]]);
-          c.fillStyle = '#2a0d14'; c.beginPath(); c.roundRect ? c.roundRect(-.42, -.3, .84, .62, .14) : c.rect(-.42, -.3, .84, .62); c.fill(); c.fillStyle = COL[s.o[i]]; c.font = '800 .54px Roboto,system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(Math.max(0, Math.floor(s.n[i])), 0, .2);
+          c.save(); c.translate(x, y);
+          const z = (1 + Math.min(s.n[i], 60) / 260) * (1 + bump[i] * .05); c.scale(z, z); const m = huts[p.kind[i]][s.o[i]]; c.drawImage(m.a, m.x, m.y, m.w, m.h);
+          c.fillStyle = '#2a0d14'; c.beginPath(); c.roundRect ? c.roundRect(-.42, -.3, .84, .62, .14) : c.rect(-.42, -.3, .84, .62); c.fill(); c.fillStyle = COL[s.o[i]]; const full = s.n[i] >= CAP; c.font = `800 ${full ? .36 : .54}px Roboto,system-ui,sans-serif`; c.textAlign = 'center'; c.fillText(full ? 'MAX' : Math.max(0, Math.floor(s.n[i])), 0, full ? .14 : .2);
           if (s.o[i]) { const n = slots(s.n[i]), used = s.l.filter(e => e[0] === i).length; for (let q = 0; q < n; q++) { c.beginPath(); c.arc((q - (n - 1) / 2) * .3, .78, .1, 0, 7); c.fillStyle = q < used ? '#2a0d14' : COL[s.o[i]]; c.fill(); c.strokeStyle = '#2a0d14'; c.lineWidth = .04; c.stroke(); } }
+          c.restore();
         }
-        c.restore();
       });
       puffs.forEach(q => { c.globalAlpha = 1 - q.age / .45; c.fillStyle = q.col; const R = .15 + q.age * q.big; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(q.x + Math.cos(i * 1.05) * R, q.y + Math.sin(i * 1.05) * R, .09, 0, 7); c.fill(); } }); c.globalAlpha = 1;
       if (cut) { c.strokeStyle = '#fff'; c.lineWidth = .1; c.beginPath(); c.moveTo(cut[0], cut[1]); c.lineTo(cut[2], cut[3]); c.stroke(); }
@@ -140,7 +170,7 @@ ZOG.add({
     }
     function step(dt) {
       for (const [what, a, b, d] of tick(p, G.s, dt)) {
-        if (what === 'take') puffs.push({ x: p.at[a][0], y: p.at[a][1] - .2, col: COL[b], age: 0, big: 3.4 }); else if (what === 'hit') bump[a] = 1;
+        if (what === 'take') puffs.push({ x: p.at[a][0], y: p.at[a][1] - .2, col: COL[b], age: 0, big: 3.4 }); else if (what === 'hit') { if (bump[a] < .1) bump[a] = 1; }
         else { const L = far(p, a, b), t = d / L; if (puffs.length < 30) puffs.push({ x: p.at[a][0] + (p.at[b][0] - p.at[a][0]) * t, y: p.at[a][1] + (p.at[b][1] - p.at[a][1]) * t - .2, col: '#fff0e2', age: 0, big: .8 }); }
       }
       G.secs = Math.floor(G.s.t);

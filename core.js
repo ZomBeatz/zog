@@ -34,7 +34,7 @@ var ZOG = (function () {
     const breathe = async () => { if (Date.now() - t > 24) { await new Promise(f => setTimeout(f, 0)); t = Date.now(); } };
     for (let tries = 1; ; tries++) {
       const p = await g.make(r, level, breathe, num);
-      if (p) return Object.assign(p, { num, tries });
+      if (p) return Object.assign(p, { num, tries, v: g.v || 0 });
       await breathe();
     }
   }

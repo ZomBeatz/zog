@@ -2,10 +2,10 @@
 {
 const { int, pick, range } = ZOG;
 const LV = {
-  easy:   { n: 3, rivals: 1, pace: .46, hunt: false, time: 90 },
-  medium: { n: 4, rivals: 2, pace: .64, hunt: false, time: 100 },
-  hard:   { n: 4, rivals: 3, pace: .82, hunt: true, time: 100 },
-  expert: { n: 5, rivals: 4, pace: .93, hunt: true, time: 110 }
+  easy:   { n: 3, rivals: 1, pace: .46, gain: .7, wait: 1.1, hunt: 0, time: 90 },
+  medium: { n: 4, rivals: 2, pace: .68, gain: .74, wait: 1.0, hunt: 0, time: 100 },
+  hard:   { n: 4, rivals: 3, pace: .74, gain: .8, wait: .85, hunt: 5, time: 100 },
+  expert: { n: 5, rivals: 4, pace: .75, gain: .81, wait: .8, hunt: 8, time: 110 }
 };
 const NAMES = ['You', 'Doug', 'Barry', 'Mort', 'Rip'], RIM = ['#b4e04a', '#ff8a5c', '#6fd3ff', '#ff7fc0', '#ffd23f'];
 /* Things in town: r = footprint, art = [color, path] with the ground at 0 and up negative. */
@@ -47,24 +47,26 @@ function make(r, level) {
     if (spots.every(q => Math.hypot(q[0] - x, q[1] - y) > 2) && x > 1.2 && y > 1.2 && x < W - 1.2 && y < W - 1.2) add(k, x, y);
   }
   const total = things.reduce((a, t) => a + MASS[t[0]], 0);
-  return { W, n, things, blocks, spots, time: L.time, pace: L.pace, hunt: L.hunt, grow: 4.6 * 4.6 / (total * .55) };
+  return { W, n, things, blocks, spots, time: L.time, pace: L.pace, gain: L.gain, wait: L.wait, hunt: L.hunt, grow: 4.6 * 4.6 / (total * .55) };
 }
 const radius = (p, h) => Math.sqrt(START * START + h.m * p.grow);
 const speed = R => 4.1 + R * .75;
 /** Move everything along by dt seconds. (ux, uy) is where you're steering. Returns what was swallowed: [thing or -hole-1, by]. */
 function tick(p, s, dt, ux, uy) {
   s.t += dt; const ate = [], H = s.holes, R = H.map(h => radius(p, h));
+  const me = H[0];
+  if (me.out && s.t >= me.back) { me.out = 0; me.safe = s.t + 2.5; R[0] = radius(p, me); } // dug back out
   H.forEach((h, i) => {
     if (h.out) return;
     if (i) {
       h.think -= dt;
       if (h.think <= 0) {
-        h.think = .5 + (i * .13); let best = -1, to = null;
+        h.think = p.wait + (i * .13); let best = -1, to = null;
         const near = H.findIndex((o, j) => j !== i && !o.out && R[j] > R[i] * 1.1 && Math.hypot(o.x - h.x, o.y - h.y) < R[j] * 2.6 + 1.5);
         if (near >= 0) { const o = H[near], d = Math.hypot(h.x - o.x, h.y - o.y) || 1; to = [h.x + (h.x - o.x) / d * 9, h.y + (h.y - o.y) / d * 9]; if (to[0] < 0 || to[0] > p.W) to[0] = p.W / 2; if (to[1] < 0 || to[1] > p.W) to[1] = p.W / 2; }
         else {
           p.things.forEach((t, j) => { if (s.gone[j] || SIZE[t[0]] > R[i] * .9) return; const v = MASS[t[0]] / (1.2 + Math.hypot(t[1] - h.x, t[2] - h.y)) ** 1.6; if (v > best) { best = v; to = [t[1], t[2]]; } });
-          if (p.hunt) H.forEach((o, j) => { if (j === i || o.out || R[i] < R[j] * 1.2) return; const v = (R[j] * R[j] * 1.5) / (1.2 + Math.hypot(o.x - h.x, o.y - h.y)) ** 1.6; if (v > best) { best = v; to = [o.x, o.y]; } });
+          if (p.hunt) H.forEach((o, j) => { if (j === i || o.out || o.safe > s.t || R[i] < R[j] * 1.2 || Math.hypot(o.x - h.x, o.y - h.y) > p.hunt + R[i]) return; const v = (R[j] * R[j] * 1.5) / (1.2 + Math.hypot(o.x - h.x, o.y - h.y)) ** 1.6; if (v > best) { best = v; to = [o.x, o.y]; } });
         }
         if (to) { h.tx = to[0]; h.ty = to[1]; }
       }
@@ -75,33 +77,41 @@ function tick(p, s, dt, ux, uy) {
   });
   p.things.forEach((t, j) => {
     if (s.gone[j]) return;
-    for (let i = 0; i < H.length; i++) { const h = H[i], q = SIZE[t[0]]; if (h.out || q > R[i] * .92) continue; const dx = t[1] - h.x, dy = t[2] - h.y, e = R[i] - q * .45; if (dx * dx + dy * dy < e * e) { s.gone[j] = 1; h.m += MASS[t[0]]; ate.push([j, i]); break; } }
+    for (let i = 0; i < H.length; i++) { const h = H[i], q = SIZE[t[0]]; if (h.out || q > R[i] * .92) continue; const dx = t[1] - h.x, dy = t[2] - h.y, e = R[i] - q * .45; if (dx * dx + dy * dy < e * e) { s.gone[j] = 1; h.m += MASS[t[0]] * (i ? p.gain : 1); ate.push([j, i]); break; } }
   });
-  H.forEach((h, i) => H.forEach((o, j) => { if (i !== j && !h.out && !o.out && R[i] > R[j] * 1.1 && Math.hypot(h.x - o.x, h.y - o.y) < R[i] - R[j] * .35) { o.out = 1; h.m += R[j] * R[j] / p.grow * .5; ate.push([-j - 1, i]); } }));
+  H.forEach((h, i) => H.forEach((o, j) => {
+    if (i === j || h.out || o.out || o.safe > s.t || R[i] <= R[j] * 1.1 || Math.hypot(h.x - o.x, h.y - o.y) >= R[i] - R[j] * .35) return;
+    o.out = 1; h.m += R[j] * R[j] / p.grow * (i ? .2 : .5); ate.push([-j - 1, i]);
+    if (!j) { // you lose some size and dig out somewhere quiet a moment later
+      o.m *= .75; o.back = s.t + 2; s.fell = (s.fell || 0) + 1; let best = -1;
+      for (let y = 0; y <= p.n; y++) for (let x = 0; x <= p.n; x++) { const X = x * STEP + ROAD / 2, Y = y * STEP + ROAD / 2, d = Math.min(...H.slice(1).map(q => q.out ? 99 : Math.hypot(q.x - X, q.y - Y))); if (d > best) { best = d; o.x = X; o.y = Y; } }
+    }
+  }));
   return ate;
 }
-const order = (p, s) => s.holes.map((h, i) => [h.out ? -1 : h.m, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(e => e[1]);
-const over = (p, s) => s.t >= p.time || s.holes[0].out || s.holes.slice(1).every(h => h.out) || s.gone.every(Boolean);
+const order = (p, s) => s.holes.map((h, i) => [h.out && i ? -1 : h.m, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(e => e[1]);
+const over = (p, s) => s.t >= p.time || s.holes.slice(1).every(h => h.out) || s.gone.every(Boolean);
 const ORD = ['1st', '2nd', '3rd', '4th', '5th'], feet = (p, h) => (radius(p, h) * 2 * 3).toFixed(0);
 
 ZOG.add({
-  id: 'gravegulp', name: 'Gravegulp', kind: 'Hungry grave', arcade: true, noTime: true, unit: 'town',
+  id: 'gravegulp', name: 'Gravegulp', kind: 'Hungry grave', arcade: true, v: 1, noTime: true, unit: 'town',
   goal: 'Steer a hungry grave around a haunted town. Swallow small things to grow, then bigger ones. Be the biggest grave when time runs out.',
   theme: { bg: '#4a2a63', rise: '#623b80', line: '#8058a0', text: '#fbeeff', dim: '#d3b8e2', hot: '#b4e04a', ink: '#23122f' },
   art: `<rect width="120" height="90" fill="#7d9a5b"/><path d="M0 58H120V90H0z" fill="#8f7f95"/><g transform="translate(24 50) scale(9)">${THINGS.house.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g><g transform="translate(98 46) scale(11)">${THINGS.tree.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g><ellipse cx="62" cy="64" rx="35" ry="20" fill="#b4e04a"/><ellipse cx="62" cy="65" rx="31" ry="17" fill="#1b0f25"/><circle cx="52" cy="66" r="4.500" fill="#fff"/><circle cx="72" cy="66" r="4.500" fill="#fff"/><circle cx="53" cy="65" r="2" fill="#1b0f25"/><circle cx="73" cy="65" r="2" fill="#1b0f25"/><g transform="rotate(24 64 40) translate(64 48) scale(13)">${THINGS.pumpkin.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g><g transform="rotate(-20 84 40) translate(88 47) scale(13)">${THINGS.stone.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g>`.replace(/\.500/g, '.5'),
-  rules: ["Drag anywhere on the town to steer. Let go to stop.", "You can swallow anything smaller than your grave. Everything you swallow makes you grow.", "Start with flowers, bones and pumpkins, then move up to trees, cars and houses.", "Rival graves are hungry too. Swallow the smaller ones, and keep away from the bigger ones.", "Be the biggest when time runs out, or swallow every rival, to win."],
+  rules: ["Drag anywhere on the town to steer. Let go to stop.", "You can swallow anything smaller than your grave. Everything you swallow makes you grow.", "Start with flowers, bones and pumpkins, then move up to trees, cars and houses.", "Rival graves are hungry too. Swallow the smaller ones, and keep away from any with a red ring. If one gets you, you dig back out a little smaller.", "Be the biggest when time runs out, or swallow every rival, to win."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.rivals} ${v.rivals === 1 ? 'rival' : 'rivals'}, ${['slow', 'steady', 'fast and hungry', 'fast and ruthless'][Object.keys(LV).indexOf(k)]}` }])),
   make,
   start: p => ({ t: 0, gone: p.things.map(() => 0), holes: p.spots.map(([x, y]) => ({ x, y, m: 0, out: 0, think: 0, tx: x, ty: y })) }),
   clock: (p, s) => { const t = Math.max(0, Math.ceil(p.time - s.t)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; },
-  won: (p, s) => over(p, s) && !s.holes[0].out && order(p, s)[0] === 0,
-  lost: (p, s) => over(p, s) && (s.holes[0].out ? 'A bigger grave swallowed you whole!' : order(p, s)[0] !== 0 && `${NAMES[order(p, s)[0]]} grew bigger. You came ${ORD[order(p, s).indexOf(0)]}.`),
+  won: (p, s) => over(p, s) && order(p, s)[0] === 0,
+  lost: (p, s) => over(p, s) && order(p, s)[0] !== 0 && `${NAMES[order(p, s)[0]]} grew bigger. You came ${ORD[order(p, s).indexOf(0)]}.`,
   extra: (p, s) => s.holes.slice(1).every(h => h.out) ? 'You swallowed every rival!' : `Biggest grave in town, ${feet(p, s.holes[0])} feet across!`,
-  status: (p, s) => s.t ? `You're ${ORD[order(p, s).indexOf(0)]} of ${s.holes.length}, ${feet(p, s.holes[0])} feet across.` : 'Drag anywhere on the town to steer. Start with the small stuff.',
+  status: (p, s) => s.holes[0].out ? 'Swallowed! Digging back out…' : s.t ? `You're ${ORD[order(p, s).indexOf(0)]} of ${s.holes.length}, ${feet(p, s.holes[0])} feet across.` : 'Drag anywhere on the town to steer. Start with the small stuff.',
   view(G) {
     const { p, el } = G, VW = 10, VH = 14, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
     el.innerHTML = '<canvas></canvas>'; const cv = el.firstChild, c = cv.getContext('2d');
-    let steer = [0, 0], base = null, going = false, last = 0, said = 0, falls = [], pops = [], span = 0, blink = 0;
+    let steer = [0, 0], base = null, going = false, last = 0, said = 0, falls = [], pops = [], span = 0, blink = 0, cam = null;
+    const inRow = p.things.map((_, j) => j).sort((a, b) => p.things[a][2] - p.things[b][2]); // back to front, never changes
     const sprite = KIND.map(k => { // each thing is drawn once, then stamped
       const T = THINGS[k], up = { lamp: 2.8, tree: 3.2, scarecrow: 2.1, shed: 2.6, house: 3.8, chapel: 7.5, mansion: 7.9 }[k] || 1.3, half = T.r * 1.25 + .1, px = Math.min(110, 420 / Math.max(up, half * 2)), a = document.createElement('canvas');
       a.width = half * 2 * px; a.height = (up + .3) * px; const q = a.getContext('2d'); q.scale(px, px); q.translate(half, up); q.fillStyle = 'rgba(20,10,30,.25)'; q.beginPath(); q.ellipse(0, 0, T.r * 1.05, Math.min(.28, T.r * .4), 0, 0, 7); q.fill();
@@ -109,10 +119,11 @@ ZOG.add({
     });
     const GROUND = ['#6f8f6a', '#86a55f', '#79a55a', '#b59a5c', '#75846f'];
     function paint(dt) {
-      const s = G.s, me = s.holes[0], R = radius(p, me), r = el.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+      const s = G.s, me = s.holes[0], R = radius(p, me), dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
+      cam = cam && Math.hypot(cam[0] - me.x, cam[1] - me.y) > 1.5 ? [cam[0] + (me.x - cam[0]) * Math.min(1, dt * 4), cam[1] + (me.y - cam[1]) * Math.min(1, dt * 4)] : [me.x, me.y]; // glide after digging out, otherwise stay locked on
       if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; cv.style.width = '100%'; cv.style.height = '100%'; cv.style.borderRadius = '12px'; cv.style.display = 'block'; }
       const want = 10.5 + R * 4.2; span = span ? span + (want - span) * Math.min(1, dt * 2) : want;
-      const k = w / span, tall = h / k, X = p.W < span ? (p.W - span) / 2 : Math.max(-2, Math.min(p.W + 2 - span, me.x - span / 2)), Y = p.W < tall ? (p.W - tall) / 2 : Math.max(-2, Math.min(p.W + 2 - tall, me.y - tall / 2));
+      const k = w / span, tall = h / k, X = p.W < span ? (p.W - span) / 2 : Math.max(-2, Math.min(p.W + 2 - span, cam[0] - span / 2)), Y = p.W < tall ? (p.W - tall) / 2 : Math.max(-2, Math.min(p.W + 2 - tall, cam[1] - tall / 2));
       c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#33204a'; c.fillRect(0, 0, w, h); c.setTransform(k, 0, 0, k, -X * k, -Y * k);
       c.fillStyle = '#8f7f95'; c.fillRect(0, 0, p.W, p.W);
       c.strokeStyle = '#b3a5b8'; c.lineWidth = .12; c.setLineDash([.9, .9]); c.beginPath(); for (let i = 0; i <= p.n; i++) { const a = i * STEP + ROAD / 2; c.moveTo(a, 0); c.lineTo(a, p.W); c.moveTo(0, a); c.lineTo(p.W, a); } c.stroke(); c.setLineDash([]);
@@ -120,27 +131,32 @@ ZOG.add({
       blink += dt;
       s.holes.map((h, i) => [h, i]).filter(e => !e[0].out).sort((a, b) => a[0].m - b[0].m).forEach(([o, i]) => {
         const q = radius(p, o), g = c.createRadialGradient(o.x, o.y + q * .25, q * .1, o.x, o.y, q);
+        const danger = i && q > R * 1.1; if (danger) { c.fillStyle = '#ff2e4a'; c.beginPath(); c.arc(o.x, o.y, q * 1.05 + .07 + span * .012, 0, 7); c.fill(); }
+        if (!i && o.safe > s.t && blink % .3 < .15) c.globalAlpha = .45;
         c.fillStyle = RIM[i]; c.beginPath(); c.arc(o.x, o.y, q + .07 + q * .05, 0, 7); c.fill(); g.addColorStop(0, '#0d0713'); g.addColorStop(1, '#3a2347'); c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, q, 0, 7); c.fill();
         c.save(); c.clip();
         falls.filter(f => f.by === i).forEach(f => { const z = f.age / .4, S = sprite[f.k], m = 1 - z * .65, x = f.x + (o.x - f.x) * z, y = f.y + (o.y + q * .3 - f.y) * z; c.globalAlpha = 1 - z * z; c.translate(x, y + z * q * .6); c.rotate(f.turn * z); c.drawImage(S.a, -S.half * m, -S.up * m, S.w * m, S.h * m); c.rotate(-f.turn * z); c.translate(-x, -y - z * q * .6); c.globalAlpha = 1; });
-        c.restore();
+        c.restore(); c.globalAlpha = 1;
         const lx = i ? (o.tx - o.x) : steer[0], ly = i ? (o.ty - o.y) : steer[1], d = Math.hypot(lx, ly) || 1, shut = (blink + i * 1.3) % 3.6 < .12;
         for (const e of [-1, 1]) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(o.x + e * q * .3, o.y - q * .05, q * .17, shut ? q * .02 : q * .19, 0, 0, 7); c.fill(); if (!shut) { c.fillStyle = '#1b0f25'; c.beginPath(); c.arc(o.x + e * q * .3 + lx / d * q * .07, o.y - q * .05 + ly / d * q * .08, q * .085, 0, 7); c.fill(); } }
       });
-      p.things.map((t, j) => [t, j]).filter(([t, j]) => !s.gone[j] && t[1] > X - 4 && t[1] < X + span + 4 && t[2] > Y - 1 && t[2] < Y + tall + 8).sort((a, b) => a[0][2] - b[0][2]).forEach(([t]) => {
+      for (const j of inRow) {
+        const t = p.things[j]; if (s.gone[j] || t[1] < X - 4 || t[1] > X + span + 4 || t[2] < Y - 1) continue; if (t[2] > Y + tall + 8) break;
         const S = sprite[t[0]], hide = THINGS[KIND[t[0]]].r > 1 && s.holes.some(o => !o.out && Math.abs(o.x - t[1]) < S.half + .3 && o.y < t[2] - .2 && o.y > t[2] - S.up); // see-through when a grave is behind it
         c.globalAlpha = hide ? .5 : 1; c.drawImage(S.a, t[1] - S.half, t[2] - S.up, S.w, S.h);
-      }); c.globalAlpha = 1;
+      } c.globalAlpha = 1;
       c.textAlign = 'center'; c.font = `700 ${span * .036}px Roboto,system-ui,sans-serif`; c.lineJoin = 'round';
       s.holes.forEach((o, i) => { if (!i || o.out) return; const y = o.y - radius(p, o) - span * .025; c.strokeStyle = '#23122f'; c.lineWidth = span * .01; c.strokeText(NAMES[i], o.x, y); c.fillStyle = RIM[i]; c.fillText(NAMES[i], o.x, y); });
-      pops.forEach(q => { c.globalAlpha = 1 - q.age / .8; c.strokeStyle = '#23122f'; c.lineWidth = span * .012; const y = me.y - R - span * (.03 + q.age * .06); c.strokeText(q.text, me.x, y); c.fillStyle = '#fff'; c.fillText(q.text, me.x, y); }); c.globalAlpha = 1;
+      pops.forEach(q => { c.globalAlpha = Math.min(1, 1 - q.age / .8); c.strokeStyle = '#23122f'; c.lineWidth = span * .012; const y = me.y - R - span * (.03 + q.age * .06); c.strokeText(q.text, me.x, y); c.fillStyle = '#fff'; c.fillText(q.text, me.x, y); }); c.globalAlpha = 1;
+      c.setTransform(w / 100, 0, 0, w / 100, 0, 0); c.textAlign = 'left'; c.font = '700 3.6px Roboto,system-ui,sans-serif'; // standings
+      order(p, s).forEach((i, n) => { const o = s.holes[i], y = 6 + n * 4.8; c.globalAlpha = o.out && i ? .55 : 1; c.lineWidth = 1; c.strokeStyle = '#23122f'; const t = `${n + 1}  ${NAMES[i]}  ${o.out && i ? 'gone' : feet(p, o) + ' ft'}`; c.strokeText(t, 3, y); c.fillStyle = RIM[i]; c.fillText(t, 3, y); }); c.globalAlpha = 1; c.textAlign = 'center';
       if (!going && !G.won) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(35,18,47,.55)'; c.fillRect(0, h * .4, w, h * .13); c.fillStyle = '#fff'; c.font = `700 ${w * .06}px Roboto,system-ui,sans-serif`; c.fillText(s.t ? 'Paused. Drag to carry on' : 'Drag to start', w / 2, h * .485); }
     }
     function step(dt) {
       const ate = tick(p, G.s, dt, steer[0], steer[1]);
       for (const [j, by] of ate) {
         if (j >= 0) { const t = p.things[j]; if (!still) falls.push({ k: t[0], x: t[1], y: t[2], by, age: 0, turn: (j % 2 ? 1 : -1) * 1.2 }); if (!by && SIZE[t[0]] >= 1) pops.push({ text: 'Gulp!', age: 0 }); }
-        else if (!by) pops.push({ text: `Swallowed ${NAMES[-j - 1]}!`, age: 0 });
+        else if (!by) pops.push({ text: `Swallowed ${NAMES[-j - 1]}!`, age: 0 }); else if (j === -1) { steer = [0, 0]; base = null; pops.push({ text: `${NAMES[by]} got you!`, age: -1 }); }
       }
       G.secs = Math.floor(G.s.t);
       if (over(p, G.s)) { going = false; G.check(); } else if (G.s.t - said > .4 || G.s.t < said) { said = G.s.t; G.live(); }
@@ -158,7 +174,7 @@ ZOG.add({
     return {
       w: VW, h: VH, draw() { quit = false; }, step: (dt, x, y) => { steer = [x, y]; going = true; step(dt); },
       drag(x, y, x0, y0, first) {
-        if (first || !base) base = [x0, y0]; going = true;
+        if (first) base = [x0, y0]; else if (!base) base = [x, y]; going = true;
         const dx = x - base[0], dy = y - base[1], d = Math.hypot(dx, dy); if (d > 1.3) { base[0] = x - dx / d * 1.3; base[1] = y - dy / d * 1.3; } // the stick follows your thumb
         steer = at(x - base[0], y - base[1]); return true;
       },

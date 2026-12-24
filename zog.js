@@ -24,10 +24,11 @@ const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; return v === undefined
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /* Boards are made ahead of time so the next one is usually ready. */
-const making = {};
+const making = {}, fresh = (g, b) => !b || (b.v || 0) === (g.v || 0);
 function board(g, lv) {
   const num = numOf(g, lv), b = rec(g).boards[lv], k = [g.id, lv, num].join();
-  if (b && b.num === num) return Promise.resolve(b);
+  if (b && b.num === num && fresh(g, b)) return Promise.resolve(b);
+  if (b && !fresh(g, b)) delete rec(g).games[lv]; // the game was retuned, so its old board goes
   return making[k] = making[k] || ZOG.generate(g, lv, num).then(p => { delete making[k]; rec(g).boards[lv] = p; save(); return p; });
 }
 async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, lv); }
@@ -57,7 +58,7 @@ function show(st) {
 window.onpopstate = e => show(e.state);
 document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick = () => history.back(); });
 
-const live = (g, lv) => rec(g).games[lv] && rec(g).games[lv].num === numOf(g, lv);
+const live = (g, lv) => rec(g).games[lv] && fresh(g, rec(g).boards[lv]) && rec(g).games[lv].num === numOf(g, lv);
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 function hub() {
   $('tiles').innerHTML = '';
