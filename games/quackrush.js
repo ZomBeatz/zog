@@ -72,7 +72,7 @@ ZOG.add({
     });
     function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + (s.fight > 0) + (s.d > 0) + Math.floor(s.d / 6); if (t !== said) { said = t; G.live(); } paint(); }
     const go = live(G, step, () => paint()), aim = x => { G.s.to = Math.max(-4.2, Math.min(4.2, x)); };
-    return { w: W, h: H, step, draw: paint, hold: true, drag(x, y, x0, y0, first) { go.begin(); if (first) base = G.s.to; aim(base + (x - x0) * 1.25); return true; }, drop() {}, tap(x) { go.begin(); }, key(k) { if (k === 'ArrowLeft' || k === 'ArrowRight') { go.begin(); aim(G.s.to + (k === 'ArrowLeft' ? -1.4 : 1.4)); return true; } } };
+    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = G.s.to; aim(base + (x - x0) * 1.25); return true; }, drop() {}, tap(x) { go.begin(); }, key(k) { if (k === 'ArrowLeft' || k === 'ArrowRight') { go.begin(); aim(G.s.to + (k === 'ArrowLeft' ? -1.4 : 1.4)); return true; } } };
   }
 });
 ZOG.get('quackrush').parts = { tick, pass, shift, won, lost };

@@ -53,7 +53,7 @@ ZOG.add({
     });
     function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + s.hp + (s.t > p.hunt * 60) + (s.t > 0); if (t !== said) { said = t; G.live(); } paint(); }
     const go = live(G, step, () => paint()), aim = (x, y) => { G.s.tx = Math.max(.6, Math.min(W - .6, x)); G.s.ty = Math.max(1.4, Math.min(H - .8, y)); };
-    return { w: W, h: H, step, draw: paint, hold: true, drag(x, y, x0, y0, first) { go.begin(); if (first) base = [G.s.x, G.s.y]; aim(base[0] + (x - x0) * 1.35, base[1] + (y - y0) * 1.35); return true; }, drop() {}, tap() { go.begin(); }, key(k) { const d = { ArrowLeft: [-1.6, 0], ArrowRight: [1.6, 0], ArrowUp: [0, -1.6], ArrowDown: [0, 1.6] }[k]; if (d) { go.begin(); aim(G.s.x + d[0], G.s.y + d[1]); return true; } } };
+    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = [G.s.x, G.s.y]; aim(base[0] + (x - x0) * 1.35, base[1] + (y - y0) * 1.35); return true; }, drop() {}, tap() { go.begin(); }, key(k) { const d = { ArrowLeft: [-1.6, 0], ArrowRight: [1.6, 0], ArrowUp: [0, -1.6], ArrowDown: [0, 1.6] }[k]; if (d) { go.begin(); aim(G.s.x + d[0], G.s.y + d[1]); return true; } } };
   }
 });
 ZOG.get('finmunch').parts = { tick, won, lost, W, H };
