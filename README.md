@@ -10,6 +10,7 @@ Endless logic puzzles, made on your device. No ads, no account, no internet need
 - **Marshwalk:** join the huts with boardwalks
 - **Foglight:** light the whole harbor without lamps facing each other
 - **Rootwork:** turn the roots until every flower gets water
+- **Molehush:** dig up the lawn without waking the moles, no guessing
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
