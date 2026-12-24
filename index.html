@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZOG</title>
+<meta name="description" content="Zom's Offline Games: endless logic puzzles made on your device. No ads, no account, no internet needed.">
+<meta name="theme-color" content="#17151f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="ZOG">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="zog.css">
+</head><body>
+<main id="hub" class="screen">
+  <header><svg id="mark" viewBox="0 0 200 72" role="img" aria-label="ZOG"></svg><p>Zom's Offline Games</p></header>
+  <div id="tiles"></div>
+</main>
+<main id="menu" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="All games"></button></div>
+  <div id="art"></div><h1 id="name"></h1><p id="goal"></p>
+  <div id="levels"></div><div id="opts"></div>
+</main>
+<main id="help" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="Back"></button><h2 id="helpname"></h2></div><ul id="rules"></ul>
+</main>
+<main id="play" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span></div>
+  <div id="stage"><div id="board"></div></div>
+  <div id="note" aria-live="polite"></div>
+  <div id="pad"></div>
+  <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button><button id="hint">Hint</button></div>
+</main>
+<div id="wait" hidden>Making a new board…</div>
+<script src="core.js"></script>
+<script src="games/emberlot.js"></script>
+<script src="zog.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body></html>

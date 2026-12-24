@@ -1,0 +1,11 @@
+# ZOG: Zom's Offline Games
+
+Endless logic puzzles, made on your device. No ads, no account, no internet needed.
+
+**[Play the demo](https://zombeatz.github.io/zog/)**
+
+- **Emberlot:** one campfire per row, column and lot, never touching
+
+On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
+
+Inspired by the idea of [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). The code and art here are original.
