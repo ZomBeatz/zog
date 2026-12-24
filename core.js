@@ -39,6 +39,23 @@ var ZOG = (function () {
       await breathe();
     }
   }
-  return { games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  /* Games with an endless journey share their shops: upgrades bought with coins, and outfits unlocked by stars. */
+  const PRICE = [10, 20, 35, 55, 80], starsOf = R => Object.values(R.stars || {}).reduce((a, b) => a + b, 0);
+  /** kit = [name, what it does, how many times], wear = [name, stars needed, or -1 for a golden crown], face(i) draws an outfit. */
+  const shops = ({ kit, wear, coin, face }) => ({
+    Upgrades(el, R, save, gold) {
+      const own = R.kit = R.kit || kit.map(() => 0), can = i => own[i] < kit[i][2] && (R.bones || 0) >= PRICE[own[i]];
+      el.innerHTML = kit.map(([name, what, max], i) => `<button class="buy" ${can(i) ? '' : 'disabled'}><b>${name}</b><span>${what}</span><i>${range(max).map(q => `<u class="${q < own[i] ? 'on' : ''}"></u>`).join('')}</i><em>${own[i] < max ? coin + PRICE[own[i]] : 'Full'}</em></button>`).join('') + '<p class="dim">Win stages with more stars to earn more.</p>';
+      [...el.querySelectorAll('.buy')].forEach((b, i) => b.onclick = () => { if (can(i)) { R.bones -= PRICE[own[i]]; own[i]++; save(); this.Upgrades(el, R, save, gold); } });
+    },
+    Outfits(el, R, save, gold) {
+      const n = starsOf(R), on = R.wear || 0;
+      el.innerHTML = `<div class="wear">${wear.map(([name, need], i) => { const has = need < 0 ? gold : n >= need; return `<button ${has ? '' : 'disabled'} class="${on === i ? 'on' : ''}">${face(i)}<b>${name}</b><span>${has ? on === i ? 'Wearing' : 'Wear' : need < 0 ? 'Win a golden crown in the daily trials' : need + ' stars'}</span></button>`; }).join('')}</div>`;
+      [...el.querySelectorAll('button')].forEach((b, i) => b.onclick = () => { R.wear = i; save(); this.Outfits(el, R, save, gold); });
+    }
+  });
+  /** Pay for a won stage: 5 coins for each new star, 2 for a replay, and a bonus for beating a boss the first time. */
+  function reward(R, num, got) { const had = R.stars[num] || 0, pay = got > had ? (got - had) * 5 + (!had && num % 10 === 0 ? 15 : 0) : 2; R.bones = (R.bones || 0) + pay; R.stars[num] = Math.max(had, got); return pay; }
+  return { shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

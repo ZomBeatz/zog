@@ -39,11 +39,18 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline']; // fixed order: changing it changes every day's draw, so raise DRAW too
 const STEPS = ['easy', 'medium', 'hard'], DRAW = 2;
-/** Deal three games a day from shuffled decks, so the draw is random but every game turns up three times in each fortnight. */
+const DEALT = {}, FIRST = 1486; // the fortnight the dealing across fortnights starts from
+/** A fortnight's games from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
+function deal(f) {
+  if (DEALT[f]) return DEALT[f];
+  const n = DAILY.length, r = ZOG.rng(f * 7919 + 29), before = f > FIRST ? DEALT[f - 1].slice(-3) : [], all = [];
+  const fine = a => a.every((id, i) => { const day = Math.floor(i / 3), from = (day - 1) * 3; return !a.slice(Math.max(0, from), i).includes(id) && (day || !before.includes(id)); });
+  while (all.length < n * 3) { const deck = ZOG.shuffle(r, DAILY.slice()), last = all.slice(-5); if (!deck.slice(0, 4).some(id => last.includes(id)) && fine([...all, ...deck])) all.push(...deck); }
+  return DEALT[f] = all;
+}
 function picks(day) {
-  const n = DAILY.length, r = ZOG.rng(Math.floor(day / n) * 7919 + 29), all = [];
-  while (all.length < n * 3) { const deck = ZOG.shuffle(r, DAILY.slice()), last = all.slice(-5); if (!deck.slice(0, 4).some(id => last.includes(id))) all.push(...deck); } // never the same game twice in a day, or two days running
-  return STEPS.map((lv, i) => { const id = all[day % n * 3 + i]; return { g: ZOG.get(id), lv: id === 'slimeslide' && lv === 'hard' ? 'medium' : lv }; });
+  const n = DAILY.length, f = Math.floor(day / n); for (let i = FIRST; i < f; i++) deal(i);
+  return STEPS.map((lv, i) => { const id = deal(f)[day % n * 3 + i]; return { g: ZOG.get(id), lv: id === 'slimeslide' && lv === 'hard' ? 'medium' : lv }; });
 }
 const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /** Today's record. log holds each day's three results: seconds, -1 for a miss, or null. */
@@ -175,11 +182,11 @@ function menu(g) {
 /* ---------- Games with stages: a map of stars, plus whatever pages the game adds ---------- */
 const STAR = 'M10 1.500l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1-5.4-3-5.4 3 1.2-6.1-4.5-4.2 6.1-.700z';
 const stars = (n, w) => `<i class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map(k => `<svg viewBox="0 0 20 20" width="${w}" height="${w}"><path class="${k <= n ? 'on' : ''}" d="${STAR}"/></svg>`).join('')}</i>`;
-const starSum = g => Object.values(rec(g).stars || {}).reduce((a, b) => a + b, 0);
+const starSum = g => ZOG.starsOf(rec(g));
 function map(g, lv, tab) {
-  const R = rec(g), at = numOf(g, lv), S = R.stars = R.stars || {};
-  $('mapname').textContent = g.levels[lv].name; $('wallet').innerHTML = g.wallet(R);
-  $('tabs').innerHTML = ''; const box = $('stages'), spend = () => { save(); $('wallet').innerHTML = g.wallet(R); };
+  const R = rec(g), at = numOf(g, lv), S = R.stars = R.stars || {}, wallet = () => g.coin + (R.bones || 0);
+  $('mapname').textContent = g.levels[lv].name; $('wallet').innerHTML = wallet(); $('wallet').title = g.coins;
+  $('tabs').innerHTML = ''; const box = $('stages'), spend = () => { save(); $('wallet').innerHTML = wallet(); };
   for (const t of ['Stages', ...Object.keys(g.shops)]) { const b = document.createElement('button'); b.textContent = t; b.className = t === tab ? 'on' : ''; b.onclick = () => { history.replaceState({ id: g.id, lv, map: 1, tab: t }, ''); map(g, lv, t); }; $('tabs').append(b); }
   if (tab !== 'Stages') return g.shops[tab](box, R, spend, golden());
   box.innerHTML = '';
@@ -269,7 +276,7 @@ function finishDaily(good) {
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
   G.won = true; G.hint = null; delete R.games[lv];
-  if (good) { R.stars = R.stars || {}; const got = g.stars(p, s), pay = g.reward(R, num, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)} ${pay}</p></div>`; }
+  if (good) { R.stars = R.stars || {}; const got = g.stars(p, s), pay = ZOG.reward(R, num, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)} ${pay} ${g.coins} earned.</p></div>`; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${good ? 'Next stage' : 'Try again'}</button><button class="text" id="shop">${Object.keys(g.shops)[0]}</button></div>`;
   const to = good ? num + 1 : num;
@@ -300,6 +307,7 @@ $('hint').onclick = () => { if (G && !G.won) { G.hint = G.g.hint(G.p, G.s, G); d
 let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
+  if (T && T.took && G && !G.won && G.view.second) return G.view.second(); // a second finger, while the first is steering
   if (!G || G.won || T || e.button > 0 && !G.view.hold) return;
   try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ }
   const at = where(e);

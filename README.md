@@ -16,7 +16,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
 - **Slimeslide:** slide matching slimes together to grow a giant
-- **Gravegulp:** steer a hungry grave that swallows the town
+- **Gravegulp:** steer a hungry grave that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.

@@ -305,8 +305,7 @@ function lesson(p, s) {
 }
 const advice = (p, s) => p.powers && !s.did[3] && s.b >= 3 ? 'Tip: spend your brains. Raise and Freeze can save a battle.' : !s.did[2] ? 'Tip: tap a linked crypt to rush half its zombies at once.' : s.did[0] < 3 ? 'Tip: grab pale crypts with low numbers first.' : 'Tip: extra lines drain a crypt. Cut some so it can fill up again.';
 const BRAIN = '<svg viewBox="0 0 20 16" width="20" height="16" aria-label="brains"><path fill="#ff9db0" d="M10 1.5C7-.5 3 1 3 4 0 5 0 9 2 11c0 3 4 5 8 3 4 2 8 0 8-3 2-2 2-6-1-7 0-3-4-4.5-7-2.500z"/><path stroke="#a33f57" stroke-width="1.3" fill="none" d="M10 2v12M6 5c2 0 2 2 1 3M14 5c-2 0-2 2-1 3"/></svg>', BONE = '<svg viewBox="0 0 22 12" width="22" height="12" aria-label="bones"><path fill="#fff0e2" d="M5 4.200h12c-.5-2.5 1-4 2.5-3.2 1.2.5 1.2 1.7.8 2.6 1.5.3 2 2.7.2 3.7.9 1.5-.2 3.5-2 3.2-1.3-.2-1.7-1.5-1.5-2.700H5c.2 1.2-.2 2.5-1.5 2.7-1.8.3-2.9-1.7-2-3.200C-.3 6.3.2 3.9 1.7 3.6 1.3 2.7 1.3 1.5 2.5 1 4 .2 5.5 1.7 5 4.200z"/></svg>';
-const POWERS = ['Raise', 'Freeze', 'Hex'], PRICE = [10, 20, 35, 55, 80], clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-const allStars = R => Object.values(R.stars || {}).reduce((a, b) => a + b, 0);
+const POWERS = ['Raise', 'Freeze', 'Hex'], clockText = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 ZOG.add({
   id: 'hordeline', name: 'Hordeline', kind: 'Zombie tower battle', arcade: true, fast: true, unit: 'battle', rev: 2,
@@ -324,22 +323,8 @@ ZOG.add({
     "<b>The March</b><br>Endless stages. Win for one star, win within the goal time for another, and lose no crypts for a third. New stars pay bones, which buy upgrades. Quick battles and daily trials don't use upgrades."],
   levels: Object.assign({ [MARCH]: { name: 'The March', info: 'Endless stages, bosses, upgrades', stages: true } }, Object.fromEntries(Object.entries(LV).map(([k]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: 'Quick battle, ' + { easy: '1 rival', medium: '1 tougher rival', hard: '2 rivals', expert: '3 sharp rivals' }[k] }]))),
   stars: (p, s) => 1 + (s.t <= p.goal) + (s.did[1] === 0),
-  /** Pay for a won stage: 5 bones for each new star, 2 for a replay, and a bonus for beating a boss the first time. */
-  reward(R, num, got) { const had = R.stars[num] || 0, pay = got > had ? (got - had) * 5 + (!had && num % 10 === 0 ? 15 : 0) : 2; R.bones = (R.bones || 0) + pay; R.stars[num] = Math.max(had, got); return `${pay} bones earned.`; },
-  land: landName, wallet: R => `${BONE}${R.bones || 0}`,
-  /** The March's two extra pages: upgrades and outfits. */
-  shops: {
-    Upgrades(el, R, save, gold) {
-      const kit = R.kit = R.kit || KIT.map(() => 0), again = () => { save(); this.Upgrades(el, R, save, gold); };
-      el.innerHTML = KIT.map(([name, what, max], i) => `<button class="buy" ${kit[i] < max && (R.bones || 0) >= PRICE[kit[i]] ? '' : 'disabled'}><b>${name}</b><span>${what}</span><i>${range(max).map(q => `<u class="${q < kit[i] ? 'on' : ''}"></u>`).join('')}</i><em>${kit[i] < max ? BONE + PRICE[kit[i]] : 'Full'}</em></button>`).join('') + '<p class="dim">Win stages with more stars to earn bones.</p>';
-      [...el.querySelectorAll('.buy')].forEach((b, i) => b.onclick = () => { if (kit[i] < KIT[i][2] && (R.bones || 0) >= PRICE[kit[i]]) { R.bones -= PRICE[kit[i]]; kit[i]++; again(); } });
-    },
-    Outfits(el, R, save, gold) {
-      const n = allStars(R);
-      el.innerHTML = `<div class="wear">${WEAR.map(([name, need], i) => { const has = need < 0 ? gold : n >= need; return `<button ${has ? '' : 'disabled'} class="${(R.wear || 0) === i ? 'on' : ''}"><svg viewBox="-.42 -.95 .84 1.02" aria-hidden="true">${svg(zed(COL[1], 0, 0, i))}</svg><b>${name}</b><span>${has ? (R.wear || 0) === i ? 'Wearing' : 'Wear' : need < 0 ? 'Win a golden crown in the daily trials' : need + ' stars'}</span></button>`; }).join('')}</div>`;
-      [...el.querySelectorAll('button')].forEach((b, i) => b.onclick = () => { R.wear = i; save(); this.Outfits(el, R, save, gold); });
-    }
-  },
+  land: landName, coin: BONE, coins: 'bones',
+  shops: ZOG.shops({ kit: KIT, wear: WEAR, coin: BONE, face: i => `<svg viewBox="-.42 -.95 .84 1.02" aria-hidden="true">${svg(zed(COL[1], 0, 0, i))}</svg>` }),
   make, start,
   won: (p, s) => beaten(s) && has(s, 1),
   lost: (p, s) => !has(s, 1) && `Your last crypt has fallen. ${advice(p, s)}`,
