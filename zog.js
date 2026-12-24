@@ -15,6 +15,7 @@ try {
     db.g.emberlot = { num: o.num || {}, best: o.best || {}, games: {}, boards: {} };
     for (const [k, v] of Object.entries(o.games || {})) db.g.emberlot.games[k] = { num: v.num, s: v.st, secs: v.secs };
   }
+  if (db.g.honeysum) { db.g.tallymark = db.g.tallymark || db.g.honeysum; delete db.g.honeysum; } // renamed
 } catch (e) { /* start fresh */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage unavailable */ } };
 const rec = g => db.g[g.id] = db.g[g.id] || { num: {}, best: {}, games: {}, boards: {} };

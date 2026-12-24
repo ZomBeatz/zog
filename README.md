@@ -5,8 +5,9 @@ Endless logic puzzles, made on your device. No ads, no account, no internet need
 **[Play the demo](https://zombeatz.github.io/zog/)**
 
 - **Emberlot:** one campfire per row, column and lot, never touching
-- **Honeysum:** number logic where each comb adds up to its honey total
+- **Tallymark:** sudoku where every shaded group adds up to its total
 - **Tumbledye:** roll a wooden block until all six sides are dyed
+- **Marshwalk:** join the huts with boardwalks
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 

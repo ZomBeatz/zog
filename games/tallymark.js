@@ -1,4 +1,4 @@
-/* Honeysum: sudoku where each comb's cells add up to its honey total. */
+/* Tallymark: sudoku where each shaded group adds up to its total. */
 {
 const { int, pick, shuffle, range, bits } = ZOG;
 const LV = {
@@ -46,7 +46,7 @@ function makeCages(r, n, v, max) {
     }
     cages.push(cells);
   }
-  // Fold leftover single cells into a neighbouring comb where that is allowed.
+  // Fold leftover single cells into a neighbouring group where that is allowed.
   cages.forEach((a, i) => {
     if (a.length !== 1) return;
     const j = shuffle(r, next(n, a[0])).map(d => of[d]).find(k => k !== i && cages[k].length <= Math.min(max, 3) && !cages[k].some(e => v[e] === v[a[0]]));
@@ -147,7 +147,7 @@ function make(r, level) {
   free = cages.filter(k => k.length === 1).length;
   if (free < L.free[0] || free > L.free[1]) return null;
   const list = cages.filter(a => a.length).map(a => a.sort((x, y) => x - y)).sort((a, b) => a[0] - b[0]);
-  // Shade neighbouring combs differently.
+  // Shade neighbouring groups differently.
   const tint = [], of = Array(n * n);
   list.forEach((a, i) => a.forEach(c => { of[c] = i; }));
   list.forEach((a, i) => { const near = new Set(a.flatMap(c => next(n, c)).map(c => tint[of[c]])); tint[i] = [0, 1, 2, 3, 4].find(t => !near.has(t)); });
@@ -164,21 +164,20 @@ function clash(p, s) {
   });
   return { bad, over };
 }
-const TINT = ['#fff3c9', '#ffd35c', '#ffe392', '#f7b733', '#ffeeb0'];
-const hex = (x, y, r, f) => `<path d="M${x} ${y - r}l${r * .866} ${r / 2}v${r}l${-r * .866} ${r / 2}l${-r * .866} ${-r / 2}v${-r}z" fill="${f}"/>`;
+const TINT = ['#fdf6e3', '#bfdcc8', '#f6dfa6', '#9cc7b0', '#e6eed9'];
 
 ZOG.add({
-  id: 'honeysum', name: 'Honeysum', kind: 'Number combs',
-  goal: 'Fill each row, column and box with different numbers. Every comb adds up to its honey total, with no repeats inside.',
-  theme: { bg: '#f9c63d', rise: '#ffdc7d', line: '#c98f12', text: '#33200a', dim: '#694710', hot: '#7a3b06', ink: '#fff3c9' },
-  art: `<rect width="120" height="90" fill="#f9c63d"/>${[[21, 16, 0], [51, 16, 1], [81, 16, 3], [111, 16, 0], [6, 45, 3], [36, 45, 0], [66, 45, 2], [96, 45, 1], [21, 74, 1], [51, 74, 3], [81, 74, 0], [111, 74, 2]].map(([x, y, t]) => hex(x, y, 16, ['#fff3c9', '#e59a13', '#ffe392', '#c97a0a'][t])).join('')}<g font-family="Roboto,system-ui,sans-serif" font-weight="800" font-size="16" text-anchor="middle" fill="#33200a"><text x="36" y="51">4</text><text x="66" y="51">9</text><text x="81" y="80">2</text><text x="21" y="22">7</text></g><g transform="translate(92 38) rotate(-14)"><ellipse cx="-3" cy="-7" rx="5" ry="8" fill="#fff" opacity=".85" transform="rotate(-24)"/><ellipse cx="5" cy="-7" rx="5" ry="8" fill="#fff" opacity=".85" transform="rotate(20)"/><ellipse rx="12" ry="8" fill="#ffd21f"/><path d="M-4-7.5v15M2-8v16M8-6v12" stroke="#33200a" stroke-width="3.5"/><circle cx="-8" cy="-2" r="1.6" fill="#33200a"/></g>`,
-  levels: { easy: { name: 'Easy', info: '6 × 6, some numbers given' }, medium: { name: 'Medium', info: '6 × 6, bigger combs' }, hard: { name: 'Hard', info: '9 × 9' }, expert: { name: 'Expert', info: '9 × 9, bigger combs' } },
+  id: 'tallymark', name: 'Tallymark', kind: 'Adding-up sudoku',
+  goal: 'Fill each row, column and box with different numbers. Every shaded group adds up to its total, with no repeats inside.',
+  theme: { bg: '#a93424', rise: '#c24c39', line: '#d3705d', text: '#fff4e2', dim: '#ffd6c6', hot: '#ffd35a', ink: '#3a120b' },
+  art: `<rect width="120" height="90" fill="#a93424"/><path d="M12 0h34v70l-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4z" fill="#fdf6e3"/><path d="M12 14h34M12 28h34M12 42h34" stroke="#a9cdb6" stroke-width="1"/><g font-family="Roboto,system-ui,sans-serif" font-weight="800" fill="#1d2b26"><g font-size="13" text-anchor="end"><text x="40" y="12">5</text><text x="40" y="26">3</text><text x="40" y="40">7</text><text x="40" y="60" fill="#a93424" font-size="16">15</text></g><path d="M18 45h24" stroke="#1d2b26" stroke-width="2"/><rect x="55" y="9" width="61" height="74" rx="7" fill="#c9513d"/><rect x="61" y="14" width="49" height="14" rx="3" fill="#1d3b30"/><text x="106" y="25" font-size="11" text-anchor="end" fill="#a8f0c0">15</text><g text-anchor="middle"><rect x="62" y="34" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="62" y="34" width="13" height="12" rx="3" fill="#fff4e2"/><text x="68.5" y="43.6" font-size="10">1</text><rect x="79" y="34" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="79" y="34" width="13" height="12" rx="3" fill="#fff4e2"/><text x="85.5" y="43.6" font-size="10">2</text><rect x="96" y="34" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="96" y="34" width="13" height="12" rx="3" fill="#fff4e2"/><text x="102.5" y="43.6" font-size="10">3</text><rect x="62" y="50" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="62" y="50" width="13" height="12" rx="3" fill="#fff4e2"/><text x="68.5" y="59.6" font-size="10">4</text><rect x="79" y="50" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="79" y="50" width="13" height="12" rx="3" fill="#fff4e2"/><text x="85.5" y="59.6" font-size="10">5</text><rect x="96" y="50" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="96" y="50" width="13" height="12" rx="3" fill="#fff4e2"/><text x="102.5" y="59.6" font-size="10">6</text><rect x="62" y="66" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="62" y="66" width="13" height="12" rx="3" fill="#fff4e2"/><text x="68.5" y="75.6" font-size="10">7</text><rect x="79" y="66" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="79" y="66" width="13" height="12" rx="3" fill="#fff4e2"/><text x="85.5" y="75.6" font-size="10">8</text><rect x="96" y="66" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="96" y="66" width="13" height="12" rx="3" fill="#ffd35a"/><text x="102.5" y="75.6" font-size="10">+</text></g></g>`,
+  levels: { easy: { name: 'Easy', info: '6 × 6, some numbers given' }, medium: { name: 'Medium', info: '6 × 6, bigger groups' }, hard: { name: 'Hard', info: '9 × 9' }, expert: { name: 'Expert', info: '9 × 9, bigger groups' } },
   make,
   start(p) { const v = Array(p.n * p.n).fill(0); p.cages.forEach(a => { if (a.length === 1) v[a[0]] = p.v[a[0]]; }); return { v, m: Array(p.n * p.n).fill(0) }; },
   won: (p, s) => s.v.every((d, c) => d === p.v[c]),
   status(p, s) {
     const { bad, over } = clash(p, s);
-    return bad.size ? 'Those numbers repeat.' : over.size ? "That comb doesn't add up." : `${s.v.filter(Boolean).length} of ${p.n * p.n} cells filled. Tap a cell, then a number.`;
+    return bad.size ? 'Those numbers repeat.' : over.size ? "That group doesn't add up." : `${s.v.filter(Boolean).length} of ${p.n * p.n} cells filled. Tap a cell, then a number.`;
   },
   hint(p, s) {
     const n = p.n, w = s.v.findIndex((d, c) => d && d !== p.v[c]);
@@ -188,8 +187,8 @@ ZOG.add({
     let k; do k = step(n, S, combs, extra); while (k === true);
     const comb = p.cages.find(a => a.includes(k.c));
     const text = k.why !== 'only' ? `${k.why === 'this box' ? 'In this box' : 'In ' + k.why}, this is the only cell that can hold ${k.d}.`
-      : k.rule45 ? `Every ${k.rule45.split(' ')[0] === 'this' ? 'box' : k.rule45.split(' ')[0]} adds up to ${n * (n + 1) / 2}. Compare that with the comb totals around ${k.rule45}, and only ${k.d} fits here.`
-        : `Check the ways this comb can make ${p.sums[p.cages.indexOf(comb)]}, along with its row, column and box. Only ${k.d} fits here.`;
+      : k.rule45 ? `Every ${k.rule45.split(' ')[0] === 'this' ? 'box' : k.rule45.split(' ')[0]} adds up to ${n * (n + 1) / 2}. Compare that with the group totals around ${k.rule45}, and only ${k.d} fits here.`
+        : `Check the ways this group can make ${p.sums[p.cages.indexOf(comb)]}, along with its row, column and box. Only ${k.d} fits here.`;
     return { text, aim: k.c, look: k.why === 'only' ? comb : k.look, label: 'Fill it in', act: s => put(p, s, k.c, k.d) };
   },
   view(G) {
@@ -204,8 +203,8 @@ ZOG.add({
     for (let i = bw; i < n; i += bw) walls += `M${i} 0v${n}`;
     for (let i = bh; i < n; i += bh) walls += `M0 ${i}h${n}`;
     el.innerHTML = `<svg viewBox="0 0 ${n} ${n}"><g>${range(n * n).map(c => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1.01" height="1.01" fill="${TINT[p.tint[of[c]]]}"/>`).join('')}</g><g class="sel"></g>
-      <path d="${range(n - 1).map(i => `M${i + 1} 0v${n}M0 ${i + 1}h${n}`).join('')}" stroke="#33200a" stroke-opacity=".18" stroke-width=".015"/>
-      <path d="${edge}" stroke="#b06a06" stroke-width=".045" stroke-linecap="round"/><path d="${walls}" stroke="#33200a" stroke-width=".07"/><rect width="${n}" height="${n}" rx=".08" fill="none" stroke="#33200a" stroke-width=".1"/><g class="top"></g></svg>`;
+      <path d="${range(n - 1).map(i => `M${i + 1} 0v${n}M0 ${i + 1}h${n}`).join('')}" stroke="#1d2b26" stroke-opacity=".18" stroke-width=".015"/>
+      <path d="${edge}" stroke="#2f7257" stroke-width=".045" stroke-linecap="round"/><path d="${walls}" stroke="#1d2b26" stroke-width=".07"/><rect width="${n}" height="${n}" rx=".08" fill="none" stroke="#1d2b26" stroke-width=".1"/><g class="top"></g></svg>`;
     const under = el.querySelector('.sel'), top = el.querySelector('.top');
     pad.style.gridTemplateColumns = 'repeat(6,1fr)';
     pad.innerHTML = range(n).map(i => `<button class="key" data-d="${i + 1}">${i + 1}</button>`).join('') + `<button class="key" data-d="0" style="grid-column:span ${n === 6 ? 3 : 1}" aria-label="Erase">${n === 6 ? 'Erase' : '⌫'}</button><button class="key" data-d="n" style="grid-column:span ${n === 6 ? 3 : 2}">Notes</button>`;
@@ -222,13 +221,13 @@ ZOG.add({
       draw() {
         const s = G.s, h = G.hint, { bad, over } = clash(p, s), box = (c, f, o) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${o}"/>`;
         let u = '', t = '';
-        if (h) u += h.look.map(c => box(c, '#fff', .75)).join('') + box(h.aim, '#7a3b06', .5);
-        else if (sel >= 0 && !G.won) u += s.v.map((d, c) => d && d === s.v[sel] && c !== sel ? box(c, '#7a3b06', .22) : '').join('') + box(sel, '#7a3b06', .45);
-        p.cages.forEach((a, i) => { if (a.length > 1) t += `<text x="${a[0] % n + .08}" y="${Math.floor(a[0] / n) + .27}" font-size="${n === 9 ? .29 : .24}" font-weight="700" fill="${over.has(i) ? '#c4160a' : '#7a3b06'}">${p.sums[i]}</text>`; });
+        if (h) u += h.look.map(c => box(c, '#fff', .75)).join('') + box(h.aim, '#f0a500', .8);
+        else if (sel >= 0 && !G.won) u += s.v.map((d, c) => d && d === s.v[sel] && c !== sel ? box(c, '#f0a500', .4) : '').join('') + box(sel, '#f0a500', .75);
+        p.cages.forEach((a, i) => { if (a.length > 1) t += `<text x="${a[0] % n + .08}" y="${Math.floor(a[0] / n) + .27}" font-size="${n === 9 ? .29 : .24}" font-weight="700" fill="${over.has(i) ? '#c4160a' : '#14563f'}">${p.sums[i]}</text>`; });
         s.v.forEach((d, c) => {
           const x = c % n, y = Math.floor(c / n);
-          if (d) t += `<text x="${x + .53}" y="${y + .8}" font-size=".62" text-anchor="middle" font-weight="${given.has(c) ? 800 : 500}" fill="${bad.has(c) ? '#c4160a' : given.has(c) ? '#33200a' : '#5b2d05'}">${d}</text>`;
-          else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) t += `<text x="${x + .24 + k % 3 * .27}" y="${y + .5 + Math.floor(k / 3) * (n === 6 ? .27 : .21)}" font-size=".21" text-anchor="middle" fill="#33200a">${k + 1}</text>`;
+          if (d) t += `<text x="${x + .53}" y="${y + .8}" font-size=".62" text-anchor="middle" font-weight="${given.has(c) ? 800 : 500}" fill="${bad.has(c) ? '#c4160a' : given.has(c) ? '#1d2b26' : '#1f4fa3'}">${d}</text>`;
+          else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) t += `<text x="${x + .24 + k % 3 * .27}" y="${y + .5 + Math.floor(k / 3) * (n === 6 ? .27 : .21)}" font-size=".21" text-anchor="middle" fill="#1d2b26">${k + 1}</text>`;
         });
         under.innerHTML = u; top.innerHTML = t;
         pad.querySelectorAll('button').forEach(b => {
