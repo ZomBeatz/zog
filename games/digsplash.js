@@ -44,7 +44,7 @@ function make(r, level) {
 const FISH = happy => [['#ff8a2a', 'M-1.1 0Q-.4-1 .7-.65 1.5-.3 1.6 0 1.5.3.7.65-.4 1-1.1 0z'], ['#f2661a', 'M-1 0L-1.9-.75Q-1.6 0-1.9.75zM.1-.72Q.2-1.2.8-1 .7-.8.6-.66z'], ['#ffd0a0', 'M.2-.7Q.55 0 .2.7L-.05.72Q.25 0-.05-.72z'], ['#fff', oval(1, -.18, .24)], ['#1d2440', oval(1.06, -.16, .12) + (happy ? 'M1.05.22Q1.3.42 1.48.14L1.42.1Q1.28.3 1.08.17z' : 'M1.08.36Q1.25.12 1.45.3L1.4.36Q1.25.22 1.13.4z')]];
 
 ZOG.add({
-  id: 'digsplash', name: 'Digsplash', kind: 'Dig for the fish', trying: true, arcade: true, noTime: true, noResume: true, unit: 'beach',
+  id: 'digsplash', name: 'Digsplash', kind: 'Dig for the fish', trying: true, arcade: true, noTime: true, unit: 'beach',
   goal: 'The fish is stuck in a dry tank, and in the ad nobody ever digs the obvious tunnel. Dig through the sand and lead the water down to it.',
   theme: { bg: '#ffd98a', rise: '#f7c25a', line: '#cf9130', text: '#3b2408', dim: '#6d4a18', hot: '#0b6f9e', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#e5b565"/><path d="M10 0H64V22H10z" fill="#3aa0e0"/><path d="M36 20Q38 40 62 42T80 62V90" fill="none" stroke="#3aa0e0" stroke-width="13"/><path d="M2 52H48V62H2zM92 18H118V28H92z" fill="#8a7a6a"/><path d="M96 40h18v10H96z" fill="#ff6a2b"/><path d="M52 60H58V84H104V60H110V90H52z" fill="#8a7a6a"/><path d="M58 70H104V84H58z" fill="#3aa0e0"/><g transform="translate(80 74) scale(9)">${svg(FISH(true))}</g>`,

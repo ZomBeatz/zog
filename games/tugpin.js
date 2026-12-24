@@ -1,13 +1,13 @@
 /* Tugpin: pull the pins in the right order, so gold reaches the explorer and lava doesn't. */
 {
 const { int, pick, range, guide, brag, flow, sketch, dot, stamp, svg, oval } = ZOG;
-/* c = chambers in the shaft, side = rooms beside it, luck = how often someone pulling pins at random may win, long = fewest pulls needed. */
-const LV = { easy: { c: 2, side: [1, 2], luck: [.12, .6], long: 2 }, medium: { c: 3, side: [1, 2], luck: [.05, .34], long: 3 }, hard: { c: 3, side: [2, 3], luck: [.012, .16], long: 4 }, expert: { c: 4, side: [2, 3], luck: [.002, .06], long: 5 } };
+/* c = chambers in the shaft, side = rooms beside it, luck = how often someone pulling pins at random may win, long = fewest pulls needed, mix = which [gold, lava, water] counts are worth trying, since the rest hardly ever make a board this tricky. */
+const LV = { easy: { c: 2, side: [1, 2], luck: [.12, .6], long: 2 }, medium: { c: 3, side: [1, 2], luck: [.05, .34], long: 3 }, hard: { c: 3, side: [2, 3], luck: [.012, .16], long: 4 }, expert: { c: 4, side: [2, 3], luck: [.002, .06], long: 5, mix: (gold, lava, water) => water > 0 && (lava === 2 || lava === 3) && (gold === 1 || lava === 2 && water === 1) } };
 const W = 21, L = 7, R = 13, AIR = 0, ROCK = 1, WATER = 2, LAVA = 3, GOLD = 4, ICE = 5;
 const high = p => p.c * 6 + 9, zone = p => p.c * 6 + 2;
 /** Build the cave from its plan: mid = what's in each chamber, side = [level, right side?, what's in it], pins = [upright, x, y, length, handle side]. */
 function cave(p) {
-  const H = high(p), g = Array(W * H).fill(ROCK), set = (x, y, k) => { g[y * W + x] = k; };
+  const H = high(p), g = new Uint8Array(W * H).fill(ROCK), set = (x, y, k) => { g[y * W + x] = k; };
   for (let y = 1; y < p.c * 6 + 1; y++) for (let x = L; x <= R; x++) set(x, y, AIR);
   for (let y = p.c * 6 + 1; y < H - 1; y++) for (let x = 2; x <= 18; x++) if (y > p.c * 6 + 1 || x >= L - 1 && x <= R + 1) set(x, y, AIR);
   p.mid.forEach((k, j) => { if (k === ICE) for (let x = L; x <= R; x++) { set(x, 5 + 6 * j, ICE); set(x, 4 + 6 * j, ICE); } else if (k) for (let y = 3; y <= 5; y++) for (let x = L; x <= R; x++) set(x, y + 6 * j, k); });
@@ -30,24 +30,25 @@ function after(p, out) {
   let o; if (!out.length) o = rest(p, { g: cave(p), t: 0, gold: 0, burnt: 0, wet: 0 }); else { o = copy(after(p, out.slice(0, -1))); tug(o, out[out.length - 1]); rest(p, o); } M.set(k, o); return o;
 }
 const good = (p, o) => o.gold >= p.need && !o.burnt, start = () => ({ out: [] }), left = (p, s) => range(p.pins.length).filter(i => !s.out.includes(i));
-/** Shortest way to win from here, and how likely random pulls are to get there. */
-function study(p, out) {
-  const seen = new Map(), go = (out, o) => {
-    if (o.burnt) return { luck: 0, way: null }; if (good(p, o)) return { luck: 1, way: [] };
-    const k = out.slice().sort().join() + '|' + o.gold + '|' + o.g.join(''); if (seen.has(k)) return seen.get(k);
-    const L = left(p, { out }); let sum = 0, way = null; for (const i of L) { const z = copy(o); tug(z, i); const q = go([...out, i], rest(p, z, true)); sum += q.luck; if (q.way && (!way || q.way.length + 1 < way.length)) way = [i, ...q.way]; }
-    const v = { luck: L.length ? sum / L.length : 0, way }; seen.set(k, v); return v;
+/** Shortest way to win from here, and how likely random pulls are to get there. Gives up with null as soon as it finds a win in fewer than `least` pulls. */
+function study(p, out, least = 0) {
+  const seen = new Map(), node = (out, o) => { const k = out.slice().sort().join() + '|' + o.gold + '|' + o.g.join(''); let q = seen.get(k); if (!q) seen.set(k, q = { out, o, end: o.burnt ? { luck: 0, way: null } : good(p, o) ? { luck: 1, way: [] } : null }); return q; };
+  const kids = q => q.kids || (q.kids = left(p, q).map(i => { const z = copy(q.o); tug(z, i); return [i, node([...q.out, i], rest(p, z, true))]; })), root = node(out, after(p, out));
+  let row = new Set([root]); for (let n = 0; n < least; n++) { const more = new Set(); for (const q of row) { if (q.end) { if (q.end.way) return null; continue; } for (const [, z] of kids(q)) more.add(z); } row = more; }
+  const go = q => {
+    if (q.end) return q.end; const L = kids(q); let sum = 0, way = null; for (const [i, z] of L) { const e = go(z); sum += e.luck; if (e.way && (!way || e.way.length + 1 < way.length)) way = [i, ...e.way]; }
+    return q.end = { luck: L.length ? sum / L.length : 0, way };
   };
-  return go(out, after(p, out));
+  return go(root);
 }
 const pull = (p, s, i) => { s.out.push(i); }, help = guide((p, s) => study(p, s.out).way, pull, start);
 function make(r, level) {
   const V = LV[level], c = V.c, mid = range(c).map(() => pick(r, [GOLD, WATER, LAVA, WATER, LAVA, GOLD, ICE, AIR])), spots = ZOG.shuffle(r, range(c * 2)).slice(0, V.side[0] + int(r, V.side[1] - V.side[0] + 1));
-  const side = spots.map(q => [q >> 1, q & 1, pick(r, [GOLD, WATER, LAVA, WATER, LAVA])]); if (![...mid, ...side.map(q => q[2])].includes(GOLD) || ![...mid, ...side.map(q => q[2])].includes(LAVA)) return null;
+  const side = spots.map(q => [q >> 1, q & 1, pick(r, [GOLD, WATER, LAVA, WATER, LAVA])]); const [gold, lava, water] = [GOLD, LAVA, WATER].map(k => [...mid, ...side.map(q => q[2])].filter(q => q === k).length); if (!gold || !lava || V.mix && !V.mix(gold, lava, water)) return null;
   const pins = []; for (let j = 0; j < c; j++) if (mid[j] !== ICE && (mid[j] || r() < .6)) pins.push([0, L, 6 + 6 * j, R - L + 1, side.some(q => q[0] === j && q[1]) ? 0 : 1]); side.forEach(([j, right]) => pins.push([1, right ? R + 1 : L - 1, 3 + 6 * j, 3, 0]));
-  if (pins.length > 7) return null; const p = { c, mid, side, pins, need: 1 }, o = after(p, []); if (o.gold || o.burnt || o.wet) return null;
-  const all = o.g.filter(k => k === GOLD).length; if (all < o.g.length * 0 + 8) return null; p.need = Math.ceil(all * (level === 'easy' ? .5 : .6)); p.all = all; memo.delete(p);
-  const v = study(p, []); memo.delete(p); return v.way && v.way.length >= V.long && v.luck >= V.luck[0] && v.luck <= V.luck[1] ? p : null;
+  if (pins.length > 7 || pins.length < V.long) return null; const p = { c, mid, side, pins, need: 1 }, o = after(p, []); if (o.gold || o.burnt || o.wet) return null;
+  const all = o.g.filter(k => k === GOLD).length; if (all < 8) return null; p.need = Math.ceil(all * (level === 'easy' ? .5 : .6)); p.all = all; memo.delete(p);
+  const v = study(p, [], V.long); memo.delete(p); return v && v.way && v.luck >= V.luck[0] && v.luck <= V.luck[1] ? p : null;
 }
 
 /* ---------- Looks ---------- */

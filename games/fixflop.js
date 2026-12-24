@@ -24,7 +24,8 @@ const start = () => ({ d: [], x: [], bad: 0, m: '' }), won = (p, s) => s.d.lengt
 function use(p, s, tool) { const j = of(tool); if (!j) { s.x.push(tool); s.bad++; s.m = DUDS[tool]; return false; } const k = early(p, s, j); if (k) { s.bad++; s.m = JOBS[j].first[k]; return false; } s.d.push(j); s.m = JOBS[j].yes; return true; }
 function make(r, level) {
   const L = LV[level], jobs = shuffle(r, ID.slice()).slice(0, L.n), links = jobs.reduce((t, j) => t + Object.keys(JOBS[j].first).filter(k => jobs.includes(k)).length, 0);
-  if (links < L.links) return null; return { jobs, tools: shuffle(r, [...jobs.map(j => JOBS[j].tool), ...shuffle(r, Object.keys(DUDS)).slice(0, L.duds)]) };
+  if (links < L.links || jobs.includes('logs') && !jobs.includes('fire')) return null; // an empty fireplace can't have a fire in it already
+  return { jobs, tools: shuffle(r, [...jobs.map(j => JOBS[j].tool), ...shuffle(r, Object.keys(DUDS)).slice(0, L.duds)]) };
 }
 
 /* ---------- Looks ---------- */

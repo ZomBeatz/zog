@@ -30,7 +30,7 @@ const DARK = ['#a82a22', '#2459a3', '#c48a12', '#2a7a3e', '#6d3b9a', '#c25e12', 
 const SHARK = [['#5d6f8c', 'M-1.3 0L-2.2-1Q-1.8 0-2.1.8zM-.4-.7L.1-1.5.5-.75z'], ['#7b8fae', 'M-1.6 0Q-.6-1 .7-.85 1.9-.6 2 0 1.6.8.4.85-.8.8-1.6 0z'], ['#e9eef7', 'M-1.2.22Q.2.6 1.75.36 1.2.8.4.85-.6.8-1.2.22z'], ['#5d6f8c', 'M-.1.3Q.1 1.1-.5 1.15-.6.6-.1.3z'], ['#1d2440', 'M.95.28L1.85.2 1.6.52 1.1.55z' + oval(1.15, -.25, .12)], ['#fff', 'M1.05.28L1.13.42 1.22.27zM1.28.26L1.36.4 1.45.24zM1.5.24L1.58.37 1.67.22z'], ['#1d2440', 'M.88-.56L1.36-.4 1.33-.33.86-.47z']];
 
 ZOG.add({
-  id: 'finmunch', name: 'Finmunch', kind: 'Eat and grow', trying: true, arcade: true, noTime: true, noResume: true, unit: 'reef',
+  id: 'finmunch', name: 'Finmunch', kind: 'Eat and grow', trying: true, arcade: true, noTime: true, unit: 'reef',
   goal: 'In the ad, a fish with a 5 swims straight into a fish with a 90. You can do better. Eat smaller numbers, grow, and swallow the shark.',
   theme: { bg: '#8fd9e8', rise: '#6cc8dc', line: '#3a9db5', text: '#0b2f3d', dim: '#1f5566', hot: '#c2410c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#2b9fc4"/><path d="M0 74Q30 64 60 76T120 72V90H0z" fill="#e8cf95"/><path d="M12 78Q6 60 14 48 20 62 18 78zM104 76Q112 58 104 44 96 60 98 76z" fill="#2a9a6a"/><g transform="translate(80 50) scale(17)">${svg(SHARK)}</g><g transform="translate(28 62) scale(14)">${svg(HERO)}</g><text x="28" y="46" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">12</text><text x="66" y="28" font-size="12" font-weight="800" text-anchor="middle" fill="#ffd9d0">100</text>`,
@@ -46,7 +46,7 @@ ZOG.add({
       c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); for (let i = 0; i < 12; i++) { const x = i * 2.7 % 10, y = H - (s.t * (.012 + i % 3 * .006) + i * 3.1) % (H + 1), q = .07 + i % 3 * .04; c.moveTo(x + q, y); c.arc(x, y, q, 0, 7); } c.fill();
       const b = s.boss; if (!s.done) { stamp(c, SHARK, b.x, b.y, 1.15, b.a < 0); caption(c, p.goal, b.x, b.y - 1.75, 1, s.n > p.goal ? '#d9ffb8' : '#ffb3a8'); }
       for (const f of s.f) { const up = f.n > s.n; stamp(c, FISH[f.c], f.x, f.y + Math.sin(s.t * .08 + f.c) * .05, f.r, f.dir < 0); if (up) stamp(c, ANGRY, f.x, f.y + Math.sin(s.t * .08 + f.c) * .05, f.r, f.dir < 0); caption(c, f.n, f.x, f.y - f.r * .8 - .32, .56, p.tell && up ? '#ffa99c' : '#fff'); }
-      if (s.hp > 0 && !(s.safe && s.t && Math.floor(s.t / 6) % 2)) { const z = s.done ? 1.5 : ME * 1.1, w = Math.sin(s.t * .25) * .06; stamp(c, HERO, s.x, s.y, z, s.face < 0, w * s.face); } if (s.hp > 0) { c.strokeStyle = '#fff'; caption(c, s.n, s.x, s.y - 1.02, .8, '#ffe27a'); }
+      if (s.hp > 0 && !(s.safe && go.going && Math.floor(s.t / 6) % 2)) { const z = s.done ? 1.5 : ME * 1.1, w = Math.sin(s.t * .25) * .06; stamp(c, HERO, s.x, s.y, z, s.face < 0, w * s.face); } if (s.hp > 0) { c.strokeStyle = '#fff'; caption(c, s.n, s.x, s.y - 1.02, .8, '#ffe27a'); }
       for (const f of s.fx) { c.globalAlpha = 1 - f.a / 40; caption(c, f.t, f.x, f.y - .6 - f.a * .03, .7, f.good ? '#d9ffb8' : '#ffd0ca'); } c.globalAlpha = 1;
       const f = Math.min(1, s.n / p.goal); c.fillStyle = 'rgba(11,47,61,.6)'; c.beginPath(); c.roundRect(.4, .35, W - .8, .5, .25); c.fill(); c.fillStyle = '#ffe27a'; c.beginPath(); c.roundRect(.45, .4, Math.max(.4, (W - .9) * f), .4, .2); c.fill();
       if (!go.going && !G.won && s.hp > 0) { c.fillStyle = 'rgba(11,47,61,.85)'; c.fillRect(0, 5.6, W, 2); caption(c, s.t ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.6, .85, '#fff', null); }

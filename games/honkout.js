@@ -1,7 +1,7 @@
 /* Honkout: get the ice cream van out of a jammed beach car park. Cars only roll forward and back. */
 {
 const { int, range, HUES, guide, brag } = ZOG;
-const N = 6, ROW = 2, LV = { easy: { cars: [6, 8], best: [4, 9] }, medium: { cars: [8, 11], best: [9, 14] }, hard: { cars: [10, 12], best: [15, 21] }, expert: { cars: [10, 13], best: [22, 70] } };
+const N = 6, ROW = 2, LV = { easy: { cars: [6, 8], best: [4, 9] }, medium: { cars: [8, 11], best: [9, 14] }, hard: { cars: [10, 12], best: [15, 21] }, expert: { cars: [11, 13], best: [22, 70] } };
 /* A car is [upright, lane, length]. Its place along the lane is what changes. Car 0 is the van, lying in ROW and leaving on the right. */
 const grid = (C, o) => { const g = new Int8Array(N * N).fill(-1); C.forEach(([v, l, n], i) => { for (let k = 0; k < n; k++) g[v ? (o[i] + k) * N + l : l * N + o[i] + k] = i; }); return g; };
 /** How far car i can roll back and forward from here. */
@@ -9,23 +9,37 @@ function reach(C, o, i, g = grid(C, o)) {
   const [v, l, n] = C[i], at = k => g[v ? k * N + l : l * N + k]; let a = o[i], b = o[i];
   while (a > 0 && at(a - 1) < 0) a--; while (b + n < N && at(b + n) < 0) b++; return [a, b];
 }
-const code = o => o.reduce((t, v) => t * 5 + v, 0), out = o => o[0] === N - 2;
-/** Every position you can reach, or just the shortest way out if `quick`. */
-function explore(C, o, quick, cap = 30000) {
-  const seen = new Map([[code(o), 0]]), L = [{ o, d: 0 }];
-  for (let q = 0; q < L.length; q++) {
-    const s = L[q]; if (quick && out(s.o)) { const way = []; for (let e = s; e.from; e = e.from) way.unshift(e.m); return way; } if (L.length > cap) return null;
-    const g = grid(C, s.o), k = code(s.o); let unit = 1;
-    for (let i = C.length - 1; i >= 0; i--, unit *= 5) { const [a, b] = reach(C, s.o, i, g); for (let t = a; t <= b; t++) if (t !== s.o[i]) { const y = k + (t - s.o[i]) * unit; if (!seen.has(y)) { const z = s.o.slice(); z[i] = t; seen.set(y, L.length); L.push(quick ? { o: z, d: s.d + 1, from: s, m: [i, t] } : { o: z }); } } }
+const out = o => o[0] === N - 2;
+/* The search looks at thousands of positions for every jam it tries, so it works in arrays that are made once and used again. A position is one place along the lane for each car.
+   New jams have at most TRY positions, which keeps them quick to make, but jams saved from before can have up to CAP. */
+const TRY = 2000, CAP = 6000, ROOM = CAP + 64, HASH = 1 << 14; let desk = null;
+/** Every position you can reach from o, nearest first, or null if there are more than `most`. If `quick`, just the shortest way out. */
+function explore(C, o, quick, most = CAP) {
+  const T = desk = desk || { keys: new Int32Array(HASH), at: new Int32Array(HASH), pos: new Uint8Array(ROOM * 16), id: new Int32Array(ROOM), from: new Int32Array(ROOM), move: new Int32Array(ROOM), links: new Int32Array(ROOM * 40), ends: new Int32Array(ROOM + 1), far: new Int16Array(ROOM), line: new Int32Array(ROOM) };
+  const { keys, at, pos, id, from, move, links, ends } = T, n = C.length, unit = C.map((_, i) => 5 ** (n - 1 - i)); let count = 1, m = 0, first = 0;
+  // Which squares are taken fits in two numbers of 18 bits. squares = one square of a car's lane, and body = the car standing at a place.
+  const squares = new Int32Array(n * N * 2), body = new Int32Array(n * N * 2), bit = (i, k) => { const [v, l] = C[i], q = v ? k * N + l : l * N + k; return q < 18 ? [1 << q, 0] : [0, 1 << q - 18]; };
+  for (let i = 0; i < n; i++) for (let k = 0; k < N; k++) { const [a, b] = bit(i, k), q = (i * N + k) * 2; squares[q] = a; squares[q + 1] = b; let x = 0, y = 0; for (let e = k; e < Math.min(N, k + C[i][2]); e++) { const [c, d] = bit(i, e); x |= c; y |= d; } body[q] = x; body[q + 1] = y; }
+  const size = C.map(c => c[2]); keys.fill(0); for (let i = 0; i < n; i++) { pos[i] = o[i]; first += o[i] * unit[i]; } id[0] = first; { const h = Math.imul(first, 0x9E3779B1) >>> 18; keys[h] = first + 1; at[h] = 0; }
+  for (let q = 0; q < count; q++) {
+    const s = q * 16; if (quick && pos[s] === N - 2) { const way = []; for (let e = q; e; e = from[e]) way.unshift([move[e] >> 3, move[e] & 7]); return way; } if (count > most) return null;
+    let lo = 0, hi = 0; for (let i = 0; i < n; i++) { const b = (i * N + pos[s + i]) * 2; lo |= body[b]; hi |= body[b + 1]; } ends[q] = m;
+    for (let i = n - 1; i >= 0; i--) {
+      const now = pos[s + i], w = i * N * 2, end = N - size[i]; let a = now, b = now; while (a > 0 && !(lo & squares[w + a * 2 - 2] | hi & squares[w + a * 2 - 1])) a--; for (let e = w + size[i] * 2; b < end && !(lo & squares[e + b * 2] | hi & squares[e + b * 2 + 1]);) b++;
+      for (let t = a; t <= b; t++) if (t !== now) {
+        const y = id[q] + (t - now) * unit[i]; let h = Math.imul(y, 0x9E3779B1) >>> 18, k; while ((k = keys[h]) && k !== y + 1) h = h + 1 & HASH - 1; let j = at[h];
+        if (!k) { j = count++; keys[h] = y + 1; at[h] = j; id[j] = y; from[j] = q; move[j] = i * 8 + t; for (let e = 0; e < n; e++) pos[j * 16 + e] = pos[s + e]; pos[j * 16 + i] = t; } links[m++] = j;
+      }
+    }
   }
-  return quick ? null : { L, seen };
+  ends[count] = m; return quick ? null : { count, place: j => Array.from(pos.subarray(j * 16, j * 16 + n)) };
 }
-/** The hardest spot this set of cars can get into: every position's distance from the nearest way out. */
-function survey(C, o, cap) {
-  const all = explore(C, o, false, cap); if (!all) return null; const { L, seen } = all, D = new Int16Array(L.length).fill(-1), Q = [];
-  L.forEach((s, i) => { if (out(s.o)) { D[i] = 0; Q.push(i); } });
-  for (let q = 0; q < Q.length; q++) { const s = L[Q[q]].o, g = grid(C, s), k = code(s); let unit = 1; for (let i = C.length - 1; i >= 0; i--, unit *= 5) { const [a, b] = reach(C, s, i, g); for (let t = a; t <= b; t++) if (t !== s[i]) { const j = seen.get(k + (t - s[i]) * unit); if (D[j] < 0) { D[j] = D[Q[q]] + 1; Q.push(j); } } } }
-  return { L, D, Q, far: Q.length ? D[Q[Q.length - 1]] : -1 };
+/** How far the worst position these cars can get into is from the nearest way out. line lists positions from nearest to furthest, until the next search. */
+function survey(C, o, most) {
+  const all = explore(C, o, false, most); if (!all) return null; const { pos, links, ends, far, line } = desk; let n = 0;
+  for (let j = 0; j < all.count; j++) if (pos[j * 16] === N - 2) { far[j] = 0; line[n++] = j; } else far[j] = -1;
+  for (let q = 0; q < n; q++) for (let e = ends[line[q]]; e < ends[line[q] + 1]; e++) { const j = links[e]; if (far[j] < 0) { far[j] = far[line[q]] + 1; line[n++] = j; } } // every roll can be undone, so the same links lead back
+  return { worst: n ? far[line[n - 1]] : -1, line: line.subarray(0, n), far, place: all.place };
 }
 /** Try to squeeze in one more parked car. */
 function park(r, C, o) {
@@ -37,17 +51,17 @@ function park(r, C, o) {
 }
 /** Start with any jam and keep swapping cars for ones that make it harder. */
 async function make(r, level, breathe) {
-  const { cars, best } = LV[level], k = cars[0] + int(r, cars[1] - cars[0] + 1), cap = 6000; let C = [[0, ROW, 2]], o = [int(r, 3)], now = null;
+  const { cars, best } = LV[level], k = cars[0] + int(r, cars[1] - cars[0] + 1); let C = [[0, ROW, 2]], o = [int(r, 3)], worst = -1;
   while (C.length < k) if (!park(r, C, o)) return null;
-  for (let t = 0; t < 70; t++) {
+  for (let t = 0; t < 120; t++) {
     let c = C, z = o; if (t) { c = C.slice(); z = o.slice(); for (let q = r() < .4 ? 2 : 1; q > 0; q--) { const i = 1 + int(r, c.length - 1); c.splice(i, 1); z.splice(i, 1); } while (c.length < k) if (!park(r, c, z)) break; if (c.length < cars[0]) continue; }
-    const v = survey(c, z, cap); await breathe(); if (!v || v.far < 0 || now && v.far < now.far) { if (!t) return null; continue; } C = c; o = z; now = v; if (v.far >= best[0]) break;
+    const v = survey(c, z, TRY); await breathe(); if (!v || v.worst < 0 || v.worst < worst) { if (!t) return null; continue; } C = c; o = z; worst = v.worst; if (worst >= best[0]) break;
   }
-  if (now.far < best[0]) return null; const top = Math.min(best[1], now.far), fit = now.Q.filter(j => now.D[j] >= Math.max(best[0], top - 3) && now.D[j] <= top), j = fit[int(r, fit.length)];
-  return { cars: C, at: now.L[j].o, best: now.D[j] };
+  if (worst < best[0]) return null; const { line, far, place } = survey(C, o, TRY), top = Math.min(best[1], worst), fit = line.filter(j => far[j] >= Math.max(best[0], top - 3) && far[j] <= top), j = fit[int(r, fit.length)];
+  return { cars: C, at: place(j), best: far[j] };
 }
 const start = p => ({ o: p.at.slice(), n: 0 }), roll = (p, s, [i, t]) => { if (t === s.o[i]) return; s.o[i] = t; s.n++; };
-const help = guide((p, s) => explore(p.cars, s.o, true, 1e6), roll, start);
+const help = guide((p, s) => explore(p.cars, s.o, true), roll, start);
 
 /* ---------- Looks: every car is drawn lying down, facing right, with its back left corner at 0 0 ---------- */
 const wheels = n => `<path d="M.25.03H.55V.97H.25zM${n - .58}.03h.3V.97h-.3z" fill="#20222e"/>`;
@@ -71,7 +85,7 @@ ZOG.add({
   },
   view(G) {
     const { p, el } = G, B = .32, W = N + B * 2 + .5, H = N + B * 2, place = (i, k) => { const [v, l] = p.cars[i]; return v ? `translate(${B + l + 1}px,${B + k}px) rotate(90deg)` : `translate(${B + k}px,${B + l}px)`; };
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M${W - .8} 0H${W - .3}Q${W} 0 ${W} .3V${H - .3}Q${W} ${H} ${W - .3} ${H}H${W - .8}z" fill="#f2d58a"/><rect width="${W - .5}" height="${H}" rx=".3" fill="#7b8398"/><rect x="${B}" y="${B}" width="${N}" height="${N}" fill="#5b6275"/><path d="M${W - .5 - B - .01} ${B + ROW}H${W}V${B + ROW + 1}H${W - .5 - B - .01}z" fill="#5b6275"/><path d="${range(5).map(i => `M${B} ${B + i + 1}h${N}M${B + i + 1} ${B}v${N}`).join('')}" stroke="#7b8398" stroke-width=".03" stroke-dasharray=".18 .14"/><path d="M${W - .72} ${B + ROW + .5}h.42m-.16-.17l.17.17-.17.17" stroke="#fff" stroke-width=".09" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g class="aim"></g>${p.cars.map((c, i) => `<g class="car" style="transition:transform .16s ease-out">${i ? auto(c[2], TINTS[(i - 1) % 12]) : VAN}</g>`).join('')}</svg>`;
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M${W - .8} 0H${W - .3}Q${W} 0 ${W} .3V${H - .3}Q${W} ${H} ${W - .3} ${H}H${W - .8}z" fill="#f2d58a"/><rect width="${W - .5}" height="${H}" rx=".3" fill="#7b8398"/><rect x="${B}" y="${B}" width="${N}" height="${N}" fill="#5b6275"/><path d="M${W - .5 - B - .01} ${B + ROW}H${W}V${B + ROW + 1}H${W - .5 - B - .01}z" fill="#5b6275"/><path d="${range(5).map(i => `M${B} ${B + i + 1}h${N}M${B + i + 1} ${B}v${N}`).join('')}" stroke="#7b8398" stroke-width=".03" stroke-dasharray=".18 .14"/><path d="M${W - .72} ${B + ROW + .5}h.42m-.16-.17l.17.17-.17.17" stroke="#fff" stroke-width=".09" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g class="aim"></g>${p.cars.map((c, i) => `<g class="car" style="transform:${place(i, G.s.o[i])}">${i ? auto(c[2], TINTS[(i - 1) % 12]) : VAN}</g>`).join('')}</svg>`;
     const cars = [...el.querySelectorAll('.car')], aim = el.querySelector('.aim'); let grab = null;
     const hit = (x, y) => { const a = Math.floor(x - B), b = Math.floor(y - B); return a < 0 || b < 0 || a >= N || b >= N ? -1 : grid(p.cars, G.s.o)[b * N + a]; };
     const pull = (x, y, x0, y0) => { const d = grab.v ? y - y0 : x - x0; return Math.max(grab.a, Math.min(grab.b, grab.o + d)); };

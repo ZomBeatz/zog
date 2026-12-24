@@ -102,16 +102,16 @@ var ZOG = (function () {
   /** One tick of falling water, lava and gold on a grid with a solid rim. Whole numbers only, so it runs the same everywhere.
       0 air, 1 rock, 2 water, 3 lava, 4 gold, 5 ice, 6 earth, 8 and up are pins. Says whether anything happened. */
   function flow(g, w, h, t) {
-    let busy = false;
+    let busy = false; const near = [w, -1, 1, -w];
     for (let y = h - 2; y > 0; y--) for (let q = 1; q < w - 1; q++) {
       const x = t + y & 1 ? q : w - 1 - q, i = y * w + x, k = g[i], b = i + w; if (k < 2 || k > 4) continue;
       if (!g[b]) { g[b] = k; g[i] = 0; busy = true; continue; } if (k === 4 && g[b] === 2) { g[b] = 4; g[i] = 2; busy = true; continue; } // gold sinks
       const d = (t >> 1) + x & 1 ? 1 : -1, e = !g[i + d] && !g[b + d] ? d : !g[i - d] && !g[b - d] ? -d : 0; if (e) { g[b + e] = k; g[i] = 0; busy = true; continue; }
       if (k === 4) continue; let best = 0, far = w; // liquids look both ways for somewhere to drop
-      for (const e of [d, -d]) for (let n = 1; n < far && !g[i + e * n]; n++) if (!g[b + e * n]) { far = n; best = e; break; }
+      for (let n = 1; n < far && !g[i + d * n]; n++) if (!g[b + d * n]) { far = n; best = d; } for (let n = 1; n < far && !g[i - d * n]; n++) if (!g[b - d * n]) { far = n; best = -d; }
       if (best) { g[i + best * Math.min(far, 2)] = k; g[i] = 0; busy = true; }
     }
-    for (let i = w; i < w * (h - 1); i++) if (g[i] === 3) for (const j of [i + w, i - 1, i + 1, i - w]) { // lava boils away in water, melts ice and ruins gold
+    for (let i = w; i < w * (h - 1); i++) if (g[i] === 3) for (let q = 0; q < 4; q++) { const j = i + near[q]; // lava boils away in water, melts ice and ruins gold
       if (g[j] === 2 || g[j] === 5) { g[j] = 0; g[i] = 0; busy = true; break; } if (g[j] === 4) { g[j] = 0; busy = true; }
     }
     return busy;
@@ -153,6 +153,8 @@ var ZOG = (function () {
   /** Bold text with an outline, so it reads on anything. Built from ready-made letters, since the numbers change all the time. */
   const FACE = '800 1px Roboto,system-ui,sans-serif', wide = new Map(), ruler = () => ruler.c || (ruler.c = document.createElement('canvas').getContext('2d'));
   const breadth = ch => { let v = wide.get(ch); if (v === undefined) { const c = ruler(); c.font = FACE.replace('1px', '100px'); wide.set(ch, v = c.measureText(ch).width / 100); } return v; };
+  /** How wide a word is at size 1, and the biggest size up to `most` that fits it into a width. */
+  const girth = t => [...String(t)].reduce((n, ch) => n + breadth(ch), 0), fitted = (t, w, most) => Math.min(most, w / girth(t)).toFixed(3);
   const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => {
     const L = [...String(t)], W = L.reduce((n, ch) => n + breadth(ch), 0) * size, x0 = side === 'center' ? x - W / 2 : x, base = y + size * .36;
     for (const line of edge ? [edge, null] : [null]) { let at = x0; for (const ch of L) { const v = breadth(ch); if (ch !== ' ') sprite(c, ch + (line || col) + (line ? 'o' : ''), [-.15, -1.05, v + .3, 1.45], at, base, size, k => { k.scale(.01, .01); k.font = FACE.replace('1px', '100px'); if (line) { k.strokeStyle = line; k.lineWidth = 22; k.strokeText(ch, 0, 0); } else { k.fillStyle = col; k.fillText(ch, 0, 0); } }); at += v * size; } }
@@ -161,6 +163,81 @@ var ZOG = (function () {
   const road = (w, top, base, near, deep) => (x, z) => { const k = 1 / (1 + Math.max(-4, z) * deep); return [w / 2 + x * near * k, top + (base - top) * k, k * near]; };
   /** A crowd standing in a loose spiral, back row first: [across, ahead]. */
   const crowd = n => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = Math.sqrt(i) * .42; return [Math.cos(a) * q, Math.sin(a) * q]; }).sort((a, b) => b[1] - a[1]);
-  return { sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  /* Shared by the sudoku games: the rows, columns and boxes, a filled grid to start from, and a board with a number pad.
+     Cells are numbered row by row. In a game's state, v holds the numbers written in and m the pencil marks, one bit for each number. */
+  const sudoku = (() => {
+    const memo = {};
+    function houses(n) {
+      if (memo[n]) return memo[n];
+      const bh = n === 6 ? 2 : 3, bw = 3, h = [];
+      for (let i = 0; i < n; i++) h.push({ name: 'row ' + (i + 1), c: range(n).map(x => i * n + x) });
+      for (let i = 0; i < n; i++) h.push({ name: 'column ' + (i + 1), c: range(n).map(y => y * n + i) });
+      for (let i = 0; i < n; i++) {
+        const per = n / bw, by = Math.floor(i / per) * bh, bx = (i % per) * bw;
+        h.push({ name: 'this box', c: range(n).map(k => (by + Math.floor(k / bw)) * n + bx + k % bw) });
+      }
+      const peers = range(n * n).map(c => { const s = new Set(h.filter(u => u.c.includes(c)).flatMap(u => u.c)); s.delete(c); return [...s]; });
+      return memo[n] = { h, peers, bh, bw };
+    }
+    /** A full grid that follows the rules. */
+    function fill(r, n) {
+      const { peers } = houses(n), v = Array(n * n).fill(0), all = (1 << n) - 1;
+      const cand = c => { let m = all; for (const d of peers[c]) if (v[d]) m &= ~(1 << (v[d] - 1)); return m; };
+      (function go() {
+        let best = -1, bm = 0, bk = 99;
+        for (let c = 0; c < n * n; c++) if (!v[c]) { const m = cand(c), k = bits(m); if (k < bk) { best = c; bm = m; bk = k; } }
+        if (best < 0) return true;
+        for (const d of shuffle(r, range(n))) if ((bm >> d) & 1) { v[best] = d + 1; if (go()) return true; }
+        v[best] = 0; return false;
+      })();
+      return v;
+    }
+    /* A solver's notes: m = numbers each cell could still hold, done = cells already settled. */
+    const fresh = n => ({ m: Array(n * n).fill((1 << n) - 1), done: Array(n * n).fill(0) });
+    function place(n, S, c, d) { S.m[c] = 1 << (d - 1); S.done[c] = 1; for (const e of houses(n).peers[c]) S.m[e] &= ~S.m[c]; }
+    const start = n => ({ v: Array(n * n).fill(0), m: Array(n * n).fill(0) }), repeats = (n, v) => new Set(range(n * n).filter(c => v[c] && houses(n).peers[c].some(e => v[e] === v[c])));
+    /** Write a number in, and rub its pencil marks out of every cell that can't hold it any more. */
+    function put(n, s, c, d, more = []) { s.v[c] = d; s.m[c] = 0; for (const e of houses(n).peers[c].concat(more)) s.m[e] &= ~(1 << (d - 1)); }
+    /** The board. o has: back and lines = drawings under and over the selected cell, given = cells you can't change, bad(s) = cells to show in red, top(s) = anything drawn with the numbers, put(s, c, d), marks(k) = [across, down, size] of a pencil mark, and near = also shade the selected cell's row, column and box. */
+    function board(G, n, o) {
+      const { el, pad } = G, { peers } = houses(n); let sel = -1, notes = false;
+      el.innerHTML = `<svg viewBox="0 0 ${n} ${n}">${o.back}<g class="sel"></g>${o.lines}<g class="top"></g></svg>`; const under = el.querySelector('.sel'), top = el.querySelector('.top');
+      pad.style.gridTemplateColumns = 'repeat(6,1fr)';
+      pad.innerHTML = range(n).map(i => `<button class="key" data-d="${i + 1}">${i + 1}</button>`).join('') + `<button class="key" data-d="0" style="grid-column:span ${n === 6 ? 3 : 1}" aria-label="Erase">${n === 6 ? 'Erase' : '⌫'}</button><button class="key" data-d="n" style="grid-column:span ${n === 6 ? 3 : 2}">Notes</button>`;
+      const press = d => {
+        if (d === 'n') { notes = !notes; G.draw(); return; }
+        if (sel < 0 || o.given.has(sel)) return;
+        G.commit(s => {
+          if (!d) { if (s.v[sel]) s.v[sel] = 0; else s.m[sel] = 0; } else if (notes) { if (!s.v[sel]) s.m[sel] ^= 1 << (d - 1); } else if (s.v[sel] === d) s.v[sel] = 0; else o.put(s, sel, d);
+        });
+      };
+      pad.onclick = e => { const b = e.target.closest('button'); if (b && !G.won) press(b.dataset.d === 'n' ? 'n' : +b.dataset.d); };
+      return {
+        w: n, h: n,
+        draw() {
+          const s = G.s, h = G.hint, bad = o.bad(s), box = (c, f, a) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${a}"/>`; let u = '', t = o.top ? o.top(s) : '';
+          if (h) u += h.look.map(c => box(c, '#fff', .75)).join('') + box(h.aim, '#f0a500', .8);
+          else if (sel >= 0 && !G.won) u += (o.near ? peers[sel].map(c => box(c, '#f0a500', .13)).join('') : '') + s.v.map((d, c) => d && d === s.v[sel] && c !== sel ? box(c, '#f0a500', .4) : '').join('') + box(sel, '#f0a500', .75);
+          s.v.forEach((d, c) => {
+            const x = c % n, y = Math.floor(c / n);
+            if (d) t += `<text x="${x + .53}" y="${y + (o.drop || .8)}" font-size=".62" text-anchor="middle" font-weight="${o.given.has(c) ? 800 : 500}" fill="${bad.has(c) ? '#c4160a' : o.given.has(c) ? '#1d2b26' : '#1f4fa3'}">${d}</text>`;
+            else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) { const [a, b, z] = o.marks(k); t += `<text x="${(x + a).toFixed(2)}" y="${(y + b).toFixed(2)}" font-size="${z}" text-anchor="middle" fill="#1d2b26">${k + 1}</text>`; }
+          });
+          under.innerHTML = u; top.innerHTML = t;
+          pad.querySelectorAll('button').forEach(b => {
+            const d = b.dataset.d; if (d === 'n') b.classList.toggle('on', notes); else if (+d) b.disabled = !notes && s.v.filter(v => v === +d).length >= n;
+          });
+        },
+        tap(x, y) { const c = Math.floor(y) * n + Math.floor(x); if (x >= 0 && y >= 0 && x < n && y < n) { sel = c === sel && !G.hint ? -1 : c; G.hint = null; G.draw(); } },
+        key(k) {
+          if (/^[0-9]$/.test(k) && +k <= n) press(+k); else if (k === 'Backspace' || k === 'Delete') press(0); else if (k === 'n') press('n');
+          else if (/^Arrow/.test(k)) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k], c = Math.max(sel, 0); sel = (Math.floor(c / n) + dy + n) % n * n + (c % n + dx + n) % n; G.draw(); } else return false;
+          return true;
+        }
+      };
+    }
+    return { houses, fill, fresh, place, start, repeats, put, board };
+  })();
+  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

@@ -1,9 +1,9 @@
 /* Dampduke: match tiles to work the pump before the water reaches the duke's chin. */
 {
 const { int, range, brag, sketch, sprite, layer, stamp, svg, oval, caption, path, live, HUES, MARKS } = ZOG;
-/* kinds = different tiles, goals = how many of each wanted tile, slack = time you get compared with a steady player. */
-const LV = { easy: { kinds: 5, goals: [14, 14], slack: 2.1 }, medium: { kinds: 5, goals: [18, 18, 14], slack: 1.65 }, hard: { kinds: 6, goals: [20, 18, 16], slack: 1.35 }, expert: { kinds: 6, goals: [26, 24, 22], slack: 1.2 } };
-const N = 7, TINT = [0, 1, 2, 3, 4, 5], LINE = 8, POST = 16, BOMB = 24, kind = v => v & 7, xy = i => [i % N, Math.floor(i / N)];
+/* kinds = different tiles, goals = how many of each wanted tile, slack = time you get compared with a steady player, so under 1 you have to be quicker than that. */
+const LV = { easy: { kinds: 5, goals: [14, 14], slack: 2.1 }, medium: { kinds: 5, goals: [18, 18, 14], slack: 1.65 }, hard: { kinds: 6, goals: [20, 18, 16], slack: 1.35 }, expert: { kinds: 6, goals: [26, 24, 22], slack: 1.2 }, master: { kinds: 7, goals: [26, 24, 22], slack: 1 }, emperor: { kinds: 7, goals: [28, 26, 24, 22], slack: .88 } };
+const N = 7, TINT = [0, 1, 2, 3, 4, 5, 6], LINE = 8, POST = 16, BOMB = 24, kind = v => v & 7, xy = i => [i % N, Math.floor(i / N)];
 const next = s => { s.seed = (Math.imul(s.seed, 1103515245) + 12345) >>> 0; return s.seed >>> 16; };
 /** Every run of three or more, as lists of cells. */
 function runs(g) {
@@ -53,16 +53,16 @@ const DUKE = [['#5d2f7a', 'M-1.05 0Q-1.25-1.9-.6-2.3H.6Q1.25-1.9 1.05 0z'], ['#f
 const MOOD = [[['#1d2440', oval(-.2, -2.98, .06, .08) + oval(.2, -2.98, .06, .08) + 'M-.18-2.42Q0-2.24.18-2.42L.14-2.46Q0-2.32-.14-2.46z']], [['#fff', oval(-.2, -3, .14, .16) + oval(.2, -3, .14, .16)], ['#1d2440', oval(-.2, -2.98, .06, .07) + oval(.2, -2.98, .06, .07) + oval(0, -2.4, .08, .07)]], [['#fff', oval(-.21, -3.02, .18, .2) + oval(.21, -3.02, .18, .2)], ['#1d2440', oval(-.21, -3, .05) + oval(.21, -3, .05) + oval(0, -2.36, .17, .13)]]];
 
 ZOG.add({
-  id: 'dampduke', name: 'Dampduke', kind: 'Save him with matches', trying: true, arcade: true, noTime: true, noResume: true, unit: 'room',
+  id: 'dampduke', name: 'Dampduke', kind: 'Save him with matches', trying: true, arcade: true, noTime: true, unit: 'room',
   goal: 'The duke is stuck in a room that\'s filling with water, like in every ad with a trapped nobleman. Match the tiles his pump needs before it reaches his chin.',
   theme: { bg: '#3d2a5c', rise: '#553d7c', line: '#7a5fa8', text: '#f7f0ff', dim: '#cfbdea', hot: '#ffc62e', ink: '#2c1b45' },
   art: `<rect width="120" height="90" fill="#8a6bb8"/><path d="M0 0H120V12H0z" fill="#6d4f9c"/><path d="M96 14H120V28H96z" fill="#7c869c"/><path d="M96 20Q86 22 84 90H100Q100 40 104 28z" fill="#6fc3f0"/><g transform="translate(54 96) scale(19)">${svg([...DUKE, ...MOOD[1]])}</g><path d="M0 60q10-5 20 0t20 0 20 0 20 0 20 0 20 0V90H0z" fill="#3a9fe0" opacity=".72"/>`,
   rules: ['Swap two tiles next to each other to line up three or more of the same kind. Drag a tile, or tap one and then its neighbor.', 'The numbers at the top show which tiles the pump needs. Collect them all and the water drains away.', 'The water never stops rising. Matching tiles you <i>don\'t</i> need pushes it back a tiny bit.', 'Four in a row makes a <b>stripe</b> that clears a whole row or column. Five, or a corner, makes a <b>bomb</b>.', 'Swap two special tiles with each other and both go off.', 'If you\'re stuck for a few seconds, a possible move starts to glow.'],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: { easy: 'Slow leak', medium: 'Steady leak', hard: 'Six kinds of tile', expert: 'Burst pipe' }[k] }])),
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: { easy: 'Slow leak', medium: 'Steady leak', hard: 'Six kinds of tile', expert: 'Burst pipe', master: 'Seven kinds of tile', emperor: 'Four jobs and a flood' }[k] }])),
   make, start, won, lost, extra: (p, s) => `The water got ${Math.round(s.water * 100)}% of the way up. ${brag(p)}`, clock: (p, s) => `${Math.max(0, Math.ceil((1 - s.water) * p.time))}s`,
   status: (p, s) => !s.t ? 'Swap tiles to line up three. Collect the ones shown at the top.' : s.stirred ? 'No moves left, so the tiles were mixed up.' : s.water > .75 ? 'It\'s at his collar! Hurry!' : s.water > .4 ? 'The duke would like you to know his socks are wet.' : 'Collect the tiles shown at the top.',
   view(G) {
-    const { p } = G, W = 10, TOP = 5.5, C = W / N, H = TOP + W; let said = '', clock = 0, sel = -1, moved = false, shown = G.s.water;
+    const { p } = G, W = 10, TOP = 5.5, C = W / N, H = TOP + W; let said = '', clock = 0, sel = -1, moved = false, shown = G.s.water, wish = null, mine = 0;
     const tile = (c, v, x, y, z = 1, glow) => sprite(c, 'tile' + v + (glow ? 'g' : ''), [-.8, -.8, 1.6, 1.6], x, y, z, c => face(c, v, 0, 0, 1, glow)), face = (c, v, x, y, z, glow) => {
       const q = C * .46 * z, k = kind(v), sp = v & 24; c.fillStyle = glow ? '#fff' : 'rgba(0,0,0,.25)'; c.beginPath(); c.roundRect(x - q - (glow ? .07 : 0), y - q + (glow ? -.07 : .06), q * 2 + (glow ? .14 : 0), q * 2 + (glow ? .14 : 0), .3 * z); c.fill(); c.fillStyle = HUES[TINT[k]]; c.beginPath(); c.roundRect(x - q, y - q, q * 2, q * 2, .28 * z); c.fill(); c.fillStyle = 'rgba(255,255,255,.22)'; c.beginPath(); c.roundRect(x - q + .1, y - q + .08, q * 2 - .2, q * .7, .2 * z); c.fill();
       if (sp === LINE || sp === POST) { c.fillStyle = 'rgba(255,255,255,.9)'; for (const e of [-.36, .36]) if (sp === LINE) c.fillRect(x - q, y + e * z - .07, q * 2, .14); else c.fillRect(x + e * z - .07, y - q, .14, q * 2); } if (sp === BOMB) { c.fillStyle = '#1b1430'; c.beginPath(); c.arc(x, y, q * .86, 0, 7); c.fill(); }
@@ -83,12 +83,14 @@ ZOG.add({
       if (s.chain > 2) caption(c, `${s.chain - 1} in a row!`, W / 2, TOP + W / 2, 1.2, '#ffe27a'); c.restore(); if (dry && Math.abs(shown) > .01) requestAnimationFrame(paint);
       if (!go.going && !G.won && !lost(p, s)) { c.fillStyle = 'rgba(27,16,46,.86)'; c.fillRect(0, TOP + 4, W, 2); caption(c, s.t ? 'Paused. Tap to go on' : 'Tap to start', W / 2, TOP + 5, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || lost(p, s)) { sel = -1; paint(); return G.check(); } } const n = Math.ceil((1 - s.water) * p.time) + '|' + s.want.map(w => w[1]) + (s.stirred > 0); if (n !== said) { said = n; G.live(); } paint(); }
+    /** Swap now, or as soon as everything has landed, if those two tiles are still there. */
+    const trade = (a, b) => { const s = G.s; sel = -1; if (calm(s)) swap(s, a, b); else wish = { s, a, b, was: [s.g[a], s.g[b]] }; };
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (sel >= 0 && s.g[sel] !== mine) sel = -1; if (wish && calm(s)) { const w = wish; wish = null; if (w.s === s && s.g[w.a] === w.was[0] && s.g[w.b] === w.was[1]) swap(s, w.a, w.b); } if (won(p, s) || lost(p, s)) { sel = -1; paint(); return G.check(); } } const n = Math.ceil((1 - s.water) * p.time) + '|' + s.want.map(w => w[1]) + (s.stirred > 0); if (n !== said) { said = n; G.live(); } paint(); }
     const go = live(G, step, () => paint()), cell = (x, y) => y < TOP || y >= H || x < 0 || x >= W ? -1 : Math.floor((y - TOP) / C) * N + Math.floor(x / C);
     return {
       w: W, h: H, step, draw: paint,
-      drag(x, y, x0, y0, first) { if (go.begin()) { moved = true; return true; } if (first) moved = false; if (moved) return true; const a = cell(x0, y0), dx = x - x0, dy = y - y0; if (a < 0 || Math.max(Math.abs(dx), Math.abs(dy)) < C * .4) return true; moved = true; sel = -1; const side = Math.abs(dx) > Math.abs(dy), b = a + (side ? Math.sign(dx) : Math.sign(dy) * N); if (b >= 0 && b < N * N && close(a, b)) swap(G.s, a, b); return true; }, drop() { moved = false; },
-      tap(x, y) { if (go.begin()) return; const i = cell(x, y); if (i < 0 || !calm(G.s)) return; if (sel >= 0 && close(sel, i)) { swap(G.s, sel, i); sel = -1; } else sel = sel === i ? -1 : i; paint(); }
+      drag(x, y, x0, y0, first) { if (go.begin()) { moved = true; return true; } if (first) moved = false; if (moved) return true; const a = cell(x0, y0), dx = x - x0, dy = y - y0; if (a < 0 || Math.max(Math.abs(dx), Math.abs(dy)) < C * .4) return true; moved = true; const side = Math.abs(dx) > Math.abs(dy), b = a + (side ? Math.sign(dx) : Math.sign(dy) * N); if (b >= 0 && b < N * N && close(a, b)) trade(a, b); return true; }, drop() { moved = false; },
+      tap(x, y) { if (go.begin()) return; const i = cell(x, y); if (i < 0) return; if (sel >= 0 && close(sel, i)) trade(sel, i); else { sel = sel === i ? -1 : i; mine = G.s.g[i]; } paint(); }
     };
   }
 });

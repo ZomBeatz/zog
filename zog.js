@@ -335,6 +335,9 @@ const lift = e => {
 };
 $('board').onpointerup = lift; $('board').onpointercancel = lift;
 $('board').oncontextmenu = e => e.preventDefault();
+/* A quick flick counts as scrolling, and then the next tap on a button only stops the scroll. So stop it here, on the very piece being touched, since that may be redrawn and gone from the board by the time the finger moves. */
+const calm = e => { if (e.cancelable) e.preventDefault(); };
+$('board').addEventListener('touchstart', e => e.target.addEventListener('touchmove', calm, { passive: false }), { passive: true }); $('board').addEventListener('touchmove', calm, { passive: false });
 document.onkeydown = e => { if (G && !G.won && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
 
 setInterval(() => {

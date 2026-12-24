@@ -34,7 +34,7 @@ function tick(p, s) {
   }
   if (s.d >= p.end - 3.2) { s.fight = 1; s.bite = Math.max(1, Math.ceil(Math.min(s.n, s.hp) / 70)); }
 }
-const won = (p, s) => s.hp <= 0 && s.n > 0, lost = (p, s) => s.n <= 0 && (s.fight ? s.hp ? `The Big Goose still had ${s.hp} left. Bring more ducklings!` : 'So close! It ended in a dead heat, and the Big Goose says that counts as a win.' : 'The whole flock ran off!');
+const won = (p, s) => s.hp <= 0 && s.n > 0, lost = (p, s) => s.n <= 0 && (s.fight ? s.hp ? `The Big Goose still had ${s.hp} left. Bring more ducklings!` : 'So close! Nobody was left standing, and the Big Goose says a tie goes to the goose.' : 'The whole flock ran off!');
 
 /* ---------- Looks ---------- */
 const DUCK = [['#c9830f', oval(0, -.34, .44, .33) + oval(.04, -.72, .29, .27)], ['#e8741c', 'M-.24 0H-.06V-.1H-.24zM.06 0H.24V-.1H.06z'], ['#ffd23f', oval(0, -.34, .4, .29) + oval(.04, -.72, .25, .23)], ['#ff7a1c', 'M.24-.8Q.5-.76.52-.68.4-.6.22-.62z'], ['#e8a21c', 'M-.38-.46Q-.56-.32-.42-.14-.26-.16-.2-.44zM.38-.46Q.56-.32.42-.14.26-.16.2-.44zM-.13-.16Q0-.4.13-.16 0-.04-.13-.16z'], ['#1d2440', oval(.2, -.78, .035, .045)]];
@@ -43,7 +43,7 @@ const CROWN = [['#ffc62e', 'M-.27-1.64L-.32-2 -.14-1.84 0-2.08 .14-1.84 .32-2 .2
 const sign = ([op, v]) => ({ '+': '+', '-': '−', '*': '×', '/': '÷' })[op] + v, fine = ([op]) => op === '+' || op === '*';
 
 ZOG.add({
-  id: 'quackrush', name: 'Quackrush', kind: 'Crowd runner', trying: true, arcade: true, noTime: true, noResume: true, unit: 'walk',
+  id: 'quackrush', name: 'Quackrush', kind: 'Crowd runner', trying: true, arcade: true, noTime: true, unit: 'walk',
   goal: 'Finally, someone who picks the right gate. Steer your ducklings through the best numbers, dodge the geese, and take on the Big Goose.',
   theme: { bg: '#bfe8a8', rise: '#a3d888', line: '#6fae52', text: '#1c3312', dim: '#3a5a2b', hot: '#d9480f', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8fd3f2"/><path d="M0 26H120V90H0z" fill="#86c96a"/><path d="M48 26H72L112 90H8z" fill="#f2ddb0"/><path d="M36 22H59V46H36z" fill="#3d84e0" opacity=".9"/><path d="M61 22H84V46H61z" fill="#e8453c" opacity=".9"/><text x="47.5" y="39" font-size="15" font-weight="800" text-anchor="middle" fill="#fff">×2</text><text x="72.5" y="39" font-size="14" font-weight="800" text-anchor="middle" fill="#fff">−9</text>${[[45, 70], [60, 66], [75, 71], [52, 78], [68, 79], [38, 81], [82, 82], [60, 87]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(16)">${svg(DUCK)}</g>`).join('')}`,
