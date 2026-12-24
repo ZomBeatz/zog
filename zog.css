@@ -13,6 +13,21 @@ h1{font:800 34px/1.1 Roboto,system-ui,sans-serif;letter-spacing:-.5px}
 .back{width:48px;height:48px;margin-left:-12px;display:grid;place-items:center}
 #hub header{padding:18px 0 22px}#mark{width:190px}#hub p{color:var(--dim);margin-top:8px}
 #tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#today{display:flex;align-items:center;gap:14px;width:100%;background:var(--hot);color:var(--ink);border-radius:14px;padding:12px 16px 12px 12px;margin-bottom:12px;text-align:left;flex:none}
+#today:active,.pick:active{opacity:.85}
+.page{background:#fffdf4;color:#17151f;border-radius:8px;width:58px;height:62px;overflow:hidden;font:800 28px/36px Roboto,system-ui,sans-serif;text-align:center;flex:none}
+.page small{display:block;background:#c2255c;color:#fff;font:700 14px/24px Roboto,system-ui,sans-serif}
+.say{flex:1;font-weight:800;font-size:20px;line-height:1.2}.say small{display:block;font-weight:500;font-size:14px;margin-top:4px}
+.pips{display:flex;gap:5px}.pips b{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px currentColor}.pips .on{background:currentColor}
+#daily{gap:16px}#streak p,#dailynote{color:var(--dim);margin-top:6px}
+#week{display:grid;grid-template-columns:repeat(7,1fr);font-size:14px;color:var(--dim)}
+#week span{display:grid;justify-items:center;gap:8px;padding:10px 0;border-radius:8px}#week .now{background:var(--rise);color:var(--text);font-weight:700}
+#week .pips{gap:3px;color:var(--hot)}#week .pips b{width:9px;height:9px}
+#three{display:grid;gap:12px}
+.pick{display:flex;align-items:center;gap:14px;border-radius:14px;overflow:hidden;text-align:left;padding-right:16px}
+.pick svg{width:104px;height:84px;flex:none}.pick span{flex:1;font-weight:700;font-size:18px;line-height:1.2}
+.pick small{display:block;font-weight:400;font-size:14px;margin-top:3px}.pick em{font-style:normal;font-weight:700;font-size:15px}
+.pick:disabled{opacity:1}.pick:disabled svg{opacity:.45}
 .tile{border-radius:14px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
 .tile svg{width:100%;aspect-ratio:4/3}
 .tile span{padding:10px 14px 14px;font-weight:700;font-size:18px;line-height:1.2}

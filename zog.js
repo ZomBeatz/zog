@@ -24,7 +24,7 @@ const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; return v === undefined
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /* Boards are made ahead of time so the next one is usually ready. */
-const making = {}, fresh = (g, b) => !b || (b.v || 0) === (g.v || 0);
+const making = {}, fresh = (g, b) => !b || (b.rev || 0) === (g.rev || 0) && b.v !== 0; // v: 0 marks boards spoiled by a short-lived bug
 function board(g, lv) {
   const num = numOf(g, lv), b = rec(g).boards[lv], k = [g.id, lv, num].join();
   if (b && b.num === num && fresh(g, b)) return Promise.resolve(b);
@@ -32,6 +32,54 @@ function board(g, lv) {
   return making[k] = making[k] || ZOG.generate(g, lv, num).then(p => { delete making[k]; rec(g).boards[lv] = p; save(); return p; });
 }
 async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, lv); }
+
+/* ---------- Daily puzzles: three a day, the same ones on every device, chosen by the date alone ---------- */
+const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide']; // fixed order: changing it would change past days
+const STEPS = ['easy', 'medium', 'hard'];
+const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+/** Every game comes up once in each four-day stretch. */
+function picks(day) {
+  const order = ZOG.shuffle(ZOG.rng(Math.floor(day / 4) * 7919 + 13), DAILY.slice()), k = day % 4 * 3;
+  return STEPS.map((lv, i) => ({ g: ZOG.get(order[k + i]), lv: order[k + i] === 'slimeslide' && lv === 'hard' ? 'medium' : lv }));
+}
+/** Today's record. log holds each day's three results: seconds, -1 for a miss, or null. */
+function daily() {
+  const D = db.daily = db.daily || { log: {}, best: 0 }, day = today();
+  if (D.day !== day) { D.day = day; D.games = {}; D.boards = {}; }
+  D.log[day] = D.log[day] || [null, null, null];
+  return D;
+}
+const solved = L => (L || []).filter(v => v !== null && v >= 0).length;
+function streak(D, day = today()) { let n = 0, d = solved(D.log[day]) ? day : day - 1; while (solved(D.log[d])) { n++; d--; } return n; }
+function dailyBoard(D, i) {
+  const { g, lv } = picks(D.day)[i], b = D.boards[i], k = 'daily' + D.day + i;
+  if (b && fresh(g, b)) return Promise.resolve(b);
+  delete D.games[i];
+  return making[k] = making[k] || ZOG.generate(g, lv, 1e6 + D.day).then(p => { delete making[k]; D.boards[i] = p; save(); return p; });
+}
+const DATE = (day, o) => new Date(day * 864e5).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, o));
+const pips = L => `<i class="pips">${[0, 1, 2].map(i => `<b class="${i < solved(L) ? 'on' : ''}"></b>`).join('')}</i>`;
+const days = n => `${n}-day streak`;
+function todayCard() {
+  const D = daily(), L = D.log[D.day], n = streak(D), left = 3 - L.filter(v => v !== null).length;
+  $('today').innerHTML = `<span class="page"><small>${DATE(D.day, { month: 'short' })}</small>${DATE(D.day, { day: 'numeric' })}</span><span class="say">Daily puzzles<small>${n ? days(n) + '. ' : ''}${!left ? 'All done for today' : left === 3 ? 'Three new ones today' : left + ' left today'}</small></span>${pips(L)}`;
+  $('today').onclick = () => go({ daily: 1 });
+}
+function dailyPage() {
+  const D = daily(), L = D.log[D.day], n = streak(D), P = picks(D.day);
+  $('streak').innerHTML = `<h1>${n ? days(n) : 'Start a streak'}</h1><p>${solved(L) === 3 ? 'All three solved. See you tomorrow!' : solved(L) ? "Today counts. Solve the rest for a full day." : n ? 'Solve one today to keep it going.' : 'Solve at least one puzzle a day to build it.'}${D.best > n ? ` Your longest is ${D.best}.` : ''}</p>`;
+  $('week').innerHTML = [6, 5, 4, 3, 2, 1, 0].map(k => { const d = D.day - k; return `<span class="${k ? '' : 'now'}">${DATE(d, { weekday: 'short' })}${pips(D.log[d])}</span>`; }).join('');
+  $('three').innerHTML = '';
+  P.forEach(({ g, lv }, i) => {
+    const b = document.createElement('button'), v = L[i];
+    b.className = 'pick'; b.style.background = g.theme.rise; b.style.color = g.theme.text; b.disabled = v !== null;
+    b.innerHTML = `${art(g)}<span>${g.name}<small>${g.levels[lv].name} · ${g.kind}</small></span><em>${v === null ? D.games[i] ? 'Continue' : 'Play' : v < 0 ? 'Missed' : 'Solved ' + time(v)}</em>`;
+    b.onclick = () => { if (today() !== D.day) show({ daily: 1 }); else go({ id: g.id, lv, d: i }); };
+    $('three').append(b);
+  });
+  $('dailynote').textContent = `${DATE(D.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Everyone gets the same three, and new ones arrive at midnight.`;
+  (async () => { for (const i of [0, 1, 2]) if (L[i] === null) await dailyBoard(D, i); })();
+}
 
 /* ---------- Moving between screens ---------- */
 let nav = 0, G = null;
@@ -46,13 +94,14 @@ function theme(t) {
 const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
   store(); G = null; nav++; $('wait').hidden = true;
-  const g = st && ZOG.get(st.id), page = !g ? 'hub' : st.help ? 'help' : st.lv ? 'play' : 'menu';
+  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : !g ? 'hub' : st.help ? 'help' : st.lv ? 'play' : 'menu';
   theme(g ? g.theme : ROOT);
-  if (page !== 'play') for (const p of ['hub', 'menu', 'help', 'play']) $(p).hidden = p !== page;
+  if (page !== 'play') for (const p of ['hub', 'daily', 'menu', 'help', 'play']) $(p).hidden = p !== page;
   if (page === 'hub') hub();
+  if (page === 'daily') dailyPage();
   if (page === 'menu') menu(g);
   if (page === 'help') { $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = g.rules.map(r => `<li>${r}</li>`).join(''); }
-  if (page === 'play') play(g, st.lv);
+  if (page === 'play') play(g, st.lv, st.d);
   else scrollTo(0, 0);
 }
 window.onpopstate = e => show(e.state);
@@ -61,6 +110,7 @@ document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick 
 const live = (g, lv) => rec(g).games[lv] && fresh(g, rec(g).boards[lv]) && rec(g).games[lv].num === numOf(g, lv);
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 function hub() {
+  todayCard();
   $('tiles').innerHTML = '';
   for (const g of ZOG.games) {
     const b = document.createElement('button');
@@ -96,20 +146,22 @@ function menu(g) {
 }
 
 /* ---------- Playing ---------- */
-async function play(g, lv) {
+async function play(g, lv, d) {
+  const D = d === undefined ? null : daily();
+  if (D && D.log[D.day][d] !== null) return history.back(); // already finished
   const me = nav, slow = setTimeout(() => { if (me === nav) $('wait').hidden = false; }, 120);
-  const p = await board(g, lv);
+  const p = await (D ? dailyBoard(D, d) : board(g, lv));
   clearTimeout(slow);
   if (me !== nav) return; // backed out while waiting
   $('wait').hidden = true;
-  for (const q of ['hub', 'menu', 'help', 'play']) $(q).hidden = q !== 'play';
-  const kept = live(g, lv) && rec(g).games[lv];
-  $('title').textContent = `${g.name} · ${g.levels[lv].name} ${p.num}`;
+  for (const q of ['hub', 'daily', 'menu', 'help', 'play']) $(q).hidden = q !== 'play';
+  const kept = D ? D.games[d] : live(g, lv) && rec(g).games[lv];
+  $('title').textContent = `${g.name} · ${D ? 'Daily ' + g.levels[lv].name.toLowerCase() : g.levels[lv].name + ' ' + p.num}`;
   const el = $('board');
   el.className = 'b-' + g.id; el.innerHTML = ''; $('pad').innerHTML = '';
-  G = { g, lv, p, s: kept ? kept.s : g.start(p), secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
+  G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p), secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), commit, snap, live: redraw, draw, check: after };
-  const mine = G; G.alive = () => G === mine && !document.hidden;
+  const mine = G; G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
   G.view = g.view(G);
   $('undo').hidden = !!(g.noUndo || g.arcade); $('clear').hidden = !!g.noUndo; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear';
   $('undo').parentNode.classList.toggle('one', !!(g.noUndo || g.arcade));
@@ -138,7 +190,11 @@ function draw() {
   } else note.textContent = g.status(p, s);
 }
 const clock = () => G.g.clock ? G.g.clock(G.p, G.s) : time(G.secs);
-function store() { if (G && !G.won) { rec(G.g).games[G.lv] = { num: G.p.num, s: G.s, secs: G.secs }; save(); } }
+function store() {
+  if (!G || G.won) return;
+  if (G.D) { if (G.D.day === G.day) G.D.games[G.d] = { s: G.s, secs: G.secs }; } else rec(G.g).games[G.lv] = { num: G.p.num, s: G.s, secs: G.secs };
+  save();
+}
 /** Remember this position for Undo. */
 function snap() { G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.hist.shift(); G.hint = null; }
 function commit(fn) { if (G.won) return; snap(); fn(G.s); after(); }
@@ -149,7 +205,17 @@ function after() {
   store(); draw();
 }
 function redraw() { draw(); }
+function finishDaily(good) {
+  const { g, D, d, day } = G, L = D.log[day], old = streak(D);
+  G.won = true; G.hint = null; if (L[d] === null) L[d] = good ? G.secs : -1;
+  if (D.day === day) delete D.games[d];
+  const n = streak(D); D.best = Math.max(D.best, n); save();
+  G.el.classList.add(good ? 'won' : 'lost'); draw();
+  $('note').innerHTML = `<p>${good ? `${g.extra ? g.extra(G.p, G.s) + ' ' : ''}Solved in ${time(G.secs)}. ${solved(L) === 3 ? 'All three done!' : n > old ? days(n) + '!' : ''}` : g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">Back to daily puzzles</button></div>`;
+  $('next').onclick = () => history.back();
+}
 function finish(good) {
+  if (G.D) return finishDaily(good);
   const { g, lv } = G, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old);
   G.won = true; G.hint = null;
   if (best) R.best[lv] = G.secs;
@@ -196,7 +262,7 @@ document.onkeydown = e => { if (G && !G.won && G.view.key && !e.ctrlKey && !e.me
 setInterval(() => {
   if (G && !G.won && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = time(G.secs); if (G.secs % 5 === 0) store(); }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) store(); else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
 if (window.__test) window.__test(() => G);
 
 history.replaceState(null, '');

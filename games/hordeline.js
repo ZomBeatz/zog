@@ -111,7 +111,7 @@ const zed = col => [['rgba(42,13,20,.28)', 'M-.16.02a.16.05 0 1 0 .32 0a.16.05 0
 const svg = a => a.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
 
 ZOG.add({
-  id: 'hordeline', name: 'Hordeline', kind: 'Zombie tower battle', arcade: true, unit: 'battle', v: 1,
+  id: 'hordeline', name: 'Hordeline', kind: 'Zombie tower battle', arcade: true, unit: 'battle', rev: 1,
   goal: 'Drag from your crypt to another to send a horde. Capture every rival crypt. Swipe across a line to call the horde off.',
   theme: { bg: '#5c1f2c', rise: '#7a2e3c', line: '#9c4a55', text: '#fff0e2', dim: '#ecc0b2', hot: '#ffcf4a', ink: '#2a0d14' },
   art: `<rect width="120" height="90" fill="#d79a62"/><path d="M0 62Q40 50 70 62T120 58V90H0z" fill="#c78750"/><path d="M34 60L88 36" stroke="#7ed957" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/><g transform="translate(24 62) scale(22)">${svg(cryptArt(0, COL[1]))}</g><g transform="translate(97 38) scale(20)">${svg(cryptArt(2, COL[2]))}</g><g transform="translate(48 63) scale(26)">${svg(zed(COL[1]))}</g><g transform="translate(60 57) scale(26)">${svg(zed(COL[1]))}</g><g transform="translate(72 51) scale(26)">${svg(zed(COL[1]))}</g>`,

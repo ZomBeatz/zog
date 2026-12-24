@@ -94,7 +94,7 @@ const over = (p, s) => s.t >= p.time || s.holes.slice(1).every(h => h.out) || s.
 const ORD = ['1st', '2nd', '3rd', '4th', '5th'], feet = (p, h) => (radius(p, h) * 2 * 3).toFixed(0);
 
 ZOG.add({
-  id: 'gravegulp', name: 'Gravegulp', kind: 'Hungry grave', arcade: true, v: 1, noTime: true, unit: 'town',
+  id: 'gravegulp', name: 'Gravegulp', kind: 'Hungry grave', arcade: true, rev: 1, noTime: true, unit: 'town',
   goal: 'Steer a hungry grave around a haunted town. Swallow small things to grow, then bigger ones. Be the biggest grave when time runs out.',
   theme: { bg: '#4a2a63', rise: '#623b80', line: '#8058a0', text: '#fbeeff', dim: '#d3b8e2', hot: '#b4e04a', ink: '#23122f' },
   art: `<rect width="120" height="90" fill="#7d9a5b"/><path d="M0 58H120V90H0z" fill="#8f7f95"/><g transform="translate(24 50) scale(9)">${THINGS.house.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g><g transform="translate(98 46) scale(11)">${THINGS.tree.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g><ellipse cx="62" cy="64" rx="35" ry="20" fill="#b4e04a"/><ellipse cx="62" cy="65" rx="31" ry="17" fill="#1b0f25"/><circle cx="52" cy="66" r="4.500" fill="#fff"/><circle cx="72" cy="66" r="4.500" fill="#fff"/><circle cx="53" cy="65" r="2" fill="#1b0f25"/><circle cx="73" cy="65" r="2" fill="#1b0f25"/><g transform="rotate(24 64 40) translate(64 48) scale(13)">${THINGS.pumpkin.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g><g transform="rotate(-20 84 40) translate(88 47) scale(13)">${THINGS.stone.art.map(a => `<path d="${a[1]}" fill="${a[0]}"/>`).join('')}</g>`.replace(/\.500/g, '.5'),
