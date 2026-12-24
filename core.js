@@ -99,6 +99,36 @@ var ZOG = (function () {
   /** What to say when someone wins one of the games that only ever existed in ads. */
   const BRAGS = ['The hand in the ad could never.', 'They said only 1% could do it.', 'And it really is in the game!', 'No download needed. You already have it.', 'Finally, the game from the ad.', 'The ad always stops right before this part.', 'Turns out it wasn\'t impossible.', 'Somewhere, an ad is still failing at this.'];
   const brag = p => BRAGS[(p.num * 5 + 3) % 8];
-  return { brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  /** One tick of falling water, lava and gold on a grid with a solid rim. Whole numbers only, so it runs the same everywhere.
+      0 air, 1 rock, 2 water, 3 lava, 4 gold, 5 ice, 6 earth, 8 and up are pins. Says whether anything happened. */
+  function flow(g, w, h, t) {
+    let busy = false;
+    for (let y = h - 2; y > 0; y--) for (let q = 1; q < w - 1; q++) {
+      const x = t + y & 1 ? q : w - 1 - q, i = y * w + x, k = g[i], b = i + w; if (k < 2 || k > 4) continue;
+      if (!g[b]) { g[b] = k; g[i] = 0; busy = true; continue; } if (k === 4 && g[b] === 2) { g[b] = 4; g[i] = 2; busy = true; continue; } // gold sinks
+      const d = (t >> 1) + x & 1 ? 1 : -1, e = !g[i + d] && !g[b + d] ? d : !g[i - d] && !g[b - d] ? -d : 0; if (e) { g[b + e] = k; g[i] = 0; busy = true; continue; }
+      if (k === 4) continue; let best = 0, far = w; // liquids look both ways for somewhere to drop
+      for (const e of [d, -d]) for (let n = 1; n < far && !g[i + e * n]; n++) if (!g[b + e * n]) { far = n; best = e; break; }
+      if (best) { g[i + best * Math.min(far, 2)] = k; g[i] = 0; busy = true; }
+    }
+    for (let i = w; i < w * (h - 1); i++) if (g[i] === 3) for (const j of [i + w, i - 1, i + 1, i - w]) { // lava boils away in water, melts ice and ruins gold
+      if (g[j] === 2 || g[j] === 5) { g[j] = 0; g[i] = 0; busy = true; break; } if (g[j] === 4) { g[j] = 0; busy = true; }
+    }
+    return busy;
+  }
+  /** A canvas that fills the board. paint(c, scale) draws in board units, and runs again whenever the size changes. */
+  function sketch(G, w, h, paint) {
+    G.el.innerHTML = '<canvas style="width:100%;height:100%;display:block;border-radius:12px"></canvas>'; const cv = G.el.firstChild, c = cv.getContext('2d');
+    const go = () => { const d = Math.min(3, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; paint(c, W / w); };
+    new ResizeObserver(go).observe(cv); return go;
+  }
+  /* Pictures as lists of [color, path], for both canvas and SVG. */
+  const PATHS = new Map(), path = d => { let q = PATHS.get(d); if (!q) PATHS.set(d, q = new Path2D(d)); return q; };
+  const stamp = (c, art, x, y, z, flip, turn) => { c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); for (const [col, d] of art) { c.fillStyle = col; c.fill(path(d)); } c.restore(); };
+  const svg = art => art.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
+  const oval = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0z`;
+  /** Bold text with an outline, so it reads on anything. */
+  const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => { c.font = `800 ${size}px Roboto,system-ui,sans-serif`; c.textAlign = side; c.textBaseline = 'middle'; if (edge) { c.strokeStyle = edge; c.lineWidth = size * .22; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y); };
+  return { flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

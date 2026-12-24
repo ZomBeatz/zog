@@ -26,9 +26,11 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 
 **Ten games like the ones the ads pretend to be:**
 
+- **Tugpin:** pull the pins in the right order, so the gold gets there and the lava does not
 - **Knightsum:** climb the number towers in the right order until you can beat the dragon
 - **Fixflop:** fix a freezing cottage by picking the right tool at the right time
 - **Honkout:** roll the parked cars aside to get the ice cream van out
+- **Digsplash:** dig through the sand so the water reaches a stranded fish
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
