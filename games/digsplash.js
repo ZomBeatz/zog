@@ -64,7 +64,7 @@ ZOG.add({
       const x = p.tank, up = RIM + DEEP - G.s.in / TW, happy = G.s.in > 5; c.fillStyle = '#6b8ea3'; c.fillRect(x - 1, RIM - 1, .7, DEEP + 2); c.fillRect(x + TW + .3, RIM - 1, .7, DEEP + 2); c.fillRect(x - 1, RIM + DEEP, TW + 2, 1); c.fillStyle = '#fff'; const line = RIM + DEEP - p.need / TW; for (let q = 0; q < 6; q++) c.fillRect(x + q + .2, line - .08, .6, .16);
       stamp(c, FISH(happy), x + TW / 2 + (happy ? Math.sin(bob * 2) * .6 : 0), happy ? Math.max(RIM + 1, up + 1.1) : RIM + DEEP - .75, 1.05, false, happy ? 0 : .12 + Math.sin(bob * 11) * .1);
       const f = Math.max(0, G.s.dig / p.dig); c.fillStyle = '#5b3a17'; c.beginPath(); c.roundRect(1, .45, W - 2, 1.1, .55); c.fill(); if (f > 0) { c.fillStyle = f < .2 ? '#e8453c' : '#ffe27a'; c.beginPath(); c.roundRect(1.15, .6, Math.max(.8, (W - 2.3) * f), .8, .4); c.fill(); }
-      if (!G.won && !run.going && !G.s.t) { c.fillStyle = 'rgba(59,36,8,.82)'; c.fillRect(0, 13, W, 4.4); caption(c, 'Drag to dig', W / 2, 15.3, 2.2, '#fff', null); }
+      if (!G.won && !run.going && !G.s.t) { c.fillStyle = 'rgba(59,36,8,.82)'; c.fillRect(0, 13, W, 4.4); caption(c, 'Drag to dig', W / 2, 15.2, 2.2, '#fff', null); }
     });
     function step(dt) {
       clock += dt; bob += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || s.end) return G.check(); } const f = Math.floor(s.in / 2) * 100 + (s.dig <= 0) + (s.t > 0); if (f !== said) { said = f; G.live(); } paint();

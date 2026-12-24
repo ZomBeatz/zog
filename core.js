@@ -128,7 +128,11 @@ var ZOG = (function () {
   const svg = art => art.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
   const oval = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0z`;
   /** Bold text with an outline, so it reads on anything. */
-  const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => { c.font = `800 ${size}px Roboto,system-ui,sans-serif`; c.textAlign = side; c.textBaseline = 'middle'; if (edge) { c.strokeStyle = edge; c.lineWidth = size * .22; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y); };
-  return { flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => { c.font = `800 ${size}px Roboto,system-ui,sans-serif`; c.textAlign = side; c.textBaseline = 'alphabetic'; y += size * .36; if (edge) { c.strokeStyle = edge; c.lineWidth = size * .22; c.strokeText(t, x, y); } c.fillStyle = col; c.fillText(t, x, y); };
+  /** A road running away from you: turns a spot on it (x across, z ahead) into [x, y, size] on the board. */
+  const road = (w, top, base, near, deep) => (x, z) => { const k = 1 / (1 + Math.max(-4, z) * deep); return [w / 2 + x * near * k, top + (base - top) * k, k * near]; };
+  /** A crowd standing in a loose spiral, back row first: [across, ahead]. */
+  const crowd = n => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = Math.sqrt(i) * .42; return [Math.cos(a) * q, Math.sin(a) * q]; }).sort((a, b) => b[1] - a[1]);
+  return { road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;
