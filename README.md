@@ -20,6 +20,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Hauntback:** dual n-back memory training in a haunted house
 - **Batwatch:** keep track of a few bats in a flock that all look the same
+- **Belltoll:** play back longer and longer bell tunes, forwards and backwards
+- **Brewswitch:** sort ingredients while the rule keeps changing
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
