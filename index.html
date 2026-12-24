@@ -19,23 +19,27 @@
   <div id="tiles"></div>
 </main>
 <main id="daily" class="screen" hidden>
-  <div class="bar"><button class="back" aria-label="All games"></button><h2>Daily puzzles</h2></div>
-  <div id="streak"></div><div id="week"></div><div id="three"></div><p id="dailynote"></p>
+  <div class="bar"><button class="back" aria-label="All games"></button><h2>Daily trials</h2></div>
+  <div id="streak"></div><div id="three"></div><p id="dailynote"></p><div id="month"></div><div id="hoard"></div>
 </main>
 <main id="menu" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button></div>
   <div id="art"></div><h1 id="name"></h1><p id="goal"></p>
   <div id="levels"></div><div id="opts"></div>
 </main>
+<main id="map" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="Back"></button><h2 id="mapname"></h2><span id="wallet"></span></div>
+  <div id="tabs"></div><div id="stages"></div>
+</main>
 <main id="help" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="Back"></button><h2 id="helpname"></h2></div><ul id="rules"></ul>
 </main>
 <main id="play" class="screen" hidden>
-  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span></div>
+  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span><button id="ask" aria-label="How to play">?</button></div>
   <div id="stage"><div id="board"></div></div>
   <div id="note" aria-live="polite"></div>
   <div id="pad"></div>
-  <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button><button id="hint">Hint</button></div>
+  <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button><button id="hint">Hint</button><button id="fast" hidden></button></div>
 </main>
 <div id="wait" hidden>Making a new board…</div>
 <script src="core.js"></script>

@@ -1,6 +1,6 @@
 # ZOG: Zom's Offline Games
 
-Endless puzzles and games, made on your device. No ads, no account, no internet needed.
+Endless puzzles and games, made on your device, with three daily trials to win a crown. No ads, no account, no internet needed.
 
 **[Play the demo](https://zombeatz.github.io/zog/)**
 
@@ -17,7 +17,7 @@ Endless puzzles and games, made on your device. No ads, no account, no internet 
 - **Tombstack:** spooky solitaire where every deal can be won
 - **Slimeslide:** slide matching slimes together to grow a giant
 - **Gravegulp:** steer a hungry grave that swallows the town
-- **Hordeline:** send zombie hordes to capture every crypt
+- **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
