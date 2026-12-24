@@ -84,3 +84,6 @@ button:disabled{opacity:.4}
 .keys{display:flex;gap:5px;justify-content:center}.keys .key{flex:1;max-width:46px;min-height:46px;font-weight:700;font-size:17px}
 .keys .key[data-k="⏎"]{flex:1.7;max-width:76px;font-size:14px}.keys .key[data-k="⌫"]{flex:1.4;max-width:64px}
 .key.k2{background:var(--hot);color:var(--ink)}.key.k1{box-shadow:inset 0 0 0 3px var(--hot)}.key.k0{background:#1c1b1a;color:#8d877a}
+/* Skyspell */
+.words{display:flex;flex-wrap:wrap;gap:4px 14px;font-weight:600;font-size:15px;letter-spacing:.3px}.words .got{opacity:.85;text-decoration:line-through}
+.glow{animation:glow .6s ease-out}@keyframes glow{from{opacity:0;stroke-width:.3}}

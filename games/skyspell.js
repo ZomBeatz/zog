@@ -1,0 +1,141 @@
+/* Skyspell: a word search in the night sky. Found words become constellations. */
+{
+const { int, pick, shuffle, range } = ZOG;
+const LV = {
+  easy:   { w: 7, h: 8, k: 6, dirs: [0, 1], len: 6, info: '6 words, across and down' },
+  medium: { w: 9, h: 10, k: 8, dirs: [0, 1, 2, 3], len: 8, info: '8 words, diagonals too' },
+  hard:   { w: 10, h: 12, k: 11, dirs: range(8), len: 9, info: '11 words, any direction' },
+  expert: { w: 12, h: 14, k: 15, dirs: range(8), len: 9, veil: true, info: '15 words, only first letters shown' }
+};
+const D = [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]];
+const TOPICS = {
+  'Night sky': 'moon star comet planet orbit galaxy meteor nebula eclipse cosmos saturn venus mars crater rocket lunar solar twilight',
+  'Kitchen': 'spoon fork kettle stove oven whisk ladle plate bowl toaster fridge apron sink pantry teapot grater skillet blender',
+  'Farm': 'barn tractor cow pig hen goat hay fence plow silo sheep rooster orchard harvest stable horse field wheat',
+  'Ocean': 'whale coral shark wave reef dolphin squid crab seal tide kelp turtle lobster urchin clam anchor lagoon oyster',
+  'Forest': 'pine oak moss fern owl deer trail acorn maple stream badger mushroom squirrel cedar bark fox cabin thicket',
+  'Weather': 'rain snow storm cloud thunder breeze frost hail fog sunny tornado drizzle blizzard humid rainbow gale sleet forecast',
+  'Music': 'piano drum flute violin guitar tempo chord melody trumpet cello harp rhythm banjo opera choir tuba note encore',
+  'Sports': 'tennis soccer hockey golf rugby surfing skiing cricket boxing rowing karate fencing archery diving bowling cycling polo sprint',
+  'Fruit': 'apple banana cherry grape lemon mango peach pear plum melon orange kiwi papaya apricot lime fig coconut raisin',
+  'Vegetables': 'carrot potato onion celery radish turnip spinach pepper lettuce corn pea bean squash garlic broccoli beet leek cabbage',
+  'Bakery': 'bread muffin bagel donut cookie pastry flour dough yeast pretzel brownie croissant tart scone icing waffle strudel crust',
+  'Desert': 'cactus camel dune oasis sand lizard scorpion mirage canyon tumble dry nomad pyramid vulture rattler mesa heat gecko',
+  'Jungle': 'tiger vine parrot monkey python toucan gorilla jaguar canopy orchid humid bamboo sloth lemur swamp macaw rainfall anteater',
+  'Pirates': 'ship parrot treasure map anchor captain sword cannon island plank rum eyepatch gold chest sail pistol compass mutiny',
+  'Castle': 'king queen knight moat tower throne dragon shield crown jester drawbridge armor banner dungeon lance castle turret feast',
+  'Haunted house': 'ghost bat witch cobweb zombie skeleton coffin attic shadow candle raven creak vampire spooky potion howl mummy fright',
+  'Clothes': 'shirt sock hat glove scarf jacket boots dress skirt belt sweater jeans hoodie mitten vest coat sandal pajamas',
+  'Tools': 'hammer wrench saw drill pliers nail screw ladder chisel level clamp toolbox sander hacksaw bolt mallet ruler shovel',
+  'Travel': 'airport ticket hotel passport suitcase train beach map taxi camera luggage cruise tourist journey ferry bridge souvenir flight',
+  'School': 'pencil teacher desk book ruler eraser crayon library recess science history lesson backpack chalk math globe locker grade',
+  'Garden': 'rose tulip seed shovel hose daisy soil weed rake lily compost sunflower ivy fountain bee trellis petal orchid',
+  'Birds': 'eagle robin sparrow owl penguin flamingo crow swan heron pelican finch parrot hawk ostrich peacock magpie duck stork',
+  'Insects': 'ant beetle moth wasp cricket ladybug termite firefly bee mantis dragonfly gnat locust mosquito aphid larva butterfly earwig',
+  'Camping': 'tent lantern campfire hammock hiking trail canoe marshmallow compass backpack firewood cooler matches sleeping lake stars cabin picnic',
+  'Body': 'elbow knee shoulder finger ankle heart lung stomach wrist brain spine muscle tooth thumb skull hip eyebrow chin',
+  'Winter': 'snowman sled mitten icicle skates blizzard scarf igloo cocoa fireplace frozen glacier shovel penguin sweater january ski flurry',
+  'Summer': 'beach swim sunscreen lemonade popsicle surfing vacation sandals picnic heatwave july hammock barbecue pool kite seashell sunglasses flipflop',
+  'Dinosaurs': 'fossil raptor jurassic claw tail extinct herbivore swamp volcano scales triassic egg skeleton horns giant teeth amber plates',
+  'Circus': 'clown juggler trapeze tent acrobat popcorn magician unicycle ringmaster stilts balloon tightrope cannon lion parade trumpet ticket elephant',
+  'Computers': 'mouse keyboard screen laptop printer browser email software robot pixel cursor password network tablet folder download server backup',
+  'Drinks': 'coffee tea juice milk water soda cocoa lemonade smoothie cider latte espresso punch milkshake eggnog mocha ginger tonic',
+  'Space travel': 'astronaut rocket shuttle gravity launch satellite module helmet countdown lander station capsule rover booster antenna telescope mission oxygen',
+  'Fairy tales': 'princess ogre wand giant slipper troll castle fairy beanstalk wolf mermaid genie goblin pumpkin unicorn wizard dwarf spell',
+  'City': 'subway street taxi museum skyline office traffic market bridge park theater sidewalk bakery library plaza tower bus alley',
+  'Pets': 'dog cat hamster goldfish leash collar kitten puppy parakeet rabbit gerbil litter treats kennel ferret tortoise bowl whiskers',
+  'Colors': 'red blue green yellow purple crimson teal indigo violet orange silver gold maroon turquoise beige magenta scarlet ivory'
+};
+// Unkind letter runs the random filler must not spell (kept scrambled here).
+const NOPE = 'shpx fuvg phag ovgpu nff gvg qvpx pbpx phz frk avt snt encr cvff jnax fyhg jubre anmv penc cbea'.split(' ').map(w => w.replace(/[a-z]/g, c => String.fromCharCode((c.charCodeAt(0) - 84) % 26 + 97)));
+
+/** Every straight line through the grid, both ways, as text. */
+function lines(w, h, g) {
+  const out = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (const [dx, dy] of D) {
+    if (x - dx >= 0 && x - dx < w && y - dy >= 0 && y - dy < h) continue; // only from the edge it starts at
+    let s = ''; for (let a = x, b = y; a >= 0 && b >= 0 && a < w && b < h; a += dx, b += dy) s += g[b * w + a]; out.push(s);
+  }
+  return out;
+}
+const times = (L, t) => L.reduce((n, s) => { for (let i = s.indexOf(t); i >= 0; i = s.indexOf(t, i + 1)) n++; return n; }, 0);
+
+function make(r, level) {
+  const { w, h, k, dirs, len, veil } = LV[level], topic = pick(r, Object.keys(TOPICS)), pool = shuffle(r, TOPICS[topic].split(' ').filter(t => t.length <= len)), words = [];
+  for (const t of pool) if (words.length < k) {
+    const back = [...t].reverse().join('');
+    if (t !== back && !words.some(q => q.includes(t) || t.includes(q) || q.includes(back) || back.includes(q))) words.push(t);
+  }
+  if (words.length < k) return null;
+  const g = Array(w * h).fill(''), put = [];
+  for (const t of words.slice().sort((a, b) => b.length - a.length)) {
+    const spots = [];
+    for (const d of dirs) for (let c = 0; c < w * h; c++) {
+      const [dx, dy] = D[d], x = c % w, y = Math.floor(c / w), X = x + dx * (t.length - 1), Y = y + dy * (t.length - 1);
+      if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+      let share = 0, ok = true; for (let i = 0; i < t.length && ok; i++) { const v = g[(y + dy * i) * w + x + dx * i]; if (v) { if (v === t[i]) share++; else ok = false; } }
+      if (ok && share < t.length) spots.push({ c, d, w: 1 + share * 4 });
+    }
+    if (!spots.length) return null;
+    let n = int(r, spots.reduce((a, q) => a + q.w, 0)), s = spots[0]; for (const q of spots) { if (n < q.w) { s = q; break; } n -= q.w; } // crossings are more likely
+    [...t].forEach((ch, i) => { g[s.c + (D[s.d][0] + D[s.d][1] * w) * i] = ch; }); put.push({ t, c: s.c, d: s.d });
+  }
+  const letters = words.join('') + 'aeiourstlnbcdfghkmpwy';
+  for (let c = 0; c < g.length; c++) if (!g[c]) g[c] = letters[int(r, letters.length)];
+  const L = lines(w, h, g);
+  if (words.some(t => times(L, t) !== 1) || L.some(s => NOPE.some(b => s.includes(b)))) return null;
+  return { w, h, topic, veil: !!veil, grid: g.join(''), words: put.sort((a, b) => a.t < b.t ? -1 : 1) };
+}
+const cellsOf = (p, q) => range(q.t.length).map(i => q.c + (D[q.d][0] + D[q.d][1] * p.w) * i);
+const TINT = ['#ffd76e', '#7be0ff', '#ff9ecb', '#a8f08a', '#ffb27a', '#cdb4ff'];
+
+ZOG.add({
+  id: 'skyspell', name: 'Skyspell', kind: 'Word search',
+  goal: 'Words are hidden among the stars. Drag from the first letter to the last to turn each one into a constellation.',
+  theme: { bg: '#24246e', rise: '#363694', line: '#5252b8', text: '#f4f2ff', dim: '#c3c1f0', hot: '#ffd76e', ink: '#1b1b52' },
+  art: `<rect width="120" height="90" fill="#1b1b52"/><g fill="#8f8ce0"><circle cx="9" cy="12" r="1"/><circle cx="112" cy="20" r="1.300"/><circle cx="8" cy="66" r="1.300"/><circle cx="108" cy="82" r="1"/><circle cx="62" cy="6" r="1"/><circle cx="50" cy="84" r="1.200"/></g><path d="M20 20L46 36L72 52L98 68" stroke="#ffd76e" stroke-width="2.200"/><path d="M98 20V68" stroke="#7be0ff" stroke-width="2.200"/><g fill="#24246e" stroke-width="2.200"><g stroke="#ffd76e"><circle cx="20" cy="20" r="10"/><circle cx="46" cy="36" r="10"/><circle cx="72" cy="52" r="10"/></g><circle cx="98" cy="20" r="10" stroke="#7be0ff"/><circle cx="98" cy="44" r="10" stroke="#7be0ff"/><circle cx="98" cy="68" r="10" stroke="#ffd76e"/></g><g font-family="Roboto,system-ui,sans-serif" font-weight="800" font-size="13" text-anchor="middle" fill="#fff"><text x="20" y="24.700">S</text><text x="46" y="40.700">T</text><text x="72" y="56.700">A</text><text x="98" y="72.700">R</text><text x="98" y="24.700">A</text><text x="98" y="48.700">I</text><g fill="#7f7cd0"><text x="46" y="16.700">O</text><text x="72" y="26.700">K</text><text x="20" y="48.700">E</text><text x="46" y="66.700">M</text><text x="20" y="80.700">N</text><text x="72" y="82.700">U</text></g></g>`.replace(/(\.\d)00/g, '$1'),
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.info }])),
+  make,
+  start: () => ({ f: [] }),
+  won: (p, s) => s.f.length === p.words.length,
+  status: (p, s) => `${p.topic} · ${s.f.length} of ${p.words.length} found`,
+  hint(p, s) {
+    const i = p.words.findIndex((q, i) => !s.f.includes(i)), q = p.words[i];
+    return { text: `${q.t.toUpperCase()} starts at the ringed star.`, at: q.c, label: 'Show the word', act: s => { s.f.push(i); } };
+  },
+  view(G) {
+    const { p, el, pad } = G, { w, h } = p;
+    let sel = null, old = G.s.f.length;
+    let sky = ''; for (let i = 0; i < 46; i++) sky += `<circle cx="${(i * 7.13 + p.num * 1.7) % w}" cy="${(i * 4.37 + p.num) % h}" r="${.015 + (i % 3) * .012}"/>`;
+    el.innerHTML = `<svg viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" rx=".3" fill="#1b1b52"/><g fill="#8f8ce0">${sky}</g><g></g><g font-family="Roboto,system-ui,sans-serif" font-size=".52" font-weight="600" text-anchor="middle">${[...p.grid].map((c, i) => `<text x="${i % w + .5}" y="${Math.floor(i / w) + .69}">${c.toUpperCase()}</text>`).join('')}</g></svg>`;
+    const g = el.querySelectorAll('g')[1], T = [...el.querySelectorAll('text')], at = (x, y) => [Math.floor(x), Math.floor(y)], xy = c => [c % w + .5, Math.floor(c / w) + .5];
+    const line = (cells, col, cls) => { const P = cells.map(xy); return `<g class="${cls}"><path d="M${P.map(q => q.join(' ')).join('L')}" stroke="${col}" stroke-width=".07" fill="none"/>${P.map(q => `<circle cx="${q[0]}" cy="${q[1]}" r=".4" fill="#24246e" stroke="${col}" stroke-width=".06"/>`).join('')}</g>`; };
+    /** The straight run of cells nearest to the finger. */
+    function run(x, y, x0, y0) {
+      const [a, b] = at(x0, y0); if (a < 0 || b < 0 || a >= w || b >= h) return null;
+      const vx = x - a - .5, vy = y - b - .5, k = Math.round(Math.atan2(vy, vx) / (Math.PI / 4)), dx = Math.round(Math.cos(k * Math.PI / 4)), dy = Math.round(Math.sin(k * Math.PI / 4));
+      let n = Math.round(Math.max(Math.abs(vx), Math.abs(vy))); const out = [];
+      for (let i = 0; i <= n; i++) { const X = a + dx * i, Y = b + dy * i; if (X < 0 || Y < 0 || X >= w || Y >= h) break; out.push(Y * w + X); }
+      return out;
+    }
+    return {
+      w, h,
+      draw() {
+        const s = G.s, lit = {}; let o = '';
+        s.f.forEach((i, n) => { const c = cellsOf(p, p.words[i]); c.forEach(q => { lit[q] = 1; }); o += line(c, TINT[i % 6], n >= old ? 'glow' : ''); });
+        old = s.f.length;
+        if (sel) { sel.forEach(q => { lit[q] = 1; }); o += line(sel, '#fff', ''); }
+        if (G.hint) { const [x, y] = xy(G.hint.at); o += `<circle cx="${x}" cy="${y}" r=".45" fill="none" stroke="#fff" stroke-width=".09"/>`; }
+        g.innerHTML = o; T.forEach((t, c) => t.setAttribute('fill', lit[c] ? '#fff' : '#c9c7f5'));
+        pad.innerHTML = `<div class="words">${p.words.map((q, i) => { const f = s.f.includes(i); return `<span class="${f ? 'got' : ''}"${f ? ` style="color:${TINT[i % 6]}"` : ''}>${p.veil && !f ? q.t[0].toUpperCase() + '·'.repeat(q.t.length - 1) : q.t.toUpperCase()}</span>`; }).join('')}</div>`;
+      },
+      drag(x, y, x0, y0) { const c = run(x, y, x0, y0); if (!c || (c.length < 2 && !sel)) return false; sel = c; G.hint = null; G.live(); return true; },
+      drop() {
+        const c = sel; sel = null; if (!c) return;
+        const t = c.map(q => p.grid[q]).join(''), b = [...t].reverse().join(''), i = p.words.findIndex((q, i) => (q.t === t || q.t === b) && !G.s.f.includes(i));
+        if (i >= 0) { G.snap(); G.s.f.push(i); }
+      }
+    };
+  }
+});
+}

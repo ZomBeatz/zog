@@ -12,6 +12,7 @@ Endless puzzles and games, made on your device. No ads, no account, no internet 
 - **Rootwork:** turn the roots until every flower gets water
 - **Molehush:** dig up the lawn without waking the moles, no guessing
 - **Vaultword:** crack the safe by guessing its secret word
+- **Skyspell:** find words hidden among the stars
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
