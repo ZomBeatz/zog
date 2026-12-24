@@ -39,20 +39,22 @@ function board(g, lv, num = numOf(g, lv)) {
 async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, lv); }
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
-const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline']; // fixed order: changing it changes every day's draw, so raise DRAW too
+const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback']; // fixed order: changing it changes every day's draw, so raise DRAW too
 const STEPS = ['easy', 'medium', 'hard'], DRAW = 2;
-const DEALT = {}, FIRST = 1486; // the fortnight the dealing across fortnights starts from
-/** A fortnight's games from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
-function deal(f) {
-  if (DEALT[f]) return DEALT[f];
-  const n = DAILY.length, r = ZOG.rng(f * 7919 + 29), before = f > FIRST ? DEALT[f - 1].slice(-3) : [], all = [];
-  const fine = a => a.every((id, i) => { const day = Math.floor(i / 3), from = (day - 1) * 3; return !a.slice(Math.max(0, from), i).includes(id) && (day || !before.includes(id)); });
-  while (all.length < n * 3) { const deck = ZOG.shuffle(r, DAILY.slice()), last = all.slice(-5); if (!deck.slice(0, 4).some(id => last.includes(id)) && fine([...all, ...deck])) all.push(...deck); }
-  return DEALT[f] = all;
+/* Each era deals its own set of games, so a new game can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day. */
+const DEALT = {}, ERAS = [{ n: 14, from: 1486 * 14 }, { n: 15, from: 1487 * 14 }];
+/** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
+function deal(e, f) {
+  const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
+  const n = E.n, day = E.from + f * n, r = ZOG.rng((e ? day : day / n) * 7919 + 29), all = []; if (e || f > 0) for (let q = 0; q < f; q++) deal(e, q); // each round follows on from the one before
+  const before = f > 0 ? deal(e, f - 1).slice(-3) : e ? deal(e - 1, (E.from - ERAS[e - 1].from) / ERAS[e - 1].n - 1).slice(-3) : [];
+  const fine = a => a.every((id, i) => { const d = Math.floor(i / 3), from = (d - 1) * 3; return !a.slice(Math.max(0, from), i).includes(id) && (d || !before.includes(id)); });
+  while (all.length < n * 3) { const deck = ZOG.shuffle(r, DAILY.slice(0, n)), last = all.slice(-5); if (!deck.slice(0, 4).some(id => last.includes(id)) && fine([...all, ...deck])) all.push(...deck); }
+  return DEALT[key] = all;
 }
 function picks(day) {
-  const n = DAILY.length, f = Math.floor(day / n); for (let i = FIRST; i < f; i++) deal(i);
-  return STEPS.map((lv, i) => { const id = deal(f)[day % n * 3 + i]; return { g: ZOG.get(id), lv }; });
+  let e = ERAS.length - 1; while (e && day < ERAS[e].from) e--; const { n, from } = ERAS[e], f = Math.floor((day - from) / n);
+  return STEPS.map((lv, i) => ({ g: ZOG.get(deal(e, f)[(day - from - f * n) * 3 + i]), lv }));
 }
 const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /** Today's record. log holds each day's three results: seconds, -1 for a miss, or null. */

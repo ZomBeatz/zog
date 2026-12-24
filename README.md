@@ -18,6 +18,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Gravegulp:** steer a hungry grave that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
+- **Hauntback:** dual n-back memory training in a haunted house
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
