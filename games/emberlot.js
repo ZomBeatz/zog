@@ -322,18 +322,37 @@ ZOG.add({
     const s = Array(st.length).fill(1);
     st.forEach((v, c) => { if (v === 2) Engine.put(g, s, c); });
     st.forEach((v, c) => { if (v === 1) s[c] = 0; });
-    const k = Engine.nextStep(g, s, 4), u = k.units, who = names(p, u);
+    const k = Engine.nextStep(g, s, 4), u = k.units, who = names(p, u), left = cellsOf(u).filter(c => s[c] === 1);
+    /** Say what a fire at c does to each spot this unit has left. */
+    const why = c => {
+      const n = { lot: 0, row: 0, col: 0, touch: 0 }, y = Math.floor(c / p.n), x = c % p.n;
+      left.forEach(d => { n[p.reg[d] === p.reg[c] ? 'lot' : Math.floor(d / p.n) === y ? 'row' : d % p.n === x ? 'col' : 'touch']++; });
+      const say = [n.lot && `${n.lot} in the same lot`, n.row && `${n.row} in the same row`, n.col && `${n.col} in the same column`, n.touch && `${n.touch} touching it`].filter(Boolean), end = say.pop();
+      return say.length ? say.join(', ') + ' and ' + end : end;
+    };
+    /** Follow a trial fire: every fire it forces, in order, until some unit has no spot. */
+    const follow = c => {
+      const t = s.slice(), chain = [c]; Engine.put(g, t, c);
+      for (;;) {
+        let next = -1;
+        for (const v of g.units) if (!v.cells.some(d => t[d] === 2)) { const o = v.cells.filter(d => t[d] === 1); if (!o.length) return { chain, v }; if (o.length === 1 && next < 0) next = o[0]; }
+        if (next < 0) return { chain, v: u[0] }; chain.push(next); Engine.put(g, t, next);
+      }
+    };
+    const trial = k.kind === 'whatif' ? follow(k.remove[0]) : null;
     const text = {
       last: () => `${CAP(who)} has only one open spot left.`,
       group: () => u.length === 1
         ? `Every open spot in ${who} is also in ${names(p, k.target)}, so the rest of ${names(p, k.target)} is ruled out.`
         : `The fires for ${who} must fill ${names(p, k.target)}, so other spots there are ruled out.`,
-      block: () => `A fire ${k.remove.length > 1 ? 'on any of these spots' : 'here'} would leave ${who} with nowhere to go.`,
-      whatif: () => `Imagine a fire here and follow it through: ${who} ends up with no open spot. So it's ruled out.`
+      block: () => k.remove.length > 1 ? `${CAP(who)} still needs a fire. One on any of the orange spots would rule out every spot it has left (outlined in white).`
+        : `${CAP(who)} has ${left.length} open ${left.length === 1 ? 'spot' : 'spots'} left. A fire here would rule out all of them: ${why(k.remove[0])}.`,
+      whatif: () => trial.chain.length === 1 ? `A fire here would leave ${nameOf(p, trial.v)} with no open spot.`
+        : `Say you lit a fire at 1. That forces ${trial.chain.length === 2 ? 'a fire at 2' : `fires at 2 to ${trial.chain.length}`}, and then ${nameOf(p, trial.v)} has no open spot. So 1 is ruled out.`
     }[k.kind]();
     return k.place !== undefined
       ? { text, look: cellsOf(u), aim: [k.place], label: 'Light it', act: s => { s[k.place] = 2; } }
-      : { text, look: cellsOf(u), aim: k.remove, label: 'Rule out', act: s => { k.remove.forEach(c => { s[c] = 1; }); } };
+      : { text, look: trial ? trial.v.cells.filter(c => s[c] === 1) : left, steps: trial && trial.chain.length > 1 ? trial.chain : [], aim: k.remove, label: 'Rule out', act: s => { k.remove.forEach(c => { s[c] = 1; }); } };
   },
   view(G) {
     const { p, el } = G, n = p.n, g = geo(p);
@@ -367,7 +386,8 @@ ZOG.add({
           const cls = 'c' + (st[c] === 2 ? ' f' : st[c] === 1 ? ' x' : '') + (bad.has(c) ? ' bad' : '') +
             (out.has(c) && st[c] !== 2 ? ' out' : '') + (aim.has(c) ? ' aim' : look.has(c) ? ' look' : '');
           if (d.className !== cls) d.className = cls;
-          if (d.v !== st[c]) { d.v = st[c]; d.innerHTML = st[c] === 2 ? svg(FIRE) : st[c] ? cross(lot(p, p.reg[c])[2]) : ''; }
+          const step = h && h.steps ? h.steps.indexOf(c) + 1 : 0, v = st[c] + '/' + step;
+          if (d.v !== v) { d.v = v; d.innerHTML = step ? `<b>${step}</b>` : st[c] === 2 ? svg(FIRE) : st[c] ? cross(lot(p, p.reg[c])[2]) : ''; }
         });
       },
       tap(x, y) { const c = at(x, y); if (c >= 0) G.commit(s => { s[c] = (s[c] + 1) % 3; }); },

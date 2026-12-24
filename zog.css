@@ -66,6 +66,7 @@ button:disabled{opacity:.4}
 .b-emberlot .bad{box-shadow:inset 0 0 0 4px #ff3b30}.b-emberlot .bad svg{animation:shake .25s}
 .b-emberlot .look::before{box-shadow:inset 0 0 0 2.5px #fff;z-index:2}
 .b-emberlot .aim::before{box-shadow:inset 0 0 0 4px var(--hot);background:rgba(255,154,61,.35);z-index:2}
+.b-emberlot .c b{position:relative;z-index:3;width:68%;aspect-ratio:1;border-radius:50%;background:#10161b;color:#ffb469;display:grid;place-items:center;font-size:15px;line-height:1}
 .b-emberlot.won .out::after{display:none}.b-emberlot.won .f svg{animation:cheer .5s ease-in-out var(--w,0ms)}
 /* Foglight */
 .b-foglight .sea{fill:#93a4b5;transition:fill .25s}.b-foglight .sea.lit{fill:#ffe489}.b-foglight .post{fill:#26313f}
