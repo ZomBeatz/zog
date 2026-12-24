@@ -25,6 +25,8 @@ const tried = g => { const R = rec(g); return !!R.met || [R.num, R.best, R.games
 const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; return v === undefined ? g.options.find(o => o.key === k).def : v; };
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
+for (const g of ZOG.games) if (g.adopt && db.g[g.id]) try { g.adopt(db.g[g.id]); } catch (e) { /* leave the old save as it is */ }
+
 /* Boards are made ahead of time so the next one is usually ready. */
 const making = {}, fresh = (g, b) => !b || (b.rev || 0) === (g.rev || 0) && b.v !== 0; // v: 0 marks boards spoiled by a short-lived bug
 function board(g, lv, num = numOf(g, lv)) {
@@ -50,7 +52,7 @@ function deal(f) {
 }
 function picks(day) {
   const n = DAILY.length, f = Math.floor(day / n); for (let i = FIRST; i < f; i++) deal(i);
-  return STEPS.map((lv, i) => { const id = deal(f)[day % n * 3 + i]; return { g: ZOG.get(id), lv: id === 'slimeslide' && lv === 'hard' ? 'medium' : lv }; });
+  return STEPS.map((lv, i) => { const id = deal(f)[day % n * 3 + i]; return { g: ZOG.get(id), lv }; });
 }
 const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /** Today's record. log holds each day's three results: seconds, -1 for a miss, or null. */
@@ -237,7 +239,7 @@ function draw() {
   G.view.draw();
   $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
-  $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p));
+  $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p, G.rec));
   $('hint').disabled = G.won;
   if (G.won) return;
   if (hint) {
@@ -297,7 +299,7 @@ function finish(good) {
   $('next').onclick = () => { nav++; play(g, lv); };
   warm(g);
 }
-$('undo').onclick = () => { if (G && G.hist.length && !G.won) { G.s = JSON.parse(G.hist.pop()); G.hint = null; store(); draw(); } };
+$('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = null; store(); draw(); } }; // some games count how often you needed help
 $('clear').onclick = () => { if (G) commit(() => { G.s = G.g.start(G.p, G.rec); }); };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
@@ -334,7 +336,7 @@ $('board').oncontextmenu = e => e.preventDefault();
 document.onkeydown = e => { if (G && !G.won && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
 
 setInterval(() => {
-  if (G && !G.won && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = time(G.secs); if (G.secs % 5 === 0) store(); }
+  if (G && !G.won && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = clock(); if (G.secs % 5 === 0) store(); }
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) store(); else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
 if (window.__test) window.__test(() => G);

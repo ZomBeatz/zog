@@ -15,7 +15,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Skyspell:** find words hidden among the stars
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
-- **Slimeslide:** slide matching slimes together to grow a giant
+- **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Gravegulp:** steer a hungry grave that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 
