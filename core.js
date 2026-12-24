@@ -33,7 +33,7 @@ var ZOG = (function () {
     // Hand control back regularly so the screen never freezes.
     const breathe = async () => { if (Date.now() - t > 24) { await new Promise(f => setTimeout(f, 0)); t = Date.now(); } };
     for (let tries = 1; ; tries++) {
-      const p = await g.make(r, level, breathe);
+      const p = await g.make(r, level, breathe, num);
       if (p) return Object.assign(p, { num, tries });
       await breathe();
     }

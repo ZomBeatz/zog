@@ -1,6 +1,6 @@
 # ZOG: Zom's Offline Games
 
-Endless logic puzzles, made on your device. No ads, no account, no internet needed.
+Endless puzzles and games, made on your device. No ads, no account, no internet needed.
 
 **[Play the demo](https://zombeatz.github.io/zog/)**
 
@@ -11,7 +11,8 @@ Endless logic puzzles, made on your device. No ads, no account, no internet need
 - **Foglight:** light the whole harbor without lamps facing each other
 - **Rootwork:** turn the roots until every flower gets water
 - **Molehush:** dig up the lawn without waking the moles, no guessing
+- **Vaultword:** crack the safe by guessing its secret word
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 
-Inspired by the idea of [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). The code and art here are original.
+Inspired by the idea of [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). The code and art here are original. Accepted words come from [SCOWL](http://wordlist.aspell.net/); see WORDS-LICENSE.txt.

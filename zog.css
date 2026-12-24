@@ -41,6 +41,7 @@ h1{font:800 34px/1.1 Roboto,system-ui,sans-serif;letter-spacing:-.5px}
 .go{background:var(--hot);color:var(--ink);font-weight:700;border-radius:8px;min-height:48px;padding:0 22px}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;flex:none}
 .tools button,.key{background:var(--rise);border-radius:8px;min-height:50px;font-weight:500}
+.tools.one{grid-template-columns:1fr}
 .tools button:active,.key:active{background:var(--line)}
 button:disabled{opacity:.4}
 .key.on{background:var(--hot);color:var(--ink);font-weight:700}
@@ -79,3 +80,7 @@ button:disabled{opacity:.4}
 .bud{fill:#8d9c5c;stroke:#2a1610;stroke-width:.035}.bud path{fill:#d99bb0}
 .bloom{fill:#ff7fa8;stroke:#7a1f43;stroke-width:.03}.bloom circle{fill:#ffd84a}
 .b-rootwork .bloom{transform:scale(0);transition:transform .25s}.b-rootwork .wet .bloom{transform:scale(1.15)}
+/* Vaultword */
+.keys{display:flex;gap:5px;justify-content:center}.keys .key{flex:1;max-width:46px;min-height:46px;font-weight:700;font-size:17px}
+.keys .key[data-k="⏎"]{flex:1.7;max-width:76px;font-size:14px}.keys .key[data-k="⌫"]{flex:1.4;max-width:64px}
+.key.k2{background:var(--hot);color:var(--ink)}.key.k1{box-shadow:inset 0 0 0 3px var(--hot)}.key.k0{background:#1c1b1a;color:#8d877a}

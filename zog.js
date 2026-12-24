@@ -109,6 +109,7 @@ async function play(g, lv) {
   G = { g, lv, p, s: kept ? kept.s : g.start(p), secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), commit, snap, live: redraw, draw };
   G.view = g.view(G);
+  $('undo').hidden = $('clear').hidden = !!g.noUndo; $('undo').parentNode.classList.toggle('one', !!g.noUndo);
   fit(); draw();
 }
 function fit() {
@@ -139,17 +140,18 @@ function snap() { G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.h
 function commit(fn) { if (G.won) return; snap(); fn(G.s); after(); }
 function after() {
   if (G.hist.length && G.hist[G.hist.length - 1] === JSON.stringify(G.s)) G.hist.pop();
-  if (G.g.won(G.p, G.s)) return win();
+  if (G.g.won(G.p, G.s)) return finish(true);
+  if (G.g.lost && G.g.lost(G.p, G.s)) return finish(false);
   store(); draw();
 }
 function redraw() { draw(); }
-function win() {
-  const { g, lv } = G, R = rec(g), old = R.best[lv], best = old === undefined || G.secs < old;
+function finish(good) {
+  const { g, lv } = G, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old);
   G.won = true; G.hint = null;
   if (best) R.best[lv] = G.secs;
   R.num[lv] = G.p.num + 1; delete R.games[lv]; save();
-  G.el.classList.add('won'); draw();
-  $('note').innerHTML = `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}Solved in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}</p><div class="row"><button class="go" id="next">Next puzzle</button></div>`;
+  G.el.classList.add(good ? 'won' : 'lost'); draw();
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">Next puzzle</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}Solved in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}</p><div class="row"><button class="go" id="next">Next puzzle</button></div>`;
   $('next').onclick = () => { nav++; play(g, lv); };
   warm(g);
 }
