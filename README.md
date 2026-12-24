@@ -16,10 +16,10 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
-- **Gravegulp:** steer a hungry grave that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
+- **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
-- **Hauntback:** dual n-back memory training in a haunted house
-- **Batwatch:** keep track of a few bats in a flock that all look the same
+- **Pollyback:** dual n-back memory training with a parrot in a sunny hotel
+- **Koi Keeper:** keep track of a few fish in a pond where they all look the same
 - **Belltoll:** play back longer and longer bell tunes, forwards and backwards
 - **Brewswitch:** sort ingredients while the rule keeps changing
 - **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
