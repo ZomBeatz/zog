@@ -16,6 +16,8 @@ Endless puzzles and games, made on your device. No ads, no account, no internet 
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
 - **Slimeslide:** slide matching slimes together to grow a giant
+- **Gravegulp:** steer a hungry grave that swallows the town
+- **Hordeline:** send zombie hordes to capture every crypt
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 

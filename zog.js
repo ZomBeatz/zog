@@ -75,7 +75,7 @@ function menu(g) {
   const R = rec(g);
   for (const [lv, L] of Object.entries(g.levels)) {
     const b = document.createElement('button'), on = live(g, lv);
-    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined ? ' · best ' + time(R.best[lv]) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : 'Puzzle'} ${numOf(g, lv)}</span>`;
+    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined && !g.noTime ? ' · best ' + time(R.best[lv]) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${numOf(g, lv)}</span>`;
     b.onclick = () => go({ id: g.id, lv });
     $('levels').append(b);
   }
@@ -107,9 +107,11 @@ async function play(g, lv) {
   const el = $('board');
   el.className = 'b-' + g.id; el.innerHTML = ''; $('pad').innerHTML = '';
   G = { g, lv, p, s: kept ? kept.s : g.start(p), secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
-    opt: k => opt(g, k), commit, snap, live: redraw, draw };
+    opt: k => opt(g, k), commit, snap, live: redraw, draw, check: after };
+  const mine = G; G.alive = () => G === mine && !document.hidden;
   G.view = g.view(G);
-  $('undo').hidden = $('clear').hidden = !!g.noUndo; $('undo').parentNode.classList.toggle('one', !!g.noUndo);
+  $('undo').hidden = !!(g.noUndo || g.arcade); $('clear').hidden = !!g.noUndo; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear';
+  $('undo').parentNode.classList.toggle('one', !!(g.noUndo || g.arcade));
   fit(); draw();
 }
 function fit() {
@@ -122,9 +124,9 @@ new ResizeObserver(fit).observe($('stage'));
 function draw() {
   const { g, p, s, hint } = G, note = $('note');
   G.view.draw();
-  $('clock').textContent = time(G.secs);
+  $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
-  $('clear').disabled = G.won || !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p));
+  $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p));
   $('hint').disabled = G.won;
   if (G.won) return;
   if (hint) {
@@ -134,6 +136,7 @@ function draw() {
     $('no').onclick = () => { G.hint = null; draw(); };
   } else note.textContent = g.status(p, s);
 }
+const clock = () => G.g.clock ? G.g.clock(G.p, G.s) : time(G.secs);
 function store() { if (G && !G.won) { rec(G.g).games[G.lv] = { num: G.p.num, s: G.s, secs: G.secs }; save(); } }
 /** Remember this position for Undo. */
 function snap() { G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.hist.shift(); G.hint = null; }
@@ -149,9 +152,10 @@ function finish(good) {
   const { g, lv } = G, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old);
   G.won = true; G.hint = null;
   if (best) R.best[lv] = G.secs;
-  R.num[lv] = G.p.num + 1; delete R.games[lv]; save();
+  if (good || !g.arcade) R.num[lv] = G.p.num + 1;
+  delete R.games[lv]; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">Next puzzle</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}Solved in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}</p><div class="row"><button class="go" id="next">Next puzzle</button></div>`;
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${g.arcade ? 'Try again' : 'Next puzzle'}</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}`}</p><div class="row"><button class="go" id="next">Next ${g.unit || 'puzzle'}</button></div>`;
   $('next').onclick = () => { nav++; play(g, lv); };
   warm(g);
 }
@@ -189,7 +193,7 @@ $('board').oncontextmenu = e => e.preventDefault();
 document.onkeydown = e => { if (G && !G.won && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
 
 setInterval(() => {
-  if (G && !G.won && !document.hidden) { G.secs++; $('clock').textContent = time(G.secs); if (G.secs % 5 === 0) store(); }
+  if (G && !G.won && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = time(G.secs); if (G.secs % 5 === 0) store(); }
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) store(); });
 if (window.__test) window.__test(() => G);

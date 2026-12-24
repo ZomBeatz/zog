@@ -119,6 +119,7 @@ ZOG.add({
   goal: 'Build each suit from ace to king to lay it to rest. Stack cards downward in alternating colors to dig out the rest. Every deal can be won.',
   theme: { bg: '#1e3f38', rise: '#2d574d', line: '#437367', text: '#f3f0dc', dim: '#b5cfc1', hot: '#ffb13d', ink: '#1d2c26' },
   art: `<rect width="120" height="90" fill="#2d574d"/><circle cx="96" cy="20" r="13" fill="#f3f0dc"/><path d="M0 74q30-10 60-3t60-4v23H0z" fill="#173029"/><g transform="rotate(-9 30 50) translate(14 25) scale(31)">${FACE(0)}</g><g transform="rotate(5 60 50) translate(44 22) scale(31)">${FACE(25)}</g><g transform="rotate(12 90 60) translate(75 34) scale(31)">${REAR}</g>`,
+  rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. On Expert you can go through the deck three times."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.info }])),
   make, start: begin, won: (p, s) => done(s),
   status(p, s) { const n = s.f.reduce((a, b) => a + b); return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },

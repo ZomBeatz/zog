@@ -80,9 +80,11 @@ const well = '<circle r=".34" fill="#d8cfc6"/><circle r=".34" fill="none" stroke
 
 ZOG.add({
   id: 'rootwork', name: 'Rootwork', kind: 'Turn the roots',
+  options: [{ key: 'cw', label: 'Turn clockwise', def: false }],
   goal: 'Tap to turn the pieces until one unbroken root carries water from the well to every flower, with no loops and no loose ends.',
   theme: { bg: '#432417', rise: '#603828', line: '#855442', text: '#fdf0e2', dim: '#dfbfa8', hot: '#93e05c', ink: '#2a1610' },
   art: `<rect width="120" height="90" fill="#5b3425"/><path d="M30 0v90M60 0v90M90 0v90M0 30h120M0 60h120" stroke="#432417" stroke-width="2.5"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M75 45H45V15H15M75 45V75H105M45 45V75H15" stroke="#93e05c"/><path d="M105 15h15M105 45V30M75 15V0" stroke="#b58463"/></g><g class="won"><g class="wet" transform="translate(15 15) scale(36)">${bloom}</g><g class="wet" transform="translate(15 75) scale(36)">${bloom}</g><g class="wet" transform="translate(105 75) scale(36)">${bloom}</g></g><g transform="translate(105 15) scale(32)">${bud}</g><g transform="translate(105 45) scale(32)">${bud}</g><g transform="translate(75 15) scale(32)">${bud}</g><g transform="translate(75 45) scale(34)">${well}</g>`,
+  rules: ["Tap a piece to turn it. Pieces turn to the left unless you tick Turn clockwise in the game's menu.", "Connect every piece to the well so water reaches every flower.", "Leave no loose ends and no loops.", "Hold a piece to pin it once you're sure, so you can't turn it by accident. A piece with a white corner is already right."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}` }])),
   make, start,
   won: (p, s) => wet(p, s).size === p.sol.length,
@@ -99,7 +101,7 @@ ZOG.add({
     }
     const text = { sides: 'Given the edges and the settled pieces around it, this one can only sit one way.', whole: 'Any other way, this piece would make a loop, cut roots off from the well, or leave a neighbor stuck.',
       whatif: 'Try this piece the other ways and follow each through: they all end up stuck.' }[last[c]] || 'This piece can only sit one way.';
-    return { text, c, label: 'Set and pin it', act: s => { while (arms(p, s, c) !== p.sol[c]) s.r[c]++; s.k[c] = 1; } };
+    return { text, c, label: 'Set and pin it', act: s => { while (arms(p, s, c) !== p.sol[c]) s.r[c]--; s.k[c] = 1; } };
   },
   view(G) {
     const { p, el } = G, { w, h } = p, xy = c => [c % w, Math.floor(c / w)];
@@ -118,7 +120,7 @@ ZOG.add({
         });
         mark.innerHTML = G.hint ? (([x, y]) => `<rect x="${x + .04}" y="${y + .04}" width=".92" height=".92" rx=".08" fill="none" stroke="#fff" stroke-width=".08"/>`)(xy(G.hint.c)) : '';
       },
-      tap(x, y) { const c = at(x, y); if (c >= 0 && !p.stakes.includes(c) && !G.s.k[c]) G.commit(s => { s.r[c]++; }); },
+      tap(x, y) { const c = at(x, y); if (c >= 0 && !p.stakes.includes(c) && !G.s.k[c]) G.commit(s => { s.r[c] += G.opt('cw') ? 1 : -1; }); },
       hold(x, y) { const c = at(x, y); if (c >= 0 && !p.stakes.includes(c)) G.commit(s => { s.k[c] ^= 1; }); }
     };
   }
