@@ -219,7 +219,7 @@ async function play(g, lv, d, n) {
   const R = rec(g), old = R.games[lv], kept = D ? D.games[d] : L.stages ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1;
   $('title').textContent = L.solo ? L.name : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + ' ' + p.num}`;
   const el = $('board');
-  el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; el.innerHTML = ''; $('pad').innerHTML = '';
+  el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), commit, snap, live: redraw, draw, check: after };
   const mine = G; G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
