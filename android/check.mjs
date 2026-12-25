@@ -1,0 +1,30 @@
+// Opens every game in the app on a connected phone or emulator, and checks that saves are kept when the app is updated.
+//   node android/check.mjs app.apk    (an app built with DEBUG=1)
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+const APK = process.argv[2], APP = 'com.zombeatz.zog.test', wait = ms => new Promise(f => setTimeout(f, ms));
+const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1e8 }), text = (...a) => adb(...a).toString().trim(); const bad = []; mkdirSync('shots', { recursive: true });
+const shot = name => writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p'));
+/** Start the app and connect to the page inside it. */
+async function open() {
+  adb('shell', 'am', 'start', '-W', '-n', `${APP}/com.zombeatz.zog.MainActivity`); let page;
+  for (let i = 0; i < 60 && !page; i++) { await wait(1000); try { const pid = text('shell', 'pidof', APP); adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`); page = (await (await fetch('http://127.0.0.1:9333/json')).json()).find(t => t.type === 'page'); } catch (e) { /* not up yet */ } }
+  if (!page) throw new Error('the page inside the app never came up');
+  const ws = new WebSocket(page.webSocketDebuggerUrl), calls = new Map(); let n = 0; await new Promise((f, r) => { ws.onopen = f; ws.onerror = r; });
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { calls.get(d.id)(d); calls.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') bad.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
+  const send = (method, params = {}) => new Promise(f => { calls.set(++n, f); ws.send(JSON.stringify({ id: n, method, params })); });
+  const run = async js => { const r = (await send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
+  await send('Page.enable'); await send('Runtime.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__test = f => { window.GG = f; }' }); await send('Page.reload'); await wait(2500);
+  return { send, run, close: () => ws.close() };
+}
+adb('install', '-r', APK); let a = await open();
+console.log(await a.run('return navigator.userAgent.match(/Chrome.[0-9.]+/)[0] + " at " + location.href')); shot('home');
+const games = await a.run('return ZOG.games.map(g => [g.id, Object.keys(g.levels)[0]])'), tiles = await a.run('return document.querySelectorAll("#tiles > *").length');
+let ok = 0; for (const [id, lv] of games) {
+  const r = await a.run(`const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 300; i++) { await new Promise(f => setTimeout(f, 100)); if (window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden) { const b = document.getElementById('board').getBoundingClientRect(); return b.width > 50 && b.height > 50 ? 'ok' : 'empty board'; } } return 'never opened';`);
+  if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark'].includes(id)) { await wait(500); shot(id); }
+}
+console.log(`opened ${ok} of ${games.length} games, ${tiles} on the home screen`); if (tiles !== games.length) bad.push('home screen and game list differ');
+await a.run('localStorage.setItem("checkmark", "kept"); dispatchEvent(new Event("pagehide"))'); const before = await a.run('return Object.keys(localStorage).length'); await wait(3000); a.close();
+adb('install', '-r', APK); a = await open(); const after = await a.run('return [localStorage.getItem("checkmark"), Object.keys(localStorage).length]'); console.log(`saves before updating the app ${before}, after ${after[1]}`); if (after[0] !== 'kept' || after[1] < before) bad.push('saves were lost by an update'); a.close();
+if (bad.length) { console.log('PROBLEMS\n' + [...new Set(bad)].join('\n')); process.exit(1); } console.log('all good');

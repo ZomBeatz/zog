@@ -1,0 +1,63 @@
+# Builds the Android app. The finished file is at the bottom of each run's page, under Artifacts.
+# The real app needs two repository secrets: ZOG_KEYSTORE (the signing key file in base64) and ZOG_KEYSTORE_PASSWORD.
+# Without them this makes "ZOG Test", which installs next to the real app.
+name: Android app
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths-ignore: ['README.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env:
+          KEY: ${{ secrets.ZOG_KEYSTORE }}
+          ZOG_KEYSTORE_PASSWORD: ${{ secrets.ZOG_KEYSTORE_PASSWORD }}
+          # The public fingerprint of the key that signs ZOG. Phones refuse updates signed with any other.
+          SIGNER: 44719c96cd740f06afbe89c2de83cf4ce938825a3ec5a6fae99893b5bb13e77d
+        run: |
+          if [ "$KEY" ]; then
+            export ZOG_KEYSTORE="$RUNNER_TEMP/zog.jks"; base64 -d <<< "$KEY" > "$ZOG_KEYSTORE"
+            android/build.sh ZOG.apk | tee built.txt; rm "$ZOG_KEYSTORE"
+            grep -q "$SIGNER" built.txt || { echo "::error::This isn't the key ZOG was signed with, so phones would refuse the update."; exit 1; }
+          else
+            echo "::notice::No signing key is saved, so this is ZOG Test, a separate app."
+            android/build.sh ZOG-Test.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZOG for Android
+          path: ZOG*.apk
+          if-no-files-found: error
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Open every game on an emulator
+        run: |
+          DEBUG=1 android/build.sh check.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH" ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          IMAGE='system-images;android-34;google_apis;x86_64'
+          (yes || true) | sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | avdmanager create avd -n zog -k "$IMAGE" -d pixel_6 > /dev/null
+          emulator -avd zog -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -20 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          node android/check.mjs check.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Screenshots
+          path: shots
+          if-no-files-found: ignore

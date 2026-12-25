@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For each new version, raise versionCode by one and change versionName. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zombeatz.zog" android:versionCode="13" android:versionName="2.1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
+  <application android:label="ZOG" android:icon="@mipmap/ic_launcher" android:theme="@style/Zog" android:allowBackup="true">
+    <activity android:name="com.zombeatz.zog.MainActivity" android:exported="true" android:screenOrientation="portrait"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize|density|fontScale">
+      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    </activity>
+  </application>
+</manifest>
