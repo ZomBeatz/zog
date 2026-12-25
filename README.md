@@ -27,6 +27,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Brewswitch:** sort ingredients while the rule keeps changing
 - **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
 - **Crumbguard:** stand toasters, kettles and jelly in the way of marching bugs to save your cake
+- **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
+- **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**
 

@@ -297,7 +297,7 @@ function finish(good) {
   if (good || !g.arcade && !g.retry) R.num[lv] = G.p.num + 1; // retry: a lost puzzle can be tried again
   delete R.games[lv]; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${g.arcade || g.retry ? 'Try again' : 'Next puzzle'}</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}`}</p><div class="row"><button class="go" id="next">Next ${g.unit || 'puzzle'}</button></div>`;
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${g.arcade || g.retry ? 'Try again' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}`}</p><div class="row"><button class="go" id="next">Next ${g.unit || 'puzzle'}</button></div>`;
   $('next').onclick = () => { nav++; play(g, lv); };
   warm(g);
 }

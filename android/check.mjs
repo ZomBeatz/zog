@@ -14,7 +14,8 @@ async function open() {
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { calls.get(d.id)(d); calls.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') bad.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
   const send = (method, params = {}) => new Promise(f => { calls.set(++n, f); ws.send(JSON.stringify({ id: n, method, params })); });
   const run = async js => { const r = (await send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
-  await send('Page.enable'); await send('Runtime.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__test = f => { window.GG = f; }' }); await send('Page.reload'); await wait(2500);
+  await send('Page.enable'); await send('Runtime.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__test = f => { window.GG = f; }' }); await send('Page.reload'); await wait(1500);
+  for (let i = 0; i < 60; i++) { try { if (await run('return document.readyState === "complete" && document.querySelectorAll("#tiles > *").length > 0')) break; } catch (e) { /* still loading */ } await wait(500); } await wait(1000);
   return { send, run, close: () => ws.close() };
 }
 adb('install', '-r', APK); let a = await open();

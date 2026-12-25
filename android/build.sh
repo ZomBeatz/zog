@@ -7,13 +7,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=$(realpath -m "${1:-ZOG.apk}"); W=$(mktemp -d); trap 'rm -rf "$W"' EXIT
-SDK=${ANDROID_HOME:-$HOME/Android/Sdk}; TOOLS=$SDK/build-tools/$(ls "$SDK/build-tools" | grep -E '^[0-9.]+$' | sort -V | tail -1); JAR=$(ls -d "$SDK"/platforms/android-3[5-9]/android.jar | sort -V | tail -1)
 
 # The app holds the same files as the website, less the parts only a browser needs.
 mkdir -p "$W/assets/games" "$W/classes" "$W/gen"
 sed -E '/<meta name="(description|theme-color|mobile-web-app-capable|apple-mobile-web-app-[a-z-]+)"/d; /<link rel="(apple-touch-icon|icon|manifest)"/d; /serviceWorker/d' index.html > "$W/assets/index.html"
 for f in zog.css WORDS-LICENSE.txt $(grep -oE '<script src="[^"]+"' index.html | cut -d'"' -f2); do cp "$f" "$W/assets/$f"; done
 if [ "${ASSETS_ONLY:-}" ]; then rm -rf "$OUT"; cp -r "$W/assets" "$OUT"; exit; fi
+SDK=${ANDROID_HOME:-$HOME/Android/Sdk}; TOOLS=$SDK/build-tools/$(ls "$SDK/build-tools" | grep -E '^[0-9.]+$' | sort -V | tail -1); JAR=$(ls -d "$SDK"/platforms/android-3[5-9]/android.jar | sort -V | tail -1)
 
 cp android/AndroidManifest.xml "$W/AndroidManifest.xml"; NAME=()
 if [ "${ZOG_KEYSTORE:-}" ]; then KEY=$ZOG_KEYSTORE; export ZOG_KEYSTORE_PASSWORD
