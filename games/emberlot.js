@@ -5,12 +5,14 @@
 const Engine = (function () {
   'use strict';
 
-  // tier = hardest deduction needed: 1 last cell, 2 confinement/blocking, 3 groups, 4 what-if
+  // tier = hardest deduction needed: 1 last cell, 2 confinement/blocking, 3 to 3.4 groups of two to four, 4 what-if
+  // Only Impossible asks for a what-if: lighting a fire in your head to see where it leads. groups = how many group steps a board needs at least.
   const LEVELS = {
     easy:   { name: 'Easy',   n: 6,  min: 1, max: 2 },
     medium: { name: 'Medium', n: 8,  min: 2, max: 2 },
-    hard:   { name: 'Hard',   n: 9,  min: 3, max: 3 },
-    expert: { name: 'Expert', n: 10, min: 4, max: 4 }
+    hard:   { name: 'Hard',   n: 9,  min: 3, max: 3.3 },
+    expert: { name: 'Expert', n: 10, min: 3.3, max: 3.4, groups: 2 },
+    impossible: { name: 'Impossible', n: 10, min: 4, max: 4, info: 'try fires in your head' }
   };
 
   function rng(seed) {
@@ -180,6 +182,7 @@ const Engine = (function () {
     const unitAt = (t, i) => units[(t === 'row' ? 0 : t === 'col' ? n : 2 * n) + i];
     const pairs = [['lot', 'row'], ['lot', 'col'], ['row', 'lot'], ['col', 'lot']];
 
+    const TIER = [0, 2, 3, 3.3, 3.4];
     // k units whose options all fall in k crossing units claim those units entirely.
     function group(k) {
       for (const [a, b] of pairs) {
@@ -193,7 +196,7 @@ const Engine = (function () {
           for (let i = 0; i < n; i++) if ((m >> i) & 1) into.push(i);
           const own = new Set(set.map(q => q.u.i)), remove = [];
           into.forEach(i => open(unitAt(b, i), s).forEach(c => { if (!own.has(lineOf(c, a))) remove.push(c); }));
-          if (remove.length) return { tier: k === 1 ? 2 : 3, kind: 'group', remove,
+          if (remove.length) return { tier: TIER[k], kind: 'group', remove,
             units: set.map(q => q.u), target: into.map(i => unitAt(b, i)) };
         }
       }
@@ -209,7 +212,7 @@ const Engine = (function () {
       if (remove.length) return { tier: 2, kind: 'block', remove, units: [u] };
     }
     if (maxTier < 3) return null;
-    for (const k of [2, 3]) if ((st = group(k))) return st;
+    for (const k of [2, 3, 4]) if (TIER[k] <= maxTier && (st = group(k))) return st;
     if (maxTier < 4) return null;
     for (let c = 0; c < n * n; c++) if (s[c] === 1) {
       const u = contradicts(g, s, c);
@@ -222,18 +225,19 @@ const Engine = (function () {
     if (st.place !== undefined) put(g, s, st.place); else st.remove.forEach(c => { s[c] = 0; });
   }
 
-  /** Hardest tier needed, or 0 if it cannot be solved by logic up to maxTier. */
-  function grade(n, reg, maxTier) {
+  /** Hardest tier needed, or 0 if it cannot be solved by logic up to maxTier, or takes fewer group steps than asked. */
+  function grade(n, reg, maxTier, groups = 0) {
     const g = geometry(n, reg), s = new Array(n * n).fill(1);
-    let top = 1, fires = 0;
+    let top = 1, fires = 0, deep = 0;
     while (fires < n) {
       const st = nextStep(g, s, maxTier);
       if (!st) return 0;
       if (st.place !== undefined) fires++;
+      if (st.tier >= 3) deep++;
       top = Math.max(top, st.tier);
       apply(g, s, st);
     }
-    return top;
+    return deep < groups ? 0 : top;
   }
 
   /** Avoid dull boards: one lot swallowing the map, or many one-spot giveaways. */
@@ -245,10 +249,10 @@ const Engine = (function () {
 
   /** One try at a puzzle. Returns null when the result misses the wanted difficulty. */
   function attempt(r, level) {
-    const { n, min, max } = LEVELS[level];
+    const { n, min, max, groups } = LEVELS[level];
     const cols = randomFires(r, n), reg = growLots(r, n, cols);
     if (!makeUnique(r, n, reg, cols) || !wellShaped(n, reg, level)) return null;
-    const tier = grade(n, reg, max);
+    const tier = grade(n, reg, max, groups);
     return tier >= min ? { n, reg, cols, tier } : null;
   }
 
@@ -304,11 +308,16 @@ ZOG.add({
   goal: 'One campfire for every row, column and colored lot. Fires never touch.',
   theme: { bg: '#141b22', rise: '#1f2a33', line: '#33424d', text: '#ece6d8', dim: '#9fb0b8', hot: '#ff9a3d', ink: '#10161b' },
   art: `<rect width="120" height="90" fill="#141b22"/><g><path fill="#3f9c93" d="M15 0h30v30H15zM45 0h30v30H45zM75 30h30v30H75z"/><path fill="#365591" d="M75 0h30v30H75zM105 0h15v90h-15z"/><path fill="#dba93b" d="M0 0h15v60H0zM15 30h30v30H15z"/><path fill="#b5553a" d="M45 30h30v60H45zM75 60h30v30H75z"/><path fill="#7b4a88" d="M0 60h45v30H0z"/></g><path d="M15 0v30M75 0v30h30v60M105 0v30M15 30h60M45 30v60M0 60h45M75 30v30h30" stroke="#10161b" stroke-width="2.5" fill="none"/><g transform="translate(46.5 1.5) scale(.84)">${FIRE}</g><g transform="translate(16.5 31.5) scale(.84)">${FIRE}</g><g transform="translate(76.5 61.5) scale(.84)">${FIRE}</g>`,
-  levels: Object.fromEntries(Object.entries(L4).map(([k, v]) => [k, { name: v.name, info: `${v.n} × ${v.n}` }])),
+  levels: Object.fromEntries(Object.entries(L4).map(([k, v]) => [k, { name: v.name, info: `${v.n} × ${v.n}${v.info ? ', ' + v.info : ''}` }])),
   options: [{ key: 'dim', label: 'Dot ruled-out spots', def: true }],
   rules: ['Light one campfire in every row, every column and every colored lot.', "Fires can't touch each other, not even at the corners.",
     'Tap a spot once to rule it out, again to light a fire, and a third time to empty it.', 'Drag across spots to rule out several at once.',
-    'Every board has exactly one solution, and you never need to guess.'],
+    'Every board has exactly one solution, and you never need to guess.', 'Only Impossible boards need you to light a fire in your head and see where it leads.'],
+  /** Expert used to need what-ifs. Those boards are Impossible now, so everything done on them moves there. */
+  adopt(R) {
+    const b = R.boards.expert; if (!b) { delete R.games.expert; return; } if (b.tier !== 4 || R.boards.impossible) return;
+    for (const k of ['num', 'best', 'games', 'boards']) if (R[k].expert !== undefined) { R[k].impossible = R[k].expert; delete R[k].expert; }
+  },
   seed: Engine.seedFor,
   make: (r, lv) => Engine.attempt(r, lv),
   start: p => Array(p.n * p.n).fill(0), // 0 empty, 1 ruled out, 2 fire
@@ -323,13 +332,13 @@ ZOG.add({
     st.forEach((v, c) => { if (v === 2) Engine.put(g, s, c); });
     st.forEach((v, c) => { if (v === 1) s[c] = 0; });
     const k = Engine.nextStep(g, s, 4), u = k.units, who = names(p, u), left = cellsOf(u).filter(c => s[c] === 1);
-    /** Say what a fire at c does to each spot this unit has left. */
-    const why = c => {
+    /** Where the spots this unit has left lie, seen from the spot at c. */
+    const ties = c => {
       const n = { lot: 0, row: 0, col: 0, touch: 0 }, y = Math.floor(c / p.n), x = c % p.n;
       left.forEach(d => { n[p.reg[d] === p.reg[c] ? 'lot' : Math.floor(d / p.n) === y ? 'row' : d % p.n === x ? 'col' : 'touch']++; });
-      const say = [n.lot && `${n.lot} in the same lot`, n.row && `${n.row} in the same row`, n.col && `${n.col} in the same column`, n.touch && `${n.touch} touching it`].filter(Boolean), end = say.pop();
+      const say = [n.lot && `${n.lot} in its lot`, n.row && `${n.row} in its row`, n.col && `${n.col} in its column`, n.touch && `${n.touch} touching it`].filter(Boolean), end = say.pop();
       return say.length ? say.join(', ') + ' and ' + end : end;
-    };
+    }, all = left.length === 2 ? 'both' : `all ${left.length}`;
     /** Follow a trial fire: every fire it forces, in order, until some unit has no spot. */
     const follow = c => {
       const t = s.slice(), chain = [c]; Engine.put(g, t, c);
@@ -345,8 +354,7 @@ ZOG.add({
       group: () => u.length === 1
         ? `Every open spot in ${who} is also in ${names(p, k.target)}, so the rest of ${names(p, k.target)} is ruled out.`
         : `The fires for ${who} must fill ${names(p, k.target)}, so other spots there are ruled out.`,
-      block: () => k.remove.length > 1 ? `${CAP(who)} still needs a fire. One on any of the orange spots would rule out every spot it has left (outlined in white).`
-        : `${CAP(who)} has ${left.length} open ${left.length === 1 ? 'spot' : 'spots'} left. A fire here would rule out all of them: ${why(k.remove[0])}.`,
+      block: () => `${CAP(who)} has ${left.length} spots left, outlined in white. ${k.remove.length > 1 ? `Every orange spot clashes with ${all}, so they're ruled out.` : `The orange spot clashes with ${all}, so it's ruled out: ${ties(k.remove[0])}.`}`,
       whatif: () => trial.chain.length === 1 ? `A fire here would leave ${nameOf(p, trial.v)} with no open spot.`
         : `Say you lit a fire at 1. That forces ${trial.chain.length === 2 ? 'a fire at 2' : `fires at 2 to ${trial.chain.length}`}, and then ${nameOf(p, trial.v)} has no open spot. So 1 is ruled out.`
     }[k.kind]();
