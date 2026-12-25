@@ -155,10 +155,19 @@ document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick 
 
 const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; return !!old && fresh(g, rec(g).boards[lv]) && old.num === numOf(g, lv); };
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
+/* Kinds of games to show on the home screen. A game can be in more than one. */
+const KINDS = {
+  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide honkout tugpin digsplash knightsum dampduke',
+  Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack cardigan', Brain: 'hauntback batwatch belltoll brewswitch nogginfair',
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge', 'Fake ads': 'tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+};
+let kind = 'All';
 function hub() {
   todayCard();
-  $('tiles').innerHTML = '';
-  for (const g of ZOG.games) {
+  $('kinds').innerHTML = ['All', ...Object.keys(KINDS)].map(k => `<button aria-pressed="${k === kind}">${k}</button>`).join('');
+  [...$('kinds').children].forEach(b => { b.onclick = () => { kind = b.textContent; hub(); }; });
+  const some = kind !== 'All' && KINDS[kind].split(' '); $('tiles').innerHTML = '';
+  for (const g of some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games) {
     const b = document.createElement('button');
     b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
     b.innerHTML = `${art(g)}<span>${g.name}<small>${Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;

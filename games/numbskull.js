@@ -2,7 +2,7 @@
 {
 const { int, shuffle, range, bits } = ZOG, { houses, fill, fresh, place, start, repeats, put, twice, options, board } = ZOG.sudoku;
 /* clues = stop taking numbers away once this few are left, most = hardest trick you may need, least = hardest trick you do need, cuts = how many times you have to rule something out before the next number shows itself. Tricks are numbered by their place in TRICKS. */
-const LV = { easy: { clues: 40, most: 1, least: 0, cuts: 0 }, medium: { clues: 32, most: 2, least: 2, cuts: 0 }, hard: { clues: 26, most: 5, least: 3, cuts: 1 }, expert: { clues: 0, most: 8, least: 4, cuts: 3 }, nightmare: { clues: 0, most: 10, least: 9, cuts: 4 } };
+const LV = { easy: { clues: 40, most: 1, least: 0, cuts: 0 }, medium: { clues: 32, most: 2, least: 2, cuts: 0 }, hard: { clues: 26, most: 5, least: 3, cuts: 1 }, expert: { clues: 0, most: 8, least: 4, cuts: 3 }, nightmare: { clues: 0, most: 10, least: 9, cuts: 2 } };
 /* Puzzles whose starting numbers make a picture: [what it is, its color, nine rows of nine cells]. */
 const PICS = [
   ['a heart', '#ff9fb2', '.XX...XX. XXXX.XXXX XX..X..XX XX.....XX XX.....XX .XX...XX. ..XX.XX.. ...XXX... ....X....'], ['a skull', '#cdbcf5', '..XXXXX.. .X.....X. X.......X X.XX.XX.X X.XX.XX.X X...X...X .XX...XX. ..X.X.X.. ..XXXXX..'],
@@ -113,7 +113,7 @@ ZOG.add({
   status: (p, s, G) => (G.opt('clash') || !s.v.includes(0)) && twice(p.n || 9, s) || (p.pic !== undefined && s.v.join() === p.g.join() ? `It's ${PICS[p.pic].what}! ` : '') + `${s.v.filter(Boolean).length} of ${s.v.length} cells filled. Tap a cell, then a number.`,
   hint(p, s) {
     const n = p.n || 9, w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };
-    const { q, cuts } = (n === 6 ? S6 : S9).reason(s.v), say = cuts.length > 2 ? cuts.slice(-1) : cuts, text = !cuts.length ? q.text : `${cuts.length > 2 ? `This one takes ${cuts.length} steps. The last is this: ` : ''}${say.map(a => a.text).join(' ')} That leaves ${q.bare ? `only ${q.d} for the marked cell` : `just the marked cell for ${q.d}`}.`;
+    const { q, cuts } = (n === 6 ? S6 : S9).reason(s.v), brief = cuts.length > 2 || cuts.map(a => a.text).join('').length > 170, say = brief ? cuts.slice(-1) : cuts, text = !cuts.length ? q.text : `${brief && cuts.length > 1 ? `This one takes ${cuts.length} steps. The last is this: ` : ''}${say.map(a => a.text).join(' ')} That leaves ${q.bare ? `only ${q.d} for the marked cell` : `just the marked cell for ${q.d}`}.`;
     return { aim: q.c, look: [...new Set(cuts.length ? say.flatMap(a => a.look) : q.look)].filter(c => c !== q.c), label: 'Fill it in', act: s => put(n, s, q.c, q.d), text };
   },
   view(G) {

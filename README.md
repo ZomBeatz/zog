@@ -5,7 +5,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 **[Play the demo](https://zombeatz.github.io/zog/)**
 
 - **Emberlot:** one campfire per row, column and lot, never touching
-- **Numbskull:** classic sudoku, with hints that explain the next step
+- **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from quick 6 by 6 boards up to Nightmare
 - **Tallymark:** killer sudoku. There are no starting numbers, only groups that add up to their totals
 - **Tumbledye:** roll a wooden block until all six sides are dyed
 - **Marshwalk:** join the huts with boardwalks
@@ -13,6 +13,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Rootwork:** turn the roots until every flower gets water
 - **Molehush:** dig up the lawn without waking the moles, no guessing
 - **Vaultword:** crack the safe by guessing its secret word
+- **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword
 - **Skyspell:** find words hidden among the stars
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
