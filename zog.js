@@ -19,10 +19,13 @@ try {
 } catch (e) { /* start fresh */ }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage unavailable */ } };
 const rec = g => db.g[g.id] = db.g[g.id] || { num: {}, best: {}, games: {}, boards: {} };
-const numOf = (g, lv) => rec(g).num[lv] || 1;
+const numOf = (g, lv) => g.levels[lv].daily ? today() : rec(g).num[lv] || 1;
 /** Has this player ever opened this game? */
 const tried = g => { const R = rec(g); return !!R.met || [R.num, R.best, R.games].some(o => Object.keys(o).length); };
 const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; return v === undefined ? g.options.find(o => o.key === k).def : v; };
+const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.length - 1) : 0, look = g => g.looks ? g.looks[lookOf(g)].theme : g.theme; // some games come in several colors
+/** Where a half-played board is kept. Daily puzzles have one place for each day. */
+const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : lv;
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 for (const g of ZOG.games) if (g.adopt && db.g[g.id]) try { g.adopt(db.g[g.id]); } catch (e) { /* leave the old save as it is */ }
@@ -100,18 +103,24 @@ function dailyPage() {
     $('three').append(b);
   });
   $('dailynote').textContent = `${DATE(D.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Three random games a day, the same for everyone. New ones arrive at midnight.`;
-  calendar(D, 0);
+  calendar(D);
   const all = Object.values(D.log).map(solved), games = ZOG.games.filter(tried).length;
   $('hoard').innerHTML = `<h2>Your hoard</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 40)}<b>${all.filter(v => v === k).length}</b></span>`).join('')}</div><p>${n ? `${days(n)}. ` : ''}Longest streak: ${Math.max(D.best, n)} ${Math.max(D.best, n) === 1 ? 'day' : 'days'}. Games tried: ${games} of ${ZOG.games.length}.</p>`;
   (async () => { for (const i of [0, 1, 2]) if (L[i] === null) await dailyBoard(D, i); })();
 }
-/** One month of crowns. back = how many months ago. */
-function calendar(D, back) {
-  const now = new Date(D.day * 864e5), first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1) / 864e5, next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back + 1, 1) / 864e5;
-  const played = Object.keys(D.log).map(Number).filter(d => D.log[d].some(v => v !== null)), start = Math.min(D.day, ...played), won = played.filter(d => d >= first && d < next && solved(D.log[d])).length;
-  $('month').innerHTML = `<div class="bar"><button class="text" id="older" aria-label="Month before" ${start < first ? '' : 'disabled'}>Earlier</button><h2>${DATE(first, { month: 'long', year: 'numeric' })}</h2><button class="text" id="newer" aria-label="Month after" ${back ? '' : 'disabled'}>Later</button></div>
-    <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<b>${d}</b>`).join('')}${'<i></i>'.repeat(new Date(first * 864e5).getUTCDay())}${ZOG.range(next - first).map(k => { const d = first + k, n = solved(D.log[d]); return `<span class="${d === D.day ? 'now' : ''}${d > D.day ? ' later' : ''}${n ? ' won' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${CROWNS[n]}">${k + 1}${n ? crown(n, 30) : ''}</span>`; }).join('')}</div><p>${won ? `${won} ${won === 1 ? 'day' : 'days'} with a crown this month.` : 'No crowns this month yet.'}</p>`;
-  $('older').onclick = () => calendar(D, back + 1); $('newer').onclick = () => calendar(D, back - 1);
+/** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
+function monthly(box, M, back = 0) {
+  const now = new Date(M.day * 864e5), first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1) / 864e5, next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back + 1, 1) / 864e5; let won = 0;
+  const cells = ZOG.range(next - first).map(k => { const d = first + k, m = M.mark(d); if (m) won++; const tag = M.play && !m && d <= M.day && d >= M.start ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${k + 1}${m}</${tag}>`; }).join('');
+  box.innerHTML = `<div class="bar"><button class="text" aria-label="Month before" ${M.start < first ? '' : 'disabled'}>Earlier</button><h2>${DATE(first, { month: 'long', year: 'numeric' })}</h2><button class="text" aria-label="Month after" ${back ? '' : 'disabled'}>Later</button></div>
+    <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<b>${d}</b>`).join('')}${'<i></i>'.repeat(new Date(first * 864e5).getUTCDay())}${cells}</div><p>${M.say(won, next - first)}</p>`;
+  if (M.play) box.querySelector('.cal').onclick = e => { const b = e.target.closest('button'); if (b) M.play(+b.dataset.day); };
+  const [older, newer] = box.querySelectorAll('.bar button'); older.onclick = () => monthly(box, M, back + 1); newer.onclick = () => monthly(box, M, back - 1);
+}
+/** The crowns won in the daily trials. */
+function calendar(D) {
+  const played = Object.keys(D.log).map(Number).filter(d => D.log[d].some(v => v !== null));
+  monthly($('month'), { day: D.day, start: Math.min(D.day, ...played), mark: d => solved(D.log[d]) ? crown(solved(D.log[d]), 30) : '', tell: d => CROWNS[solved(D.log[d])], say: n => n ? `${n} ${n === 1 ? 'day' : 'days'} with a crown this month.` : 'No crowns this month yet.' });
 }
 
 /* ---------- Moving between screens ---------- */
@@ -131,7 +140,7 @@ function show(st) {
   if (!$('hub').hidden) hubY = scrollY;
   store(); G = null; nav++; $('wait').hidden = true;
   const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
-  theme(g ? g.theme : ROOT);
+  theme(g ? look(g) : ROOT);
   if (page !== 'play') for (const p of PAGES) $(p).hidden = p !== page;
   if (page === 'hub') hub();
   if (page === 'daily') dailyPage();
@@ -144,7 +153,7 @@ function show(st) {
 window.onpopstate = e => show(e.state);
 document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick = () => history.back(); });
 
-const live = (g, lv) => rec(g).games[lv] && fresh(g, rec(g).boards[lv]) && rec(g).games[lv].num === numOf(g, lv);
+const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; return !!old && fresh(g, rec(g).boards[lv]) && old.num === numOf(g, lv); };
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 function hub() {
   todayCard();
@@ -157,30 +166,51 @@ function hub() {
     $('tiles').append(b);
   }
 }
-function menu(g) {
-  $('art').innerHTML = art(g); $('name').textContent = g.name; $('goal').textContent = g.goal;
-  $('levels').innerHTML = ''; $('opts').innerHTML = '';
-  const R = rec(g);
-  for (const [lv, L] of Object.entries(g.levels)) {
-    const b = document.createElement('button'), on = live(g, lv);
-    b.innerHTML = `<b>${L.name}</b><span>${L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${on ? 'Continue' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${numOf(g, lv)}</span>`;
-    if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`);
-    b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
-    $('levels').append(b);
+/** A game's settings, as a list of boxes to tick. */
+function settings(g, box, changed) {
+  if (g.looks) {
+    const row = document.createElement('div'); row.className = 'looks'; row.innerHTML = g.looks.map((q, i) => `<button aria-pressed="${i === lookOf(g)}"><i style="background:linear-gradient(135deg,${q.theme.bg} 50%,${q.board.paper} 50%);border-color:${q.theme.hot}"></i>${q.name}</button>`).join(''); box.append(row);
+    [...row.children].forEach((b, i) => { b.onclick = () => { db.opt[g.id + '.look'] = i; save(); theme(look(g)); [...row.children].forEach((c, k) => c.setAttribute('aria-pressed', k === i)); if (changed) changed(); }; });
   }
   for (const o of g.options || []) {
     const l = document.createElement('label');
     l.innerHTML = '<input type="checkbox">'; l.append(o.label);
     l.firstChild.checked = opt(g, o.key);
-    l.firstChild.onchange = e => { db.opt[g.id + '.' + o.key] = e.target.checked; save(); };
-    $('opts').append(l);
+    l.firstChild.onchange = e => { db.opt[g.id + '.' + o.key] = e.target.checked; save(); theme(look(g)); if (changed) changed(); };
+    box.append(l);
   }
+}
+function menu(g) {
+  $('art').innerHTML = art(g); $('name').textContent = g.name; $('goal').textContent = g.goal;
+  $('levels').innerHTML = ''; $('opts').innerHTML = ''; $('more').innerHTML = '';
+  const R = rec(g);
+  for (const [lv, L] of Object.entries(g.levels).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
+    const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
+    b.innerHTML = `<b>${L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : `${on ? 'Continue' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`);
+    b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
+    $('levels').append(b);
+  }
+  const many = g.looks || (g.options || []).length > 2, set = many ? document.createElement('details') : $('opts');
+  if (many) { set.innerHTML = '<summary>Settings</summary>'; settings(g, set); } else settings(g, set);
   if (g.rules) {
     const b = document.createElement('button');
     b.className = 'text'; b.textContent = 'How to play'; b.onclick = () => go({ id: g.id, help: 1 });
     $('opts').append(b);
   }
+  if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many);
+  if (g.stats) stats(g, R, $('more'));
   setTimeout(() => warm(g), 200);
+}
+/** How it's gone so far: a line for each level, and a calendar if there's a daily one. */
+function stats(g, R, box) {
+  const sum = R.sum || {}, days = Object.keys(R.days || {}).map(Number), day = today(), n = lv => g.levels[lv].daily ? days.length : numOf(g, lv) - 1, all = Object.keys(g.levels).filter(n);
+  if (all.length) { box.innerHTML = `<h2>Your record</h2><table><tr><th>Level</th><th>Solved</th><th>Best</th><th>Average</th></tr>${all.map(lv => `<tr><td>${g.levels[lv].name}</td><td>${n(lv)}</td><td>${R.best[lv] === undefined ? '' : time(R.best[lv])}</td><td>${sum[lv] ? time(Math.round(sum[lv][1] / sum[lv][0])) : ''}</td></tr>`).join('')}</table>`; }
+  if (!Object.values(g.levels).some(L => L.daily)) return;
+  const month = document.createElement('div'); box.append(month); let run = 0; for (let d = R.days && R.days[day] ? day : day - 1; R.days && R.days[d]; d--) run++;
+  const lv = Object.keys(g.levels).find(k => g.levels[k].daily), did = d => R.days && R.days[d], half = d => R.games[lv + d];
+  monthly(month, { day, start: Math.min(day - 365, ...days), mark: d => did(d) ? `<svg viewBox="0 0 20 20"><path d="${STAR}" fill="currentColor"/></svg>` : '', tell: d => did(d) ? 'solved' : half(d) ? 'started' : 'not solved', play: d => go({ id: g.id, lv, n: d }),
+    say: (k, all) => k === all ? `Every single day solved! What a month.` : `${k ? `${k} of ${all} days solved this month.` : 'Tap a day to play its puzzle.'}${run > 1 ? ` You're on a run of ${run} days!` : ''}` });
 }
 
 /* ---------- Games with stages: a map of stars, plus whatever pages the game adds ---------- */
@@ -216,15 +246,15 @@ async function play(g, lv, d, n) {
   if (me !== nav) return; // backed out while waiting
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
-  const R = rec(g), old = R.games[lv], kept = D ? D.games[d] : L.stages ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1;
-  $('title').textContent = L.solo ? L.name : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + ' ' + p.num}`;
+  const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1;
+  $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.name} ${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + ' ' + p.num}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
-    opt: k => opt(g, k), commit, snap, live: redraw, draw, check: after };
+    opt: k => opt(g, k), look: lookOf(g), commit, snap, live: redraw, draw, check: after, undo: () => $('undo').onclick(), tip: () => $('hint').onclick() };
   const mine = G; G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
   G.view = g.view(G);
-  $('undo').hidden = !!(g.noUndo || g.arcade); $('clear').hidden = !!g.noUndo; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear';
+  $('undo').hidden = !!(g.noUndo || g.arcade); $('clear').hidden = !!g.noUndo; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear'; $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
   $('undo').parentNode.classList.toggle('one', !!(g.noUndo || g.arcade && !g.fast)); $('undo').parentNode.classList.toggle('two', !!g.fast);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
   fit(); draw();
@@ -249,12 +279,13 @@ function draw() {
     note.firstChild.textContent = hint.text;
     $('do').textContent = hint.label; $('do').hidden = !hint.act; $('do').onclick = () => commit(hint.act);
     $('no').onclick = () => { G.hint = null; draw(); };
-  } else note.textContent = g.status(p, s);
+  } else note.textContent = g.status(p, s, G);
 }
+const showClock = () => { $('clock').hidden = !!G.g.options && G.g.options.some(o => o.key === 'time') && !opt(G.g, 'time'); };
 const clock = () => G.g.clock ? G.g.clock(G.p, G.s) : time(G.secs);
 function store() {
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
-  if (G.D) { if (G.D.day === G.day) G.D.games[G.d] = { s: G.s, secs: G.secs }; } else rec(G.g).games[G.lv] = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs };
+  if (G.D) { if (G.D.day === G.day) G.D.games[G.d] = { s: G.s, secs: G.secs }; } else rec(G.g).games[slot(G.g, G.lv, G.p.num)] = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs };
   save();
 }
 /** Remember this position for Undo. */
@@ -279,7 +310,7 @@ function finishDaily(good) {
 /** A finished stage: stars, pay, and on to the next. */
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
-  G.won = true; G.hint = null; delete R.games[lv];
+  G.won = true; G.hint = null; delete R.games[slot(g, lv, G.p.num)];
   if (good) { R.stars = R.stars || {}; const got = g.stars(p, s), pay = ZOG.reward(R, num, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)} ${pay} ${g.coins} earned.</p></div>`; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${good ? 'Next stage' : 'Try again'}</button><button class="text" id="shop">${Object.keys(g.shops)[0]}</button></div>`;
@@ -294,11 +325,13 @@ function finish(good) {
   const { g, lv } = G, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old);
   G.won = true; G.hint = null;
   if (best) R.best[lv] = G.secs;
-  if (good || !g.arcade && !g.retry) R.num[lv] = G.p.num + 1; // retry: a lost puzzle can be tried again
-  delete R.games[lv]; save();
+  if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily) R.num[lv] = G.p.num + 1; // retry: a lost puzzle can be tried again
+  if (good && g.levels[lv].daily) (R.days = R.days || {})[G.p.num] = Math.max(1, G.secs);
+  if (good && g.stats) { const q = (R.sum = R.sum || {})[lv] = (R.sum || {})[lv] || [0, 0]; q[0]++; q[1] += G.secs; }
+  delete R.games[slot(g, lv, G.p.num)]; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${g.arcade || g.retry ? 'Try again' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}`}</p><div class="row"><button class="go" id="next">Next ${g.unit || 'puzzle'}</button></div>`;
-  $('next').onclick = () => { nav++; play(g, lv); };
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${g.arcade || g.retry ? 'Try again' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `<p>${g.extra ? g.extra(G.p, G.s) + ' ' : ''}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}`}</p><div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>`;
+  $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); nav++; play(g, lv); };
   warm(g);
 }
 $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = null; store(); draw(); } }; // some games count how often you needed help
@@ -306,6 +339,18 @@ $('clear').onclick = () => { if (G) commit(() => { G.s = G.g.start(G.p, G.rec); 
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
 $('hint').onclick = () => { if (G && !G.won) { G.hint = G.g.hint(G.p, G.s, G); draw(); } };
+
+/* ---------- Pausing, for puzzles you sit with for a while. The board is out of sight and the clock stands still. ---------- */
+const REST = '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>', IDLE = 18e4; let touched = Date.now();
+function pause() {
+  if (!G || G.won || !G.g.rest || G.rest) return; store(); G.rest = true; let redo = false; const { g } = G, box = $('rest'), full = G.s.v ? `${G.s.v.filter(Boolean).length} of ${G.s.v.length} squares filled` : '';
+  box.innerHTML = `${REST}<h1>Paused</h1><p>${[opt(g, 'time') ? time(G.secs) : '', full].filter(Boolean).join(', ')}</p><button class="go">Carry on</button><button class="key">Start this puzzle over</button><h2>Settings</h2>`; const [on, over] = box.querySelectorAll('button');
+  settings(g, box, () => { redo = true; }); box.hidden = false; box.scrollTop = 0;
+  const back = () => { if (!G || G.g !== g) return; G.rest = false; box.hidden = true; touched = Date.now(); showClock(); if (redo) { G.look = lookOf(g); G.el.innerHTML = G.pad.innerHTML = ''; G.view = g.view(G); fit(); } draw(); };
+  on.onclick = back; over.onclick = () => { back(); $('clear').onclick(); };
+}
+$('pause').innerHTML = REST; $('pause').onclick = pause;
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched = Date.now(); }, true);
 
 /* ---------- Touch: tap, hold and drag, in board units ---------- */
 let T = null;
@@ -341,12 +386,13 @@ $('board').addEventListener('touchstart', e => e.target.addEventListener('touchm
 /* Two quick taps make some browsers zoom in, and the board can't be pinched to get back out. So the second one is stopped here, again on the very piece being touched. Buttons keep their quick taps, and the style sheet stops them zooming. */
 let tapped = -1e4; const again = e => { const gap = e.timeStamp - tapped; if (gap > 0 && gap < 500 && e.cancelable && !e.target.closest('button,a,input,label')) e.preventDefault(); tapped = e.timeStamp; };
 document.addEventListener('touchstart', e => e.target.addEventListener('touchend', again, { passive: false }), { passive: true });
-document.onkeydown = e => { if (G && !G.won && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
+document.onkeydown = e => { if (G && !G.won && !G.rest && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
 
 setInterval(() => {
-  if (G && !G.won && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = clock(); if (G.secs % 5 === 0) store(); }
+  if (G && G.g.rest && opt(G.g, 'rest') && Date.now() - touched > IDLE) pause();
+  if (G && !G.won && !G.rest && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = clock(); if (G.secs % 5 === 0) store(); }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) store(); else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (G && G.g.rest && opt(G.g, 'rest')) pause(); } else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
 if (window.__test) window.__test(() => G);
 
 history.replaceState(null, '');

@@ -197,46 +197,72 @@ var ZOG = (function () {
     function place(n, S, c, d) { S.m[c] = 1 << (d - 1); S.done[c] = 1; for (const e of houses(n).peers[c]) S.m[e] &= ~S.m[c]; }
     const start = n => ({ v: Array(n * n).fill(0), m: Array(n * n).fill(0) }), repeats = (n, v) => new Set(range(n * n).filter(c => v[c] && houses(n).peers[c].some(e => v[e] === v[c])));
     /** Write a number in, and rub its pencil marks out of every cell that can't hold it any more. */
-    function put(n, s, c, d, more = []) { s.v[c] = d; s.m[c] = 0; for (const e of houses(n).peers[c].concat(more)) s.m[e] &= ~(1 << (d - 1)); }
-    /** The board. o has: back and lines = drawings under and over the selected cell, given = cells you can't change, bad(s) = cells to show in red, top(s) = anything drawn with the numbers, put(s, c, d), marks(k) = [across, down, size] of a pencil mark, and near = also shade the selected cell's row, column and box. */
+    function put(n, s, c, d, more = [], rub = true) { s.v[c] = d; s.m[c] = 0; if (rub) for (const e of houses(n).peers[c].concat(more)) s.m[e] &= ~(1 << (d - 1)); }
+    /** What to say about a number that's there twice: about the last one written in, if it's one of them. more(c) = other cells that must differ from c, and what to call them. */
+    function twice(n, s, more) {
+      const { h, peers } = houses(n), v = s.v, near = c => peers[c].concat(more ? more(c)[0] : []), same = c => v[c] ? [...new Set(near(c))].filter(e => e !== c && v[e] === v[c]) : [];
+      const c = s.at >= 0 && same(s.at).length ? s.at : v.findIndex((d, c) => same(c).length); if (c < 0) return ''; const L = same(c), at = h.filter(u => u.c.includes(c) && L.some(e => u.c.includes(e))).map(u => u.name === 'this box' ? 'that box' : u.name);
+      if (more && L.some(e => more(c)[0].includes(e))) at.push(more(c)[1]); const end = at.pop();
+      return `There's already ${v[c] === 8 ? 'an' : 'a'} ${v[c]} in ${at.length ? at.join(', ') + ' and ' + end : end}. They can't ${L.length > 1 ? 'all' : 'both'} be there.`;
+    }
+    /** Things a player can switch off. */
+    const options = [
+      { key: 'clash', label: 'Point out numbers that repeat', def: true }, { key: 'same', label: 'Shade the same number everywhere', def: true }, { key: 'near', label: 'Shade the row, column and box', def: true },
+      { key: 'rub', label: 'Rub out notes that stop being possible', def: true }, { key: 'left', label: 'Show how many of each number are left', def: true }, { key: 'rest', label: 'Pause by itself', def: true }, { key: 'time', label: 'Show the timer', def: true }
+    ];
+    const PEN = 'M4 20l1.2-4.6L15.8 4.8a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.6 18.8z', PENS = { u: '<path d="M9 5L3.5 10.5 9 16v-3.7c5-.3 8.7 1.2 11.5 5.2C19.5 11.5 15.5 8.8 9 8.7z" fill="currentColor"/>', 0: '<path d="M13.5 4.3l6.2 6.2a1.5 1.5 0 0 1 0 2.1L13 19.3H8.2l-4-4a1.5 1.5 0 0 1 0-2.1l7.2-8.9a1.5 1.5 0 0 1 2.1 0z" fill="currentColor"/><path d="M7.7 9.8l6.7 6.7" stroke="var(--bg)" stroke-width="1.6"/>', f: `<path d="${PEN}" fill="currentColor" transform="translate(-2 -1)"/><path d="M14 15h8M14 18.5h8M14 22h8" stroke="currentColor" stroke-width="1.9"/>`, n: `<path d="${PEN}" fill="currentColor"/>`, h: '<path d="M12 2.5a6.7 6.7 0 0 1 3.9 12.1c-.7.6-1 1.2-1 2H9.1c0-.8-.3-1.4-1-2A6.7 6.7 0 0 1 12 2.5zM9.2 18.2h5.6v1.4H9.2zM10 20.7h4c-.3.9-1 1.4-2 1.4s-1.7-.5-2-1.4z" fill="currentColor"/>' };
+    /** The board. o has: back and lines = drawings under and over the selected cell, given = cells you can't change, bad(s) = cells to show in red, top(s) = anything drawn with the numbers, put(s, c, d, rub), marks(k) = [across, down, size] of a pencil mark, more(c) = other cells that must differ from c, and colors = [given, written in, notes, repeated]. */
     function board(G, n, o) {
-      const { el, pad } = G, { peers } = houses(n); let sel = -1, notes = false;
-      el.innerHTML = `<svg viewBox="0 0 ${n} ${n}">${o.back}<g class="sel"></g>${o.lines}<g class="top"></g></svg>`; const under = el.querySelector('.sel'), top = el.querySelector('.top');
-      pad.style.gridTemplateColumns = 'repeat(6,1fr)';
-      pad.innerHTML = range(n).map(i => `<button class="key" data-d="${i + 1}">${i + 1}</button>`).join('') + `<button class="key" data-d="0" style="grid-column:span ${n === 6 ? 3 : 1}" aria-label="Erase">${n === 6 ? 'Erase' : '⌫'}</button><button class="key" data-d="n" style="grid-column:span ${n === 6 ? 3 : 2}">Notes</button>`;
+      const { el, pad } = G, { peers, h: HOUSES } = houses(n), [INK, PEN, LEAD, RED] = o.colors || ['#1d2b26', '#1f4fa3', '#1d2b26', '#c4160a']; let sel = -1, notes = false, held = 0, long = 0, full = null;
+      el.innerHTML = `<svg viewBox="0 0 ${n} ${n}">${o.back}<g class="sel"></g>${o.lines}<g class="top"></g><g class="glow"></g></svg>`; const [under, top, glow] = ['.sel', '.top', '.glow'].map(q => el.querySelector(q));
+      pad.innerHTML = `<div class="pens">${[['u', 'Undo'], ['0', 'Erase'], ['f', 'Fill notes'], ['n', 'Notes'], ['h', 'Hint']].map(([d, t]) => `<button data-d="${d}"><svg viewBox="0 0 24 24">${PENS[d]}</svg><span>${t}</span>${d === 'n' ? '<em></em>' : ''}</button>`).join('')}</div><div class="digits" style="grid-template-columns:repeat(${n},1fr)">${range(n).map(i => `<button class="key" data-d="${i + 1}"><b>${i + 1}</b><small></small></button>`).join('')}</div>`;
+      const count = d => G.s.v.filter(v => v === d).length, can = (s, c) => [...peers[c], ...(o.more ? o.more(c) : [])].reduce((m, e) => s.v[e] && e !== c ? m & ~(1 << (s.v[e] - 1)) : m, (1 << n) - 1), bare = s => s.v.some((d, c) => !d && !s.m[c]);
+      /** Write number d in cell c, or pencil it in, or take it out if it's there already. */
+      const write = (c, d) => { G.commit(s => { s.at = c; if (notes) { if (!s.v[c]) s.m[c] ^= 1 << (d - 1); } else if (s.v[c] === d) s.v[c] = 0; else o.put(s, c, d, G.opt('rub')); }); if (held && !notes && count(held) >= n) { held = 0; if (!G.won) G.draw(); } };
       const press = d => {
-        if (d === 'n') { notes = !notes; G.draw(); return; }
+        if (d === 'u') return G.undo(); if (d === 'h') return G.tip(); if (d === 'n') { notes = !notes; G.draw(); return; }
+        if (d === 'f') { G.commit(s => { const some = bare(s); s.v.forEach((v, c) => { if (!v) s.m[c] = some ? s.m[c] ? s.m[c] & can(s, c) : can(s, c) : 0; }); }); return; } // cells that have notes keep the ones still possible
+        if (d && (sel < 0 || held)) { hold(held === d ? 0 : d); return; }
         if (sel < 0 || o.given.has(sel)) return;
-        G.commit(s => {
-          if (!d) { if (s.v[sel]) s.v[sel] = 0; else s.m[sel] = 0; } else if (notes) { if (!s.v[sel]) s.m[sel] ^= 1 << (d - 1); } else if (s.v[sel] === d) s.v[sel] = 0; else o.put(s, sel, d);
-        });
+        if (d) write(sel, d); else G.commit(s => { if (s.v[sel]) s.v[sel] = 0; else s.m[sel] = 0; });
       };
-      pad.onclick = e => { const b = e.target.closest('button'); if (b && !G.won) press(b.dataset.d === 'n' ? 'n' : +b.dataset.d); };
+      /** Pick a number up, so that every cell tapped next gets it. */
+      const hold = d => { held = d; sel = -1; G.hint = null; G.draw(); };
+      const keys = pad.querySelector('.digits'), key = e => { const b = e.target.closest('button'); return b && !G.won ? b.dataset.d : ''; };
+      pad.onclick = e => { const d = key(e); if (long === 1) { long = 0; return; } if (d) press(/\d/.test(d) ? +d : d); };
+      keys.onpointerdown = e => { const d = +key(e); clearTimeout(long); long = 0; if (d) long = setTimeout(() => { long = 1; if (!G.won && el.contains(under)) hold(d); }, 420); }; keys.onpointerup = keys.onpointercancel = keys.onpointerleave = () => { if (long !== 1) clearTimeout(long); }; keys.oncontextmenu = e => e.preventDefault();
       return {
         w: n, h: n,
         draw() {
-          const s = G.s, h = G.hint, bad = o.bad(s), box = (c, f, a) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${a}"/>`; let u = '', t = o.top ? o.top(s) : '';
-          if (h) u += h.look.map(c => box(c, '#fff', .75)).join('') + box(h.aim, '#f0a500', .8);
-          else if (sel >= 0 && !G.won) u += (o.near ? peers[sel].map(c => box(c, '#f0a500', .13)).join('') : '') + s.v.map((d, c) => d && d === s.v[sel] && c !== sel ? box(c, '#f0a500', .4) : '').join('') + box(sel, '#f0a500', .75);
+          const s = G.s, h = G.hint, bad = G.opt('clash') || !s.v.includes(0) ? o.bad(s) : new Set(), box = (c, f, a) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${a}"/>`; let u = '', t = o.top ? o.top(s) : ''; const show = G.won || h ? 0 : held || (sel >= 0 ? s.v[sel] : 0);
+          if (h) u += h.look.map(c => box(c, o.look || '#fff', .75)).join('') + box(h.aim, '#f0a500', .8);
+          else if (!G.won) u += (sel >= 0 && G.opt('near') ? peers[sel].map(c => box(c, '#f0a500', .13)).join('') : '') + (show && G.opt('same') ? s.v.map((d, c) => d === show && c !== sel ? box(c, '#f0a500', .4) : '').join('') : '') + (sel >= 0 ? box(sel, '#f0a500', .75) : '') + [...bad].filter(c => c !== sel).map(c => box(c, '#ff3b2a', .28)).join('');
           s.v.forEach((d, c) => {
             const x = c % n, y = Math.floor(c / n);
-            if (d) t += `<text x="${x + .53}" y="${y + (o.drop || .8)}" font-size=".62" text-anchor="middle" font-weight="${o.given.has(c) ? 800 : 500}" fill="${bad.has(c) ? '#c4160a' : o.given.has(c) ? '#1d2b26' : '#1f4fa3'}">${d}</text>`;
-            else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) { const [a, b, z] = o.marks(k); t += `<text x="${(x + a).toFixed(2)}" y="${(y + b).toFixed(2)}" font-size="${z}" text-anchor="middle" fill="#1d2b26">${k + 1}</text>`; }
+            if (d) t += `<text x="${x + .53}" y="${y + (o.drop || .8)}" font-size=".62" text-anchor="middle" font-weight="${o.given.has(c) ? 800 : 500}" fill="${bad.has(c) ? RED : o.given.has(c) ? INK : PEN}">${d}</text>`;
+            else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) { const [a, b, z] = o.marks(k), on = k + 1 === show && G.opt('same'); t += `<text x="${(x + a).toFixed(2)}" y="${(y + b).toFixed(2)}" font-size="${on ? z * 1.2 : z}" text-anchor="middle" ${on ? 'font-weight="800"' : ''} fill="${on ? PEN : LEAD}">${k + 1}</text>`; }
           });
           under.innerHTML = u; top.innerHTML = t;
+          // a row, column or box that has just been filled glows for a moment
+          const now = HOUSES.map(q => q.c.every(c => s.v[c]) && new Set(q.c.map(c => s.v[c])).size === n), lit = full && !G.won ? HOUSES.filter((q, i) => now[i] && !full[i]) : []; full = now;
+          if (lit.length) { glow.innerHTML = lit.map(q => q.c.map(c => box(c, '#ffc62e', 0)).join('')).join(''); [...glow.children].forEach((e, i) => ZOG.move(e, [{ opacity: 0 }, { opacity: .7 }, { opacity: 0 }], 420, { delay: i % n * 45 })); }
           pad.querySelectorAll('button').forEach(b => {
-            const d = b.dataset.d; if (d === 'n') b.classList.toggle('on', notes); else if (+d) b.disabled = !notes && s.v.filter(v => v === +d).length >= n;
+            const d = b.dataset.d, k = +d ? n - count(+d) : 0; if (d === 'n') { b.classList.toggle('on', notes); b.lastChild.textContent = notes ? 'ON' : 'OFF'; b.disabled = G.won; } else if (d === 'f') { b.lastChild.textContent = bare(s) || !s.m.some(Boolean) ? 'Fill notes' : 'Clear notes'; b.disabled = G.won; } else if (d === 'u') b.disabled = G.won || !G.hist.length; else if (d === 'h') b.disabled = G.won; else if (d === '0') b.disabled = G.won || sel < 0 || o.given.has(sel) || !s.v[sel] && !s.m[sel];
+            else { b.disabled = G.won || !notes && k <= 0 && !(sel >= 0 && s.v[sel] === +d); b.classList.toggle('on', held === +d); b.lastChild.textContent = G.opt('left') && k > 0 ? k : ''; }
           });
         },
-        tap(x, y) { const c = Math.floor(y) * n + Math.floor(x); if (x >= 0 && y >= 0 && x < n && y < n) { sel = c === sel && !G.hint ? -1 : c; G.hint = null; G.draw(); } },
+        tap(x, y) {
+          const c = Math.floor(y) * n + Math.floor(x); if (x < 0 || y < 0 || x >= n || y >= n) return; const v = G.s.v[c]; if (held && !G.hint && !o.given.has(c) && (!v || v === held)) return write(c, held);
+          sel = c === sel && !G.hint ? -1 : c; held = 0; G.hint = null; G.draw();
+        },
         key(k) {
           if (/^[0-9]$/.test(k) && +k <= n) press(+k); else if (k === 'Backspace' || k === 'Delete') press(0); else if (k === 'n') press('n');
-          else if (/^Arrow/.test(k)) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k], c = Math.max(sel, 0); sel = (Math.floor(c / n) + dy + n) % n * n + (c % n + dx + n) % n; G.draw(); } else return false;
+          else if (/^Arrow/.test(k)) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k], c = Math.max(sel, 0); held = 0; sel = (Math.floor(c / n) + dy + n) % n * n + (c % n + dx + n) % n; G.draw(); } else return false;
           return true;
         }
       };
     }
-    return { houses, fill, fresh, place, start, repeats, put, board };
+    return { houses, fill, fresh, place, start, repeats, put, twice, options, board };
   })();
   return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
