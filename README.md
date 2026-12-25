@@ -17,7 +17,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Skyspell:** find words hidden among the stars
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
-- **Cardigan:** word solitaire, filing cards into drawers by topic, where every deal can be won
+- **Cardigan:** word solitaire. File word cards by topic, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
