@@ -338,6 +338,9 @@ $('board').oncontextmenu = e => e.preventDefault();
 /* A quick flick counts as scrolling, and then the next tap on a button only stops the scroll. So stop it here, on the very piece being touched, since that may be redrawn and gone from the board by the time the finger moves. */
 const calm = e => { if (e.cancelable) e.preventDefault(); };
 $('board').addEventListener('touchstart', e => e.target.addEventListener('touchmove', calm, { passive: false }), { passive: true }); $('board').addEventListener('touchmove', calm, { passive: false });
+/* Two quick taps make some browsers zoom in, and the board can't be pinched to get back out. So the second one is stopped here, again on the very piece being touched. Buttons keep their quick taps, and the style sheet stops them zooming. */
+let tapped = -1e4; const again = e => { const gap = e.timeStamp - tapped; if (gap > 0 && gap < 500 && e.cancelable && !e.target.closest('button,a,input,label')) e.preventDefault(); tapped = e.timeStamp; };
+document.addEventListener('touchstart', e => e.target.addEventListener('touchend', again, { passive: false }), { passive: true });
 document.onkeydown = e => { if (G && !G.won && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
 
 setInterval(() => {
