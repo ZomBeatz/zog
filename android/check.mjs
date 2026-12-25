@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 const APK = process.argv[2], APP = 'com.zombeatz.zog.test', wait = ms => new Promise(f => setTimeout(f, ms));
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1e8 }), text = (...a) => adb(...a).toString().trim(); const bad = []; mkdirSync('shots', { recursive: true });
-const shot = name => writeFileSync(`shots/${name}.png`, adb('exec-out', 'screencap', '-p'));
+const shot = name => { const png = adb('exec-out', 'screencap', '-p'); writeFileSync(`shots/${name}.png`, png); return png.length; };
 /** Start the app and connect to the page inside it. */
 async function open() {
   adb('shell', 'am', 'start', '-W', '-n', `${APP}/com.zombeatz.zog.MainActivity`); let page;
@@ -15,15 +15,15 @@ async function open() {
   const send = (method, params = {}) => new Promise(f => { calls.set(++n, f); ws.send(JSON.stringify({ id: n, method, params })); });
   const run = async js => { const r = (await send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   await send('Page.enable'); await send('Runtime.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__test = f => { window.GG = f; }' }); await send('Page.reload'); await wait(1500);
-  for (let i = 0; i < 60; i++) { try { if (await run('return document.readyState === "complete" && document.querySelectorAll("#tiles > *").length > 0')) break; } catch (e) { /* still loading */ } await wait(500); } await wait(1000);
+  for (let i = 0; i < 60; i++) { try { if (await run('return window.__test && document.readyState === "complete" && document.querySelectorAll("#tiles > *").length > 0')) break; } catch (e) { /* still loading */ } await wait(500); } await wait(1000);
   return { send, run, close: () => ws.close() };
 }
 adb('install', '-r', APK); let a = await open();
-console.log(await a.run('return navigator.userAgent.match(/Chrome.[0-9.]+/)[0] + " at " + location.href')); shot('home');
+console.log(await a.run('return navigator.userAgent.match(/Chrome.[0-9.]+/)[0] + " at " + location.href')); let size = 0; for (let i = 0; i < 15 && size < 1e5; i++) { size = shot('home'); if (size < 1e5) await wait(1000); } console.log(`the home screen's picture is ${size} bytes`); if (size < 1e5) bad.push('the home screen never drew'); // a mostly empty screen makes a tiny picture
 const games = await a.run('return ZOG.games.map(g => [g.id, Object.keys(g.levels)[0]])'), tiles = await a.run('return document.querySelectorAll("#tiles > *").length');
 let ok = 0; for (const [id, lv] of games) {
   const r = await a.run(`const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 300; i++) { await new Promise(f => setTimeout(f, 100)); if (window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden) { const b = document.getElementById('board').getBoundingClientRect(); return b.width > 50 && b.height > 50 ? 'ok' : 'empty board'; } } return 'never opened';`);
-  if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark'].includes(id)) { await wait(500); shot(id); }
+  if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark', 'bobblebrawl', 'fizzbluff'].includes(id)) { await wait(500); shot(id); }
 }
 console.log(`opened ${ok} of ${games.length} games, ${tiles} on the home screen`); if (tiles !== games.length) bad.push('home screen and game list differ');
 await a.run('localStorage.setItem("checkmark", "kept"); dispatchEvent(new Event("pagehide"))'); const before = await a.run('return Object.keys(localStorage).length'); await wait(3000); a.close();
