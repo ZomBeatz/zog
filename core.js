@@ -57,6 +57,11 @@ var ZOG = (function () {
   /** Pay for a won stage: 5 coins for each new star, 2 for a replay, and a bonus for beating a boss the first time. */
   function reward(R, num, got) { const had = R.stars[num] || 0, pay = got > had ? (got - had) * 5 + (!had && num % 10 === 0 ? 15 : 0) : 2; R.bones = (R.bones || 0) + pay; R.stars[num] = Math.max(had, got); return pay; }
   const many = (n, w) => `${n} ${w}${n === 1 ? '' : /(s|sh|ch)$/.test(w) ? 'es' : 's'}`;
+  /* Ropes and strings you can see are lists of beads [x, y, old x, old y]. */
+  /** Move a rope along by one tick. l = how far apart its beads are, a and z = where its ends are held, if they are. */
+  const settle = (b, l, a, z, n = 9) => { const sag = a && z ? Math.max(0, Math.min(1, (l * (b.length - 1) - Math.hypot(a[0] - z[0], a[1] - z[1])) * 7)) : 1; for (const o of b) { const vx = (o[0] - o[2]) * .98, vy = (o[1] - o[3]) * .98; o[2] = o[0]; o[3] = o[1]; o[0] += vx; o[1] += vy + .0029 * sag; } for (let k = 0; k < n; k++) { if (a) { b[0][0] = a[0]; b[0][1] = a[1]; } if (z) { b[b.length - 1][0] = z[0]; b[b.length - 1][1] = z[1]; } for (let i = 1; i < b.length; i++) { const A = b[i - 1], B = b[i], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.sqrt(dx * dx + dy * dy) || 1e-6, u = (d - l) / d / 2; A[0] += dx * u; A[1] += dy * u; B[0] -= dx * u; B[1] -= dy * u; } } if (a) { b[0][0] = a[0]; b[0][1] = a[1]; } if (z) { b[b.length - 1][0] = z[0]; b[b.length - 1][1] = z[1]; } };
+  /** Which bit of a rope a finger's swipe goes across, or 0 */
+  const crosses = (b, x0, y0, x1, y1) => { const side = (a, b, c, d, e, f) => (c - a) * (f - b) - (d - b) * (e - a); for (let i = 1; i < b.length; i++) { const [ax, ay] = b[i - 1], [bx, by] = b[i]; if (side(x0, y0, x1, y1, ax, ay) * side(x0, y0, x1, y1, bx, by) < 0 && side(ax, ay, bx, by, x0, y0) * side(ax, ay, bx, by, x1, y1) < 0) return i; } return 0; };
   /** The height of a board that fills the space it's given, within limits. usual = its height when nobody has measured. */
   const filled = (G, w, least, most, usual) => G.tall ? Math.max(least, Math.min(most, G.tall * w)) : usual;
   /** Runs a game that moves by itself: calls step(seconds) every frame once begun, and pauses when you leave the app. */
@@ -284,6 +289,6 @@ var ZOG = (function () {
   })();
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
   function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
-  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { sudoku, settle, crosses, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;
