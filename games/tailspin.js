@@ -82,24 +82,38 @@ function tangle(r, V, knot, pulls) {
   } return M;
 }
 const keyOf = s => s.o.join();
-/** The fewest times somebody has to stop on the way for everyone to get home from here, up to most. Gives the moves, null when there's no way, or undefined when that's too much to look through. */
-function solve(p, s0, most = 99, cap = 60000) {
-  const T = tracks(p), M = T.length; let looked = 0; const go = (o, i) => { const s = { o, b: 0, n: 0 }; send(p, s, i); return s.o; };
-  const whole = s0.o.reduce((a, o, i) => a + (o >= 0 ? T[i].t.length - T[i].long : 0), 0);
-  for (let k = 0; k <= Math.min(most, whole); k++) {
+/* Every spot of every mouse has a number of its own, so that adding them up tells one position from another. */
+const TAGS = (() => { const r = ZOG.rng(20261), a = new Float64Array(64 * 32); for (let i = 0; i < a.length; i++) a[i] = Math.floor(r() * 2 ** 32) * 2 ** 15 + Math.floor(r() * 2 ** 15); return a; })();
+/** The fewest times somebody has to stop on the way for everyone to get home from here, up to most. Gives the moves, null when there's no way, or undefined when that's too much to look through. note = where an earlier search from the same spot left off. */
+function solve(p, s0, most = 99, cap = 60000, note = { k: 0, looked: 0 }) {
+  const T = tracks(p), M = T.length, { own, ahead, z } = masks(p); let looked = note.looked, key = 0; const whole = s0.o.reduce((a, o, i) => a + (o >= 0 ? T[i].t.length - T[i].long : 0), 0), o = Int8Array.from(s0.o), g = map(p, s0), grown = a => { const b = new Int8Array(a.length * 2); b.set(a); return b; };
+  let by = new Int8Array(M * 64), far = new Int8Array(M * 64); // what everybody can do, one row for each step of the way
+  /** Could mouse i, where it is now, be in anybody's way? */
+  const inWay = i => { const a = own[i], x = o[i] * z; for (let j = 0; j < M; j++) { if (j === i || o[j] < 0) continue; const b = ahead[j], y = o[j] * z; for (let k = 0; k < z; k++) if (a[x + k] & b[y + k]) return true; } return false; };
+  for (let i = 0; i < M; i++) if (o[i] >= 0) key += TAGS[i * 32 + o[i]];
+  for (let k = note.k; k <= Math.min(most, whole); k++) {
     const seen = new Map(), way = []; let cut = false;
-    const dig = (o, left) => {
-      const depth = way.length, g = map(p, { o }), R = o.map((q, i) => q < 0 ? null : reach(p, g, { o }, i)); let some = false;
+    /** Move mouse i (by steps, or off if nobody's there), look on from there, and put it back. */
+    const step = (i, by, far, left) => { const q = T[i], was = o[i], old = key; key -= TAGS[i * 32 + was]; for (let u = 0; u < q.long; u++) g[q.t[was + u]] = -1; if (by < 0) o[i] = -1; else { o[i] = was + far; key += TAGS[i * 32 + was + far]; for (let u = 0; u < q.long; u++) g[q.t[was + far + u]] = i; } way.push(i); if (dig(left)) return true; way.pop(); key = old; if (by >= 0) for (let u = 0; u < q.long; u++) g[q.t[was + far + u]] = -1; o[i] = was; for (let u = 0; u < q.long; u++) g[q.t[was + u]] = i; return false; };
+    const dig = left => {
+      const at = way.length * M; let some = false, all = true; if (at + M > by.length) { by = grown(by); far = grown(far); }
       // whoever can leave and could never stop anybody else goes right away
-      for (let i = 0; i < M; i++) if (R[i] && R[i][1] < 0) { some = true; const q = T[i], own = new Set(q.t.slice(o[i], o[i] + q.long)); if (!T.some((w, j) => j !== i && o[j] >= 0 && w.t.slice(o[j] + w.long).some(c => own.has(c)))) { way.push(i); if (dig(go(o.slice(), i), left)) return true; way.length = depth; return false; } }
-      if (o.every(q => q < 0)) return true; const key = o.join(); if ((seen.get(key) ?? -1) >= left) return false; seen.set(key, left); if (++looked > cap) return false;
-      if (some) for (let i = 0; i < M; i++) if (R[i] && R[i][1] < 0) { way.push(i); if (dig(go(o.slice(), i), left)) return true; way.length = depth; }
-      for (let i = 0; i < M; i++) if (R[i] && R[i][1] >= 0 && R[i][0] > 0) { if (!left) { cut = true; continue; } way.push(i); if (dig(go(o.slice(), i), left - 1)) return true; way.length = depth; }
+      for (let i = 0; i < M; i++) { const u0 = o[i]; if (u0 < 0) continue; all = false; const t = T[i].t, n = t.length, from = u0 + T[i].long; let u = from; while (u < n && g[t[u]] < 0) u++; far[at + i] = u - from; if (u < n) by[at + i] = g[t[u]]; else { by[at + i] = -1; some = true; if (!inWay(i)) return step(i, -1, 0, left); } }
+      if (all) return true; const me = key; if ((seen.get(me) ?? -1) >= left) return false; seen.set(me, left); if (++looked > cap) return false;
+      if (some) for (let i = 0; i < M; i++) if (o[i] >= 0 && by[at + i] < 0 && step(i, -1, 0, left)) return true;
+      for (let i = 0; i < M; i++) if (o[i] >= 0 && by[at + i] >= 0 && far[at + i] > 0) { if (!left) { cut = true; continue; } if (step(i, by[at + i], far[at + i], left - 1)) return true; }
       return false;
     };
-    if (dig(s0.o, k)) return way.slice(); if (looked > cap) return undefined; if (!cut) return null;
+    if (dig(k)) return way.slice(); if (looked > cap) return undefined; if (!cut) return null; note.k = k + 1; note.looked = looked;
   }
   return null;
+}
+/* For the search above, squares are bits: own = the ones a mouse sits on, and ahead = the ones it still has to cross, both for every spot along its track. */
+const bitsOf = new WeakMap();
+function masks(p) {
+  let B = bitsOf.get(p); if (B && B.m === p.m) return B; const T = tracks(p), z = Math.ceil(6 * p.n * p.n / 32), put = (a, x, c) => { a[x + (c >> 5)] |= 1 << (c & 31); };
+  B = { m: p.m, z, own: [], ahead: [] }; for (const q of T) { const n = q.t.length - q.long + 1, own = new Int32Array(n * z), ahead = new Int32Array(n * z); for (let o = 0; o < n; o++) q.t.forEach((c, k) => { if (k >= o && k < o + q.long) put(own, o * z, c); if (k >= o + q.long) put(ahead, o * z, c); }); B.own.push(own); B.ahead.push(ahead); }
+  bitsOf.set(p, B); return B;
 }
 /** Somebody without a plan: sends home whoever can go, and otherwise has a random mouse move up. Says how many moves it took, or 0 if they got stuck. */
 function wander(p, r) { const s = start(p); for (;;) { const F = free(p, s); if (F.length) send(p, s, pick(r, F)); else { const g = map(p, s), L = range(p.m.length).filter(i => { if (s.o[i] < 0) return false; const [k, by] = reach(p, g, s, i); return k > 0 || by < 0; }); if (!L.length) return won(p, s) && !(s.n > p.max) ? s.n : 0; if (p.max && s.n >= p.max) return 0; send(p, s, pick(r, L)); } } }
@@ -113,7 +127,7 @@ async function make(r, level, breathe) {
   const V = LV[level], p = { n: V.n }; if (V.round) p.round = V.round; if (V.bumps) p.bumps = V.bumps; const put = M => Object.assign(p, { m: shuffle(r, M.map(q => [q.d, ...q.b])) });
   if (!V.sneak) { const M = heap(r, V, V.knot, V.room); await breathe(); if (M.length < V.mice) return null; put(M); known.delete(p); const e = (ease(p, r) + ease(p, r)) / 2; if (e < V.share[0] || e > V.share[1]) return null; }
   else {
-    p.sneak = true; put(tangle(r, V, V.knot, V.pulls)); known.delete(p); await breathe(); const s = start(p); if (solve(p, s, V.need - 1, 20000) !== null) return null; await breathe(); const way = solve(p, s, 99, 20000); if (!way) return null; p.max = way.length + V.give; p.way = way;
+    p.sneak = true; put(tangle(r, V, V.knot, V.pulls)); known.delete(p); await breathe(); const s = start(p), note = { k: 0, looked: 0 }; if (solve(p, s, V.need - 1, 20000, note) !== null) return null; await breathe(); const way = solve(p, s, 99, 20000, note); if (!way) return null; p.max = way.length + V.give; p.way = way;
     const T = 200; let got = 0; for (let i = 0; i < T; i++) { if (wander(p, r)) got++; if (i % 20 === 0) await breathe(); if (got / T > V.wits[1] || (got + T - i - 1) / T < V.wits[0]) return null; }
   }
   p.hue = dye(r, p.n, p.m.map(([, ...b]) => ({ b }))); return p;
@@ -178,7 +192,7 @@ ZOG.add({
   theme: { bg: '#2f62a8', rise: '#3d74c0', line: '#76a3e0', text: '#fffaf0', dim: '#dce9fb', hot: '#ffd84a', ink: '#1c2f52' },
   art: `<rect width="120" height="90" fill="#3d74c0"/><path d="M0 76h120v14H0z" fill="#fbf3e6"/><path d="M0 76h15v14H0zM30 76h15v14H30zM60 76h15v14H60zM90 76h15v14H90z" fill="#d63a45" opacity=".55"/><g transform="translate(-14.4 -12.6) scale(1.24)"><path d="M60 40L87 29L60 18L33 29z" fill="#f7c640"/><path d="M60 40L33 29L33 60L60 71z" fill="#e8b033"/><path d="M60 40L87 29L87 60L60 71z" fill="#c2851d"/><ellipse cx="38.4" cy="55.4" rx="3.4" ry="4.6" fill="#c98a1b" transform="rotate(0 38.4 55.4)"/><ellipse cx="66.8" cy="62.7" rx="2.8" ry="4" fill="#9c6410" transform="rotate(0 66.8 62.7)"/><ellipse cx="81.6" cy="38.0" rx="2.4" ry="3.4" fill="#9c6410" transform="rotate(0 81.6 38.0)"/><ellipse cx="59.5" cy="23.9" rx="4.6" ry="2" fill="#dc9d28" transform="rotate(0 59.5 23.9)"/><path d="M83.0 47.7L71.3 52.4L60.0 55.5L48.7 50.9" fill="none" stroke="#8f1f1a" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M83.0 47.7L71.3 52.4L60.0 55.5L48.7 50.9" fill="none" stroke="#e8453c" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(46.0 49.8) rotate(202)"><g fill="#8f1f1a"><circle cx="-1" cy="-5" r="3.9"/><circle cx="-1" cy="5" r="3.9"/><path d="M10 0C7 -5 3 -6.8 -2 -6.8 -10 -6.8 -10 6.8 -2 6.8 3 6.8 7 5 10 0z"/></g><g fill="#e8453c"><circle cx="-1" cy="-5" r="2.9"/><circle cx="-1" cy="5" r="2.9"/><path d="M9 0C6 -4 2.5 -5.8 -2 -5.8 -9 -5.8 -9 5.8 -2 5.8 2.5 5.8 6 4 9 0z"/></g><g fill="#ffb3c7"><circle cx="-.6" cy="-5" r="1.7"/><circle cx="-.6" cy="5" r="1.7"/></g><circle cx="9.3" cy="0" r="1.6" fill="#ff7fa0"/><g fill="#fff"><circle cx="3.6" cy="-2.7" r="1.6"/><circle cx="3.6" cy="2.7" r="1.6"/></g><g fill="#1d1426"><circle cx="4" cy="-2.7" r="1"/><circle cx="4" cy="2.7" r="1"/></g></g><path d="M61.4 35.0L74.0 29.9L62.7 25.3" fill="none" stroke="#0c6a72" stroke-width="5.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M61.4 35.0L74.0 29.9L62.7 25.3" fill="none" stroke="#25b8c4" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><g transform="translate(62.7 34.5) rotate(158)"><g fill="#0c6a72"><circle cx="-1" cy="-5" r="3.9"/><circle cx="-1" cy="5" r="3.9"/><path d="M10 0C7 -5 3 -6.8 -2 -6.8 -10 -6.8 -10 6.8 -2 6.8 3 6.8 7 5 10 0z"/></g><g fill="#25b8c4"><circle cx="-1" cy="-5" r="2.9"/><circle cx="-1" cy="5" r="2.9"/><path d="M9 0C6 -4 2.5 -5.8 -2 -5.8 -9 -5.8 -9 5.8 -2 5.8 2.5 5.8 6 4 9 0z"/></g><g fill="#ffb3c7"><circle cx="-.6" cy="-5" r="1.7"/><circle cx="-.6" cy="5" r="1.7"/></g><circle cx="9.3" cy="0" r="1.6" fill="#ff7fa0"/><g fill="#fff"><circle cx="3.6" cy="-2.7" r="1.6"/><circle cx="3.6" cy="2.7" r="1.6"/></g><g fill="#1d1426"><circle cx="4" cy="-2.7" r="1"/><circle cx="4" cy="2.7" r="1"/></g></g><path d="M38.4 32.8L38.4 44.2" fill="none" stroke="#56297f" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M38.4 32.8L38.4 44.2" fill="none" stroke="#9a5bd0" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></g>`,
   rules: ['Drag to spin the cheese. There are mice on all six sides.', 'Tap a mouse or its tail, and it runs the way its <b>nose</b> points until it jumps off the edge. Its whole tail slides out behind it.', 'It can only leave if there\'s nobody in its way: no mouse, and no tail. Otherwise it bumps its nose and goes back.', 'On most levels a cat is asleep next to the cheese. <b>Too many bumps</b> wake it up, and then the party is over.', 'On <b>Expert</b> and <b>Master</b>, mice run around one corner and over the next side before they jump off, so look there too.', '<b>Sneaky mice</b> don\'t go back when they bump into somebody. They stay where they stopped. Often someone has to move up before the others can leave, and you only have so many moves.', 'Everyone can always get home.'],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, noUndo: v.bumps > 0 }])), make, start, won,
+  tags: ['Sneaky'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, noUndo: v.bumps > 0 }])), make, start, won,
   lost: (p, s) => lost(p, s) && `The cat woke up! ${mice(s.o.filter(o => o >= 0).length)} still had to get home.`,
   extra: (p, s) => p.max ? s.n === p.max ? 'Everyone got home with your very last move.' : `Everyone got home, with ${many(p.max - s.n, 'move')} to spare.` : s.b ? `All ${p.m.length} mice got home, with ${many(s.b, 'bumped nose')}.` : `All ${p.m.length} mice got home without a single bump!`,
   status(p, s, G) {
@@ -214,12 +228,15 @@ ZOG.add({
     const pics = {}, stick = (c, hue, [x, y], way, px) => { const k = hue + '@' + px; let q = pics[k]; if (!q) { q = pics[k] = document.createElement('canvas'); q.width = q.height = px; const d = q.getContext('2d'); d.setTransform(px / 1.3, 0, 0, px / 1.3, px / 2, px / 2); if (hue < 0) lump(d, UNDER); else snout(d, hue, 0); } const a = [1, 0, -1, 0][way], b = [0, 1, 0, -1][way]; c.save(); c.transform(a, b, -b, a, x, y); c.drawImage(q, -.65, -.65, 1.3, 1.3); c.restore(); };
     /** Sets the canvas up so that one square on side f is 1 wide, lifted off the cheese by that much. */
     const onto = (c, f, lift, base) => { const z = 2 / n, u = at3(R, SIDE[f].u), v = at3(R, SIDE[f].v), w = at3(R, SIDE[f].w), l = 1 + lift * z, o = [CX + S * (w[0] * l - u[0] - v[0]), CY + S * (w[1] * l - u[1] - v[1])]; c.setTransform(base); c.transform(u[0] * z * S, u[1] * z * S, v[0] * z * S, v[1] * z * S, o[0], o[1]); };
+    const kept = document.createElement('canvas');
     const paint = ZOG.sketch(G, W, H, c => {
       const t = now(), s = G.s, base = c.getTransform(), idle = new Set(acts.map(a => a.i)), dot = Math.ceil(base.a * S * 2 / n * 1.3 / 8) * 8; if (hinted >= 0 && s.o[hinted] >= 0) idle.add(hinted); c.clearRect(0, 0, W, H); const order = range(6).filter(f => seen(f) > .015).sort((a, b) => seen(a) - seen(b));
       // mice that are on the move, or picked out by a hint
       const live = acts.map(a => { const q = T[a.i], u = Math.min(1, Math.max(0, (t - a.t) / a.ms)); let k; if (a.kind === 'off') k = a.from + (a.to - a.from) * u ** 1.6; else if (a.kind === 'up') k = a.from + (a.to - a.from) * u * (2 - u); else k = a.from + a.to * (u < .45 ? (u / .45) ** 1.5 : 1 - ((u - .45) / .55) ** .7); return { i: a.i, k, q, mood: a.kind === 'bump' && u > .45 ? 1 : 0, fade: a.kind === 'off' ? Math.min(1, (1 - u) * 4) : 1 }; }); if (hinted >= 0 && s.o[hinted] >= 0 && !acts.some(a => a.i === hinted)) live.push({ i: hinted, k: s.o[hinted], q: T[hinted], mood: 0, glow: '#fff' });
       const moving = live.map(a => ({ a, L: strips(n, a.q, a.k, a.k + a.q.long - 1, TALL) })), air = z => z.pts.some(([x, y]) => x < -.4 || y < -.4 || x > n + .4 || y > n + .4), one = (a, z, dark) => { if (dark) { onto(c, z.f, LIFT, base); if (a.fade < 1) c.globalAlpha = a.fade ** 2; shade(c, z, UNDER); } onto(c, z.f, TALL, base); if (a.fade < 1) c.globalAlpha = a.fade; draws(c, z, p.hue[a.i], a.mood, a.glow); c.globalAlpha = 1; };
       for (const { a, L } of moving) for (const z of L) if (seen(z.f) <= .015 && air(z)) one(a, z); // already off the far side, so behind the cheese
+      /** Everything that stays where it is. */
+      const calm = c => {
       for (const f of order) {
         const F = refresh(f, idle), w = at3(R, SIDE[f].w), k = Math.max(0, Math.min(.5, .34 + w[0] * .22 + w[1] * .3 - w[2] * .2)); onto(c, f, 0, base); c.fillStyle = lit(247, 198, 64, k); c.fillRect(-.02, -.02, n + .04, n + .04); c.fillStyle = lit(201, 138, 27, k); c.fill(F.deep); c.fillStyle = lit(224, 160, 42, k); c.fill(F.pit); c.fillStyle = lit(223, 162, 43, k); c.fill(F.dots);
         c.lineWidth = .025; c.strokeStyle = 'rgba(160,96,10,.22)'; c.stroke(GRIDS); c.lineWidth = .1; c.strokeStyle = lit(255, 224, 138, k); c.strokeRect(.03, .03, n - .06, n - .06);
@@ -227,8 +244,10 @@ ZOG.add({
       }
       for (const f of order) { // the mice themselves come after every side's shadows, so tails join up neatly at the corners
         const F = faces[f]; onto(c, f, TALL, base); for (const q of F.L) { c.lineWidth = .4; c.strokeStyle = DEEP[q.hue]; c.stroke(q.d); c.lineWidth = .28; c.strokeStyle = SKIN(q.hue); c.stroke(q.d); } c.lineWidth = .07; c.strokeStyle = SHINE; c.stroke(F.all); for (const q of F.L) if (q.nose) stick(c, q.hue, q.nose, q.way, dot);
-        for (const { a, L } of moving) for (const z of L) if (z.f === f && !air(z)) one(a, z, !a.glow);
-      }
+      } };
+      // while the cheese itself holds still, one picture of it will do for as long as nobody else sets off or stops
+      const spun = glide || coast || grab, now1 = [c.canvas.width, c.canvas.height, R, [...idle], s.o].join('|'); if (spun || !live.length) calm(c); else { if (now1 !== kept.key) { kept.key = now1; kept.width = c.canvas.width; kept.height = c.canvas.height; const k = kept.getContext('2d'); k.setTransform(base); calm(k); } c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(kept, 0, 0); c.setTransform(base); }
+      for (const f of order) for (const { a, L } of moving) for (const z of L) if (z.f === f && !air(z)) one(a, z, !a.glow);
       for (const { a, L } of moving) for (const z of L) if (seen(z.f) > .015 && air(z)) one(a, z, true); c.setTransform(base);
       for (const q of puffs) { const u = (t - q.t) / 900; if (u < 0 || u > 1) continue; const at = at3(R, q.at), x = CX + S * at[0] * 1.08, y = CY + S * at[1] * 1.08; if (at[2] > -.2) { for (let i = 0; i < 5; i++) { const a = i / 5 * E + q.t % 6, d = .25 + u * .5; c.globalAlpha = Math.max(0, 1 - u * 1.4); ZOG.dot(c, '#fff', x + Math.cos(a) * d, y + Math.sin(a) * d, .07); } c.globalAlpha = 1; } c.globalAlpha = Math.min(1, 2.4 - u * 2.4); ZOG.caption(c, q.text, Math.max(1.3, Math.min(W - 1.3, x)), Math.max(.7, y - .5 - u * .8), .72, '#fff', '#a3202c'); c.globalAlpha = 1; }
     }); const [top] = G.el.children; top.style.cssText += ';border-radius:0;position:relative;z-index:1';

@@ -142,9 +142,11 @@ var ZOG = (function () {
   const PATHS = new Map(), path = d => { let q = PATHS.get(d); if (!q) PATHS.set(d, q = new Path2D(d)); return q; };
   /* Drawing shapes afresh sixty times a second is slow, so each picture is drawn once at about the right size and then copied. */
   let shelf = new Map(), stored = 0; const boxes = new Map();
+  /** How many pixels a unit takes up right now, also when things are turned around or mirrored. */
+  const scaleOf = c => { const t = c.getTransform(); return Math.sqrt(Math.max(t.a * t.a + t.b * t.b, t.c * t.c + t.d * t.d)); };
   /** Draw a picture with its middle at x y and size z. box is [left, top, width, height] in its own units, and draw(c) makes it the first time. */
   function sprite(c, key, box, x, y, z, draw, flip, turn) {
-    const px = c.getTransform().a * z, b = Math.ceil(Math.log2(Math.max(4, px)) * 2) / 2, id = key + '@' + b; let q = shelf.get(id);
+    const px = scaleOf(c) * z, b = Math.ceil(Math.log2(Math.max(4, px)) * 2) / 2, id = key + '@' + b; let q = shelf.get(id);
     if (!q) {
       const e = 2 ** b, w = Math.ceil(box[2] * e) + 2, h = Math.ceil(box[3] * e) + 2; if (stored > 12e6) { shelf = new Map(); stored = 0; } stored += w * h; q = document.createElement('canvas'); q.width = w; q.height = h;
       const k = q.getContext('2d'); k.lineCap = k.lineJoin = 'round'; k.setTransform(e, 0, 0, e, 1 - box[0] * e, 1 - box[1] * e); draw(k); q.e = e; shelf.set(id, q);
@@ -158,7 +160,7 @@ var ZOG = (function () {
   }
   function stamp(c, art, x, y, z, flip, turn) {
     let q = boxes.get(art); if (!q) boxes.set(art, q = { key: 'art' + boxes.size, box: bounds(art) }); const draw = k => { for (const [col, d] of art) { k.fillStyle = col; k.fill(path(d)); } };
-    if (c.getTransform().a * z < 220) return sprite(c, q.key, q.box, x, y, z, draw, flip, turn); c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); draw(c); c.restore(); // very big ones are rare, so just draw them
+    if (scaleOf(c) * z < 220) return sprite(c, q.key, q.box, x, y, z, draw, flip, turn); c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); draw(c); c.restore(); // very big ones are rare, so just draw them
   }
   /** A round blob of one color. */
   const dot = (c, col, x, y, r) => sprite(c, 'dot' + col, [-1, -1, 2, 2], x, y, r, k => { k.fillStyle = col; k.beginPath(); k.arc(0, 0, 1, 0, 7); k.fill(); });
@@ -280,6 +282,8 @@ var ZOG = (function () {
     }
     return { houses, fill, fresh, place, start, repeats, put, twice, options, board };
   })();
-  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
+  function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
+  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;
