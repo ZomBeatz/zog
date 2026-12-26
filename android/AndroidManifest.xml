@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- For each new version, raise versionCode by one and change versionName. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zombeatz.zog" android:versionCode="21" android:versionName="2.8">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zombeatz.zog" android:versionCode="22" android:versionName="2.9">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
   <application android:label="ZOG" android:icon="@mipmap/ic_launcher" android:theme="@style/Zog" android:allowBackup="true">

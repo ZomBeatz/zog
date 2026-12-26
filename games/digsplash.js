@@ -1,6 +1,6 @@
 /* Digsplash: dig a way through the sand so the water reaches a stranded fish. */
 {
-const { int, range, brag, flow, sketch, dot, layer, stamp, svg, oval, caption, live } = ZOG;
+const { int, range, brag, flow, pool, sketch, dot, layer, stamp, svg, oval, caption, live } = ZOG;
 /* rocks and lava = how many of each, tub = size of the spring, slack = how much more digging you get than a careful digger needs. */
 const LV = { easy: { rocks: 4, shelves: 0, lava: 0, tub: [10, 5], slack: 2.4 }, medium: { rocks: 4, shelves: 1, lava: 2, tub: [10, 5], slack: 2 }, hard: { rocks: 4, shelves: 2, lava: 4, tub: [9, 5], slack: 1.7 }, expert: { rocks: 3, shelves: 3, lava: 5, tub: [8, 5], slack: 1.45 } };
 const W = 24, H = 34, AIR = 0, ROCK = 1, WATER = 2, LAVA = 3, EARTH = 6, DEEP = 5, TW = 6, RIM = H - 7;
@@ -55,13 +55,12 @@ ZOG.add({
   view(G) {
     const { p } = G, seed = p.tank * 31 + p.dig; let last = null, said = -1, clock = 0, bob = 0, fresh = 0, seen = null;
     const grains = range(150).map(i => [(i * 37 + seed) % (W * 10) / 10, (i * 91 + seed * 3) % (H * 10) / 10, i % 3]);
-    let dug = null; const hole = (c, i) => { const x = i % W, y = (i - x) / W; c.beginPath(); c.roundRect(x - .14, y - .14, 1.28, 1.28, .4); c.fill(); };
-    const sand = layer(W, H, c => { dug = new Uint8Array(W * H); c.fillStyle = '#e5b565'; c.fillRect(0, 0, W, H); for (const [x, y, k] of grains) { c.fillStyle = ['#d49f4c', '#f2cb84', '#c98f3c'][k]; c.fillRect(x, y, .28, .28); } });
+    let hole = null, dug = ''; const sand = layer(W, H, c => { c.fillStyle = '#e5b565'; c.fillRect(0, 0, W, H); for (const [x, y, k] of grains) { c.fillStyle = ['#d49f4c', '#f2cb84', '#c98f3c'][k]; c.fillRect(x, y, .28, .28); } });
     const stone = layer(W, H, c => p.rocks.forEach(([x, y, w, h]) => { c.fillStyle = '#75675a'; c.beginPath(); c.roundRect(x, y, w, h, .45); c.fill(); c.fillStyle = '#96877a'; c.beginPath(); c.roundRect(x, y, w, h - .3, .45); c.fill(); }));
     const paint = sketch(G, W, H, c => {
-      const g = G.s.g, dots = (k, col, r) => { for (let i = 0; i < g.length; i++) if (g[i] === k) dot(c, col, i % W + .5, (i - i % W) / W + .5, r); };
-      sand(c, fresh, k => { k.fillStyle = '#9c6a30'; for (let i = 0; i < g.length; i++) if (g[i] !== EARTH && g[i] !== ROCK && !dug[i]) { dug[i] = 1; hole(k, i); } });
-      dots(WATER, '#3aa0e0', .74); dots(LAVA, '#ff5a1f', .74); c.fillStyle = 'rgba(255,214,120,.85)'; c.beginPath(); for (let i = 0; i < g.length; i++) if (g[i] === LAVA && (i * 7 + Math.floor(bob * 3)) % 5 === 0) { const x = i % W + .5, y = (i - i % W) / W + .45; c.moveTo(x + .22, y); c.arc(x, y, .22, 0, 7); } c.fill();
+      const g = G.s.g, now = fresh + '|' + G.s.dig; if (now !== dug) { dug = now; hole = pool(W, H, i => g[i] !== EARTH && g[i] !== ROCK, .44); }
+      sand(c); c.fillStyle = '#96652d'; c.fill(hole); c.strokeStyle = '#754a1c'; c.lineWidth = .34; c.stroke(hole);
+      const fluid = (k, col, rim) => { const q = pool(W, H, i => g[i] === k, .34); c.fillStyle = col; c.fill(q); for (const [x, y] of q.drops) dot(c, col, x, y, .62); c.strokeStyle = rim; c.lineWidth = .2; c.stroke(q); }; c.save(); c.clip(hole); fluid(WATER, '#3aa0e0', '#7cc6f2'); fluid(LAVA, '#ff5a1f', '#ff9a45'); c.restore(); c.fillStyle = 'rgba(255,214,120,.85)'; c.beginPath(); for (let i = 0; i < g.length; i++) if (g[i] === LAVA && (i * 7 + Math.floor(bob * 3)) % 5 === 0) { const x = i % W + .5, y = (i - i % W) / W + .45; c.moveTo(x + .22, y); c.arc(x, y, .22, 0, 7); } c.fill();
       stone(c);
       const x = p.tank, up = RIM + DEEP - G.s.in / TW, happy = G.s.in > 5; c.fillStyle = '#6b8ea3'; c.fillRect(x - 1, RIM - 1, .7, DEEP + 2); c.fillRect(x + TW + .3, RIM - 1, .7, DEEP + 2); c.fillRect(x - 1, RIM + DEEP, TW + 2, 1); c.fillStyle = '#fff'; const line = RIM + DEEP - p.need / TW; for (let q = 0; q < 6; q++) c.fillRect(x + q + .2, line - .08, .6, .16);
       stamp(c, FISH(happy), x + TW / 2 + (happy ? Math.sin(bob * 2) * .6 : 0), happy ? Math.max(RIM + 1, up + 1.1) : RIM + DEEP - .75, 1.05, false, happy ? 0 : .12 + Math.sin(bob * 11) * .1);

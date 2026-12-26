@@ -129,10 +129,38 @@ function calendar(D) {
   monthly($('month'), { day: D.day, start: Math.min(D.day, ...played), mark: d => solved(D.log[d]) ? crown(solved(D.log[d]), 30) : '', tell: d => CROWNS[solved(D.log[d])], say: n => n ? `${n} ${n === 1 ? 'day' : 'days'} with a crown this month.` : 'No crowns this month yet.' });
 }
 
+/* ---------- Moving progress to another device, as a code to copy and paste ---------- */
+const through = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+/** Everything worth keeping. Boards nobody has started are left out, since they can be made again. */
+async function pack() {
+  const D = JSON.parse(JSON.stringify(db)); for (const R of Object.values(D.g)) for (const lv of Object.keys(R.boards || {})) if (!(R.games || {})[lv]) delete R.boards[lv];
+  const raw = new TextEncoder().encode(JSON.stringify(D)), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw; let t = ''; for (let i = 0; i < small.length; i += 8192) t += String.fromCharCode(...small.subarray(i, i + 8192));
+  return (small === raw ? 'ZOG0.' : 'ZOG1.') + btoa(t);
+}
+async function unpack(code) {
+  const [, kind, body] = code.replace(/\s/g, '').match(/ZOG([01])\.([A-Za-z0-9+/]+=*)/), small = Uint8Array.from(atob(body), c => c.charCodeAt(0)), text = new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small), D = JSON.parse(text);
+  const plain = o => !!o && typeof o === 'object' && !Array.isArray(o); if (/[<>]/.test(text) || !plain(D.g) || !plain(D.opt) || !Object.values(D.g).every(R => plain(R) && ['num', 'best', 'games', 'boards'].every(k => plain(R[k])))) throw 0; return D; // a save never has < or > in it
+}
+{
+  const say = t => { $('moved').textContent = t; }; let sure = '';
+  $('carry').onclick = () => { $('code').value = ''; say(''); sure = ''; go({ keep: 1 }); };
+  $('copy').onclick = async () => {
+    const code = await pack(); let ok = false; try { await navigator.clipboard.writeText(code); ok = true; } catch (e) { /* not allowed here, so copy it the old way */ }
+    if (!ok) { $('code').value = code; $('code').select(); ok = document.execCommand('copy'); if (ok) $('code').value = ''; }
+    say(ok ? 'Copied! Paste it somewhere safe, like a note or a message to yourself. Later, paste it here and tap Load it.' : 'It couldn\'t be copied by itself, so your code is in the box above. Hold it, then pick Select all and Copy.');
+  };
+  $('code').oninput = () => { sure = ''; say(''); };
+  $('load').onclick = async () => {
+    const code = $('code').value; if (!code.trim()) return say('Paste your code in the box first.'); let D; try { D = await unpack(code); } catch (e) { return say('That code doesn\'t work. Make sure you copied all of it.'); }
+    if (sure !== code && ZOG.games.some(tried)) { sure = code; return say('This replaces the progress you have on this device. Tap Load it again to go ahead.'); }
+    db = D; save(); history.replaceState(null, ''); location.reload();
+  };
+}
+
 /* ---------- Moving between screens ---------- */
 let nav = 0, G = null, wantTab = null, hubY = 0;
 history.scrollRestoration = 'manual';
-const PAGES = ['hub', 'daily', 'menu', 'map', 'help', 'play'];
+const PAGES = ['hub', 'daily', 'keep', 'menu', 'map', 'help', 'play'];
 const ROOT = { bg: '#17151f', rise: '#25212f', line: '#3b3548', text: '#f1ede2', dim: '#aca4bd', hot: '#b4e04a', ink: '#17151f' };
 function theme(t) {
   for (const k in t) document.documentElement.style.setProperty('--' + k, t[k]);
@@ -145,7 +173,7 @@ const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
   if (!$('hub').hidden) hubY = scrollY;
   store(); G = null; nav++; bright(false); $('wait').hidden = true;
-  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
+  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
   if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') hub();
@@ -281,7 +309,7 @@ async function play(g, lv, d, n) {
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
   G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
-  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear'; $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
+  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = g.arcade && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
   $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
   $('note').textContent = ''; G.tall = shape(); G.view = g.view(G); fit(); draw();
@@ -389,7 +417,12 @@ function finish(good) {
   warm(g);
 }
 $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = null; store(); draw(); } }; // some games count how often you needed help
-$('clear').onclick = () => { if (G) commit(() => { G.s = G.g.start(G.p, G.rec); }); };
+/* Action games can't be undone, so starting over takes a second tap once you're under way. */
+let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && G.g.arcade ? 'Start over' : 'Clear'; };
+$('clear').onclick = () => {
+  if (!G) return; if (G.g.arcade && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
+  unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (G.g.arcade) G.first = JSON.stringify(G.s); });
+};
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
 $('hint').onclick = () => { if (G && !G.won) { G.hint = G.g.hint(G.p, G.s, G); draw(); } };

@@ -118,6 +118,20 @@ var ZOG = (function () {
     }
     return busy;
   }
+  /** A smooth outline around the squares where on(i) is true, for water, lava and tunnels. cut = how close it hugs them: .5 keeps to their edges, less goes a little over. Squares too much on their own for that come back as drops. */
+  function pool(w, h, on, cut) {
+    const W = w + 4, H = h + 4, f = new Float32Array(W * H), next = new Int32Array(W * H * 2).fill(-1), px = new Float32Array(W * H * 2), py = new Float32Array(W * H * 2), drops = [], q = new Path2D();
+    for (let i = 0; i < w * h; i++) if (on(i)) { const x = i % w, j = ((i - x) / w + 2) * W + x + 2; f[j] += 4; f[j - 1] += 2; f[j + 1] += 2; f[j - W] += 2; f[j + W] += 2; f[j - W - 1]++; f[j - W + 1]++; f[j + W - 1]++; f[j + W + 1]++; }
+    for (let i = 0; i < w * h; i++) if (on(i) && f[((i / w | 0) + 2) * W + i % w + 2] < cut * 16) drops.push([i % w + .5, (i / w | 0) + .5]);
+    const at = (j, k, e) => { const v = (cut * 16 - f[j]) / (f[k] - f[j]), x = j % W - 1.5, y = (j / W | 0) - 1.5; if (k === j + 1) { px[e] = x + v; py[e] = y; } else { px[e] = x; py[e] = y + v; } return e; };
+    for (let y = 0; y < H - 1; y++) for (let x = 0; x < W - 1; x++) {
+      const j = y * W + x, m = (f[j] >= cut * 16) + 2 * (f[j + 1] >= cut * 16) + 4 * (f[j + W + 1] >= cut * 16) + 8 * (f[j + W] >= cut * 16); if (!m || m === 15) continue;
+      const T = () => at(j, j + 1, j * 2), B = () => at(j + W, j + W + 1, (j + W) * 2), L = () => at(j, j + W, j * 2 + 1), R = () => at(j + 1, j + W + 1, j * 2 + 3);
+      if (m & 1 && !(m & 8)) next[L()] = m & 2 ? m & 4 ? B() : R() : T(); if (m & 2 && !(m & 1)) next[T()] = m & 4 ? m & 8 ? L() : B() : R(); if (m & 4 && !(m & 2)) next[R()] = m & 8 ? m & 1 ? T() : L() : B(); if (m & 8 && !(m & 4)) next[B()] = m & 1 ? m & 2 ? R() : T() : L();
+    }
+    for (let s = 0; s < next.length; s++) { if (next[s] < 0) continue; const P = []; for (let e = s; next[e] >= 0;) { P.push(e); const n = next[e]; next[e] = -1; e = n; } const mid = (a, b) => [(px[a] + px[b]) / 2, (py[a] + py[b]) / 2]; q.moveTo(...mid(P[P.length - 1], P[0])); P.forEach((e, i) => q.quadraticCurveTo(px[e], py[e], ...mid(e, P[(i + 1) % P.length]))); q.closePath(); }
+    q.drops = drops; return q;
+  }
   /** A canvas that fills the board. paint(c, scale) draws in board units, and runs again whenever the size changes. */
   function sketch(G, w, h, paint) {
     G.el.innerHTML = '<canvas style="width:100%;height:100%;display:block;border-radius:12px"></canvas>'; const cv = G.el.firstChild, c = cv.getContext('2d');
@@ -266,6 +280,6 @@ var ZOG = (function () {
     }
     return { houses, fill, fresh, place, start, repeats, put, twice, options, board };
   })();
-  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

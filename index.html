@@ -19,6 +19,7 @@
   <div id="lately" hidden></div>
   <div id="kinds" role="group" aria-label="Kinds of games"></div>
   <div id="tiles"></div>
+  <button id="carry">Move your progress</button>
 </main>
 <main id="daily" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button><h2>Daily trials</h2></div>
@@ -35,6 +36,15 @@
 </main>
 <main id="help" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="Back"></button><h2 id="helpname"></h2></div><ul id="rules"></ul>
+</main>
+<main id="keep" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="All games"></button><h2>Move your progress</h2></div>
+  <p>Your progress can travel as a code: to another phone, to the website, or past a reinstall. It holds your levels, times, stars, crowns and half-played games.</p>
+  <button class="go" id="copy">Copy my code</button>
+  <h2>Have a code?</h2>
+  <textarea id="code" rows="4" placeholder="Paste it here" aria-label="Your code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+  <button class="go" id="load">Load it</button>
+  <p id="moved" aria-live="polite"></p>
 </main>
 <main id="play" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span><button id="pause" aria-label="Pause" hidden></button><button id="ask" aria-label="How to play">?</button></div>

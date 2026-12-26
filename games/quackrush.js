@@ -69,7 +69,7 @@ ZOG.add({
       }
       const near = Math.min(70, s.n), tight = s.n > 25 ? .85 : 1, run = s.d && !G.won ? 1 : 0; let top = 99;
       FLOCK[near].forEach(([dx, dz], i) => { const px = Math.max(-4.8, Math.min(4.8, s.x + dx * tight)), [x, y, e] = at(px, dz * .8 + (s.fight > 20 ? 1.2 * Math.abs(Math.sin(s.t * .22 + i)) : 0)), hop = run ? Math.abs(Math.sin(s.t * .28 + i * 1.7)) * .16 : 0; stamp(c, DUCK, x, y - hop, .92 * e); top = Math.min(top, y - 1.1 * e); });
-      if (s.n > 0) { const [x] = at(s.x, 0); caption(c, s.n, Math.max(1, Math.min(9, x)), top - .5, .95, '#fff', '#1c3312'); }
+      if (s.n > 0) { const [x] = at(s.x, 0); const X = Math.max(1.3, Math.min(8.7, x)), w = Math.max(1.5, ZOG.girth(s.n) * .9 + .7); c.fillStyle = 'rgba(28,51,18,.88)'; c.beginPath(); c.roundRect(X - w / 2, H - 1.32, w, 1.14, .57); c.fill(); caption(c, s.n, X, H - .75, .9, '#fff', null); } // below the flock, clear of the gates
       for (const f of s.fx) { const [x] = at(s.x, 0); c.globalAlpha = 1 - f.a / 45; caption(c, f.t, Math.max(1.4, Math.min(8.6, x + 1.5)), top - .3 - f.a * .045, 1.1, f.good ? '#d9ffb8' : '#ffd0ca', f.good ? '#1c5a12' : '#8a211b'); c.globalAlpha = 1; }
       if (!go.going && !G.won && s.n > 0 && s.hp > 0) { c.fillStyle = 'rgba(28,51,18,.85)'; c.fillRect(0, 5.6, W, 2); caption(c, s.d ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.65, .85, '#fff', null); }
     });
