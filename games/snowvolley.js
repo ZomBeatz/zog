@@ -49,7 +49,7 @@ const SNOWMAN = [['#7a5233', 'M-.42-.95L-1-1.35-.96-1.42-.38-1.05zM.42-.95L1-1.3
 const TREE = [['#2f7d5c', 'M-1.08 0H1.08L0-1.3zM-.84-.8H.84L0-2.1zM-.6-1.5H.6L0-2.8z']], HAT = [['#232a44', 'M-.42-1.5H.42V-1.6H-.42zM-.27-1.58V-2.05H.27V-1.58z'], ['#e8453c', 'M-.27-1.62H.27V-1.74H-.27z']], ICICLES = [['#8fd3f2', 'M-.4-1.5L-.44-2.05-.2-1.72 0-2.2.2-1.72.44-2.05.4-1.5z']], BARREL = [['#8a5733', 'M-.5 0Q-.68-.6-.5-1.2H.5Q.68-.6.5 0z'], ['#a9713f', 'M-.34 0Q-.46-.6-.34-1.2H.1Q.02-.6.1 0z'], ['#4b5568', 'M-.6-.95H.6V-.82H-.6zM-.6-.36H.6V-.23H-.6z']];
 
 ZOG.add({
-  id: 'snowvolley', name: 'Snowvolley', kind: 'Snowball shooter', trying: true, arcade: true, noTime: true, unit: 'slope',
+  id: 'snowvolley', name: 'Snowvolley', kind: 'Snowball shooter', arcade: true, noTime: true, unit: 'slope',
   goal: 'The ad where the numbers go up when you hit them. Slide your penguins left and right, pelt everything with snowballs, and knock down Big Frosty.',
   theme: { bg: '#d9ecfa', rise: '#bcdcf3', line: '#85b4d8', text: '#14283f', dim: '#3c5876', hot: '#c92a2a', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#7db9e8"/><path d="M0 24H120V90H0z" fill="#eef6fd"/><path d="M0 24L14 6 28 24zM92 24L106 8 120 24z" fill="#2f7d5c"/><g transform="translate(60 48) scale(20)">${svg([...SNOWMAN, ...HAT])}</g><g transform="translate(26 50) scale(17)">${svg(BARREL)}</g><g transform="translate(96 46) scale(13)">${svg(SNOWMAN)}</g>${[[42, 86], [60, 84], [78, 86]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(17)">${svg(PENGUIN)}</g>`).join('')}<path d="M57 58a3 3 0 1 0 6 0 3 3 0 1 0-6 0M39 56a3 3 0 1 0 6 0 3 3 0 1 0-6 0" fill="#fff" stroke="#85b4d8"/>`,

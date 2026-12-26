@@ -44,29 +44,33 @@ function board(g, lv, num = numOf(g, lv)) {
 async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, lv); }
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
-const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback']; // fixed order: changing it changes every day's draw, so raise DRAW too
-const STEPS = ['easy', 'medium', 'hard'], DRAW = 2; // games marked `trying` are new and stay out of the draw until they're here for good
-/* Each era deals its own set of games, so a new game can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day. */
-const DEALT = {}, ERAS = [{ n: 14, from: 1486 * 14 }, { n: 15, from: 1487 * 14 }];
+const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan']]; // too alike for one day
+/* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 43, from: 20815, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
   const n = E.n, day = E.from + f * n, r = ZOG.rng((e ? day : day / n) * 7919 + 29), all = []; if (e || f > 0) for (let q = 0; q < f; q++) deal(e, q); // each round follows on from the one before
-  const before = f > 0 ? deal(e, f - 1).slice(-3) : e ? deal(e - 1, (E.from - ERAS[e - 1].from) / ERAS[e - 1].n - 1).slice(-3) : [];
-  const fine = a => a.every((id, i) => { const d = Math.floor(i / 3), from = (d - 1) * 3; return !a.slice(Math.max(0, from), i).includes(id) && (d || !before.includes(id)); });
+  const before = f > 0 ? deal(e, f - 1).slice(-3) : e ? drawn(E.from - 1) : [];
+  const fine = a => a.every((id, i) => { const d = Math.floor(i / 3), from = (d - 1) * 3; return !a.slice(Math.max(0, from), i).includes(id) && (d || !before.includes(id)) && (!E.mix || i % 3 < 2 || mixed(a.slice(i - 2, i + 1))); });
   while (all.length < n * 3) { const deck = ZOG.shuffle(r, DAILY.slice(0, n)), last = all.slice(-5); if (!deck.slice(0, 4).some(id => last.includes(id)) && fine([...all, ...deck])) all.push(...deck); }
   return DEALT[key] = all;
 }
-function picks(day) {
-  let e = ERAS.length - 1; while (e && day < ERAS[e].from) e--; const { n, from } = ERAS[e], f = Math.floor((day - from) / n);
-  return STEPS.map((lv, i) => ({ g: ZOG.get(deal(e, f)[(day - from - f * n) * 3 + i]), lv }));
+const mixed = L => !L.every(id => ZOG.get(id).arcade) && !ALIKE.some(A => L.filter(id => A.includes(id)).length > 1);
+/** The names of a day's three games. */
+function drawn(day) {
+  let e = ERAS.length - 1; while (e && day < ERAS[e].from) e--; const { n, from } = ERAS[e], f = Math.floor((day - from) / n), at = (day - from - f * n) * 3;
+  return deal(e, f).slice(at, at + 3);
 }
+/** A day's three trials. A game without the usual levels says which ones to use, and what they're called: trial = { easy: [level, kind], ... }. */
+const picks = day => drawn(day).map((id, i) => { const g = ZOG.get(id), [lv, kind] = g.trial && g.trial[STEPS[i]] || [STEPS[i], g.kind]; return { g, lv, kind }; });
 const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
 /** Today's record. log holds each day's three results: seconds, -1 for a miss, or null. */
 function daily() {
-  const D = db.daily = db.daily || { log: {}, best: 0 }, day = today();
-  if (D.day === day && D.draw !== DRAW) delete D.log[day]; // the draw changed, so today's trials did too
-  if (D.day !== day || D.draw !== DRAW) { D.day = day; D.draw = DRAW; D.games = {}; D.boards = {}; }
+  const D = db.daily = db.daily || { log: {}, best: 0 }, day = today(), draw = day < ERAS[1].from ? 2 : drawn(day).join(); // 2 is what the first draw was saved as
+  if (D.day !== day || D.draw !== draw) { D.day = day; D.draw = draw; D.games = {}; D.boards = {}; } // the draw also changes when an update brings new games. What you've won today stays won.
   D.log[day] = D.log[day] || [null, null, null];
   return D;
 }
@@ -97,10 +101,10 @@ function dailyPage() {
   const D = daily(), L = D.log[D.day], n = streak(D), P = picks(D.day), got = solved(L), left = L.filter(v => v === null).length;
   $('streak').innerHTML = `<div class="ladder">${[1, 2, 3].map(k => `<span class="${got >= k ? 'got' : ''}">${crown(k, 64)}<b>${['', 'Rusty', 'Silver', 'Golden'][k]}</b><small>${k} ${k > 1 ? 'trials' : 'trial'}</small></span>`).join('')}</div><h1>${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'Win a crown'}</h1><p>${got === 3 ? 'All three trials won. See you tomorrow!' : !left ? 'All done for today. New trials arrive at midnight.' : got ? `Win ${left === 1 ? 'the last trial' : 'more trials'} for a better crown.` : "Each of today's trials you win upgrades your crown."}</p>`;
   $('three').innerHTML = '';
-  P.forEach(({ g, lv }, i) => {
+  P.forEach(({ g, lv, kind }, i) => {
     const b = document.createElement('button'), v = L[i];
     b.className = 'pick'; b.style.background = g.theme.rise; b.style.color = g.theme.text; b.disabled = v !== null;
-    b.innerHTML = `${art(g)}<span>${g.name}<small>${g.levels[lv].name} · ${g.kind}</small>${v === null && !tried(g) ? '<i>New to you</i>' : ''}</span><em>${v === null ? D.games[i] ? 'Continue' : 'Play' : v < 0 ? 'Missed' : g.noTime ? 'Won' : 'Won ' + time(v)}</em>`;
+    b.innerHTML = `${art(g)}<span>${g.name}<small>${g.levels[lv].name} · ${kind}</small>${v === null && !tried(g) ? '<i>New to you</i>' : ''}</span><em>${v === null ? D.games[i] ? 'Continue' : 'Play' : v < 0 ? 'Missed' : g.noTime ? 'Won' : 'Won ' + time(v)}</em>`;
     b.onclick = () => { if (today() !== D.day) show({ daily: 1 }); else go({ id: g.id, lv, d: i }); };
     $('three').append(b);
   });
@@ -143,7 +147,7 @@ function show(st) {
   store(); G = null; nav++; bright(false); $('wait').hidden = true;
   const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
-  if (page !== 'play') for (const p of PAGES) $(p).hidden = p !== page;
+  if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') hub();
   if (page === 'daily') dailyPage();
   if (page === 'menu') menu(g);
@@ -258,6 +262,7 @@ function map(g, lv, tab) {
 }
 
 /* ---------- Playing ---------- */
+const TRAILS = new WeakMap(); // the moves behind each half-played board, so Undo still works after a look at the rules
 async function play(g, lv, d, n) {
   const D = d === undefined ? null : daily();
   if (D && D.log[D.day][d] !== null) return history.back(); // already finished
@@ -271,9 +276,11 @@ async function play(g, lv, d, n) {
   $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.name}\u00a0${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + (lone(L) ? '' : '\u00a0' + p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
-  G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
-    opt: k => opt(g, k), look: lookOf(g), commit, snap, live: redraw, draw, check: after, undo: () => $('undo').onclick(), tip: () => $('hint').onclick() };
-  const mine = G; G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
+  G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept && TRAILS.get(kept) || [], hint: null, won: false, el, pad: $('pad'),
+    opt: k => opt(g, k), look: lookOf(g) };
+  const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
+  Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
+  G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
   const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear'; $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
   $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
@@ -303,9 +310,21 @@ function draw() {
   if (hint) {
     note.innerHTML = '<p></p><div class="row"><button class="text" id="do"></button><button class="text" id="no">Close</button></div>';
     note.firstChild.textContent = hint.text;
-    $('do').textContent = hint.label; $('do').hidden = !hint.act; $('do').onclick = () => commit(hint.act);
+    $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost; $('do').onclick = () => hint.lost ? rescue() : commit(hint.act);
     $('no').onclick = () => { G.hint = null; draw(); };
   } else note.textContent = g.status(p, s, G);
+}
+/** Stuck: looks back through the moves made for the latest position that can still be won, and offers to go there. */
+async function rescue() {
+  const mine = G, { g, p, hist: H } = G, end = Date.now() + 4000, rest = () => new Promise(f => setTimeout(f, 30)), put = q => s => { const tips = s.tips; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, q); if (tips) s.tips = tips; };
+  const can = t => { const h = g.hint(p, JSON.parse(t), mine); return !!h && !!h.act && !h.unsure; }, len = H.length, gone = () => G !== mine || H.length !== len || !G.hint;
+  $('note').textContent = 'Looking back…'; await rest(); if (gone()) return;
+  if (!len || !can(H[0])) G.hint = { text: 'I can\'t find a spot to go back to, so it\'s best to start this one over.', label: 'Start over', act: put(g.start(p, G.rec)) };
+  else {
+    let a = 0, b = len - 1; while (a < b && Date.now() < end) { const c = (a + b + 1) >> 1; if (can(H[c])) a = c; else b = c - 1; await rest(); if (gone()) return; }
+    const n = len - a; G.hint = { text: n > 1 ? `Your last ${n} moves led to a dead end.` : 'That last move led to a dead end.', label: n > 1 ? `Take back ${n}` : 'Take it back', act: put(JSON.parse(H[a])) };
+  }
+  draw();
 }
 /* Thinking shouldn't turn the screen off, so it stays on for four minutes after each touch while a game is open. */
 let lamp = null, dusk = 0;
@@ -319,7 +338,8 @@ const showClock = () => { $('clock').hidden = !!G.g.options && G.g.options.some(
 const clock = () => (G.g.clock && G.g.clock(G.p, G.s)) ?? time(G.secs);
 function store() {
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
-  if (G.D) { if (G.D.day === G.day) G.D.games[G.d] = { s: G.s, secs: G.secs }; } else rec(G.g).games[slot(G.g, G.lv, G.p.num)] = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs };
+  const now = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs }; TRAILS.set(now, G.hist);
+  if (!G.D) rec(G.g).games[slot(G.g, G.lv, G.p.num)] = now; else if (G.D.day === G.day) G.D.games[G.d] = now;
   save();
 }
 /** Remember this position for Undo. */
@@ -333,7 +353,7 @@ function after() {
 }
 function redraw() { draw(); }
 function finishDaily(good) {
-  const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && g.arcade; // arcade battles can be tried again until they're won
+  const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && (g.arcade || g.retry || g.trial); // battles and games of chance can be tried again until they're won
   G.won = true; G.hint = null; if (L[d] === null && !again) L[d] = good ? G.secs : -1;
   if (D.day === day) delete D.games[d];
   const n = streak(D), got = solved(L); D.best = Math.max(D.best, n); save();

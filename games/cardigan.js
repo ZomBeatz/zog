@@ -138,7 +138,7 @@ function plan(p, s) {
     if (trail.p !== p) { trail = { p, at: new Map() }; follow(p, start(p), p.way); } let mv = trail.at.get(spotKey(s)); if (!mv) { const w = shortest(p, s, ZOG.rng(s.m + 1), 240, p.max); if (!w) return null; follow(p, s, w.L); mv = w.L[0]; } if (!mv) return null;
     const t = mv[0] === DECK ? -1 : p.a[top(run(p, s, mv[0]))]; return { mv, m: { t, from: mv[0], to: mv[1], kind: mv[0] === DECK ? 'turn' : mv[1] < SHELF ? s.c[mv[1]].length ? 'stack' : 'move' : s.r[mv[1] - SHELF] === t ? 'file' : 'open' } };
   }
-  const q = lite(p, s), m = easy(p, q) || solve(p, s); if (!m || m === 'none') return null; const deep = m.card !== undefined && top(s.w) !== m.card, j = s.r.indexOf(m.t);
+  const q = lite(p, s), way = solve(p, s), m = way === null ? null : easy(p, q) || way; if (!m || m === 'none') return null; const deep = m.card !== undefined && top(s.w) !== m.card, j = s.r.indexOf(m.t);
   return { m, deep, mv: [m.card !== undefined ? WASTE : m.from, m.kind === 'stack' ? m.to : m.kind === 'move' ? s.c.findIndex(C => !C.length) : SHELF + (j < 0 ? s.r.indexOf(-1) : j)] };
 }
 const stuck = (p, s) => { const q = lite(p, s); return !easy(p, q) && !choices(p, q).length; };
@@ -156,7 +156,7 @@ function titled(name, fill) {
 const label = (name, t, sub) => `<rect width="${CW}" height="${CH}" rx=".13" fill="${HUES[t % 12]}" stroke="#4a3a2a" stroke-width=".04"/>${titled(name, ink(t))}<path d="M.16 .76H${CW - .16}" stroke="${ink(t)}" stroke-width=".04" opacity=".5"/><text x="${CW / 2}" y="1.14" font-size=".34" font-weight="600" fill="${ink(t)}">${sub}</text>`;
 
 ZOG.add({
-  id: 'cardigan', name: 'Cardigan', kind: 'Word solitaire', trying: true, unit: 'deal',
+  id: 'cardigan', name: 'Cardigan', kind: 'Word solitaire', unit: 'deal',
   goal: 'It\'s the end of the day at the library and the word cards are everywhere. File each one with its topic. Every deal can be won.',
   theme: { bg: '#4d5b3c', rise: '#5a6946', line: '#8a9c6f', text: '#fbf6e4', dim: '#e9ebd4', hot: '#ffcf5c', ink: '#2a331e' },
   art: `<rect width="120" height="90" fill="#62724c"/><path d="M0 62H120V90H0z" fill="#8a5a33"/><path d="M8 68H56V86H8zM64 68H112V86H64z" fill="#a9713f"/><path d="M26 77h12M82 77h12" stroke="#f2d08a" stroke-width="4" stroke-linecap="round"/><g font-weight="800" text-anchor="middle"><g transform="rotate(-9 30 34) translate(8 14) scale(21)">${front('SWAN')}</g><g transform="rotate(5 86 30) translate(63 10) scale(21)">${front('PIANO')}</g><g transform="translate(35 32) scale(21)">${label('Birds', 1, '5 words')}</g></g>`,
@@ -165,7 +165,7 @@ ZOG.add({
   make, start, won: (p, s) => s.n === p.names.length, extra: (p, s) => `All ${p.names.length} topics filed${p.max ? s.m === p.max ? ' with your very last move' : `, with ${many(p.max - s.m, 'move')} to spare` : ''}${s.tips ? `${p.max ? ' and' : ', with'} ${many(s.tips, 'hint')}` : ''}.`,
   status: (p, s, G) => G && G.say || (full(p, s) ? 'You\'re out of moves. Undo a few, or clear the board to start this deal over.' : stuck(p, s) ? 'Nothing else fits anywhere. Undo a few moves and try another way.' : s.r.every(t => t < 0) && !s.n ? 'Put a topic card in a drawer, then file its words.' : `${s.n} of ${p.names.length} topics filed.`),
   hint(p, s) {
-    const P = plan(p, s), left = p.max - s.m; if (!P) return { text: p.max ? left ? `There doesn't seem to be a way to finish with ${many(left, 'move')} left. Undo a few and try another way.` : 'You\'re out of moves. Undo a few and try another way.' : solve(p, s) === null ? 'This deal can\'t be won from here. Undo a few moves and try another way.' : 'There doesn\'t seem to be a way to win from here. Undo a few moves and try another way.', label: '' }; const { m, mv, deep } = P, name = t => `“${p.names[t]}”`;
+    const P = plan(p, s), left = p.max - s.m; if (!P) return { text: p.max ? left ? `There doesn't seem to be a way to finish with ${many(left, 'move')} left. Undo a few and try another way.` : 'You\'re out of moves. Undo a few and try another way.' : solve(p, s) === null ? 'This deal can\'t be won from here. Undo a few moves and try another way.' : 'There doesn\'t seem to be a way to win from here. Undo a few moves and try another way.', lost: true }; const { m, mv, deep } = P, name = t => `“${p.names[t]}”`;
     if (m.kind === 'turn') { const go = q => { let n = 0; for (let m = plan(p, q); m && m.m.kind === 'turn'; m = plan(p, q)) { n += q.k.length > 0; apply(p, q, m.mv); } return n; }, n = go(copy(s)); return { text: n > 1 ? `Turn over the next ${n} cards.` : 'Turn over the next card.', label: 'Do it', act: s => { s.tips++; go(s); } }; }
     if (deep) return { text: m.kind === 'open' ? `The ${name(m.t)} card is in the deck, and it's a good one to do next.` : `There's a card for the ${name(m.t)} drawer in the deck.`, label: 'Find it', act: s => { s.tips++; for (let k = 0; top(s.w) !== m.card && k < 200; k++) apply(p, s, [DECK, WASTE]); } };
     const c = top(run(p, s, mv[0])), card = isTopic(p, c) ? `the ${name(c)} card` : p.cards[c], on = m.kind === 'stack' && p.cards[top(s.c[m.to])], under = mv[0] < WASTE && s.c[mv[0]].length > run(p, s, mv[0]).length, why = under ? ' to get at the card underneath' : '';

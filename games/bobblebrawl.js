@@ -155,7 +155,7 @@ function lay(c, t) {
 }
 
 ZOG.add({
-  id: 'bobblebrawl', name: 'Bobblebrawl', kind: 'Arena shooter', trying: true, arcade: true, noTime: true, unit: 'desk',
+  id: 'bobblebrawl', name: 'Bobblebrawl', kind: 'Arena shooter', arcade: true, noTime: true, unit: 'desk',
   goal: 'It\'s after closing time and the bobbleheads are loose on the desk. Every one you knock over gets you the next tool. Be first to knock someone over with the golden plunger.',
   theme: { bg: '#ff9d7a', rise: '#ffb89d', line: '#d96a45', text: '#43150c', dim: '#74301f', hot: '#8c1f3c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#c98a5a"/><path d="M0 18H120M0 45H120M0 72H120" stroke="#b87846" stroke-width="2"/><rect x="38" y="58" width="50" height="34" rx="4" fill="#3b4258"/>${range(8).map(i => `<rect x="${43 + i % 4 * 10.5}" y="${63 + (i >> 2) * 11}" width="8" height="8" rx="2" fill="#eef0f6"/>`).join('')}<g transform="translate(29 36) scale(15)">${svg(BODIES[0])}${svg(HEADS[0])}</g><g transform="translate(94 34) scale(-13 13)">${svg(BODIES[5])}${svg(HEADS[5])}</g><g transform="translate(47 47) scale(19)">${svg(ART.staple)}</g><g transform="translate(76 46) rotate(180) scale(16)">${svg(ART.popper)}</g><path d="M58 34h6v3h-6zM60 27h6v3h-6z" fill="#dfe6ee"/><circle cx="66" cy="38" r="2.500" fill="#e8453c"/><circle cx="61" cy="43" r="2" fill="#3d84e0"/><g transform="translate(61 13) scale(16)">${svg(ART.gold)}</g>`.replace('2.500', '2.5'),

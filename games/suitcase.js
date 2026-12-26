@@ -133,7 +133,7 @@ const face = (c, p, id, x, y, z = 1) => { const u = suitOf(p, id), r = rank(id),
 const rear = (c, x, y, z = 1) => ZOG.sprite(c, 'scback', CARD, x, y, z, k => { box(k, .015, .015, .97, 1.37, .1, '#1f7f86', '#4a2a14', .03); box(k, .09, .09, .82, 1.22, .06, null, '#8fd6d0', .025); k.fillStyle = '#c98a45'; k.fillRect(.22, .03, .1, 1.34); k.fillRect(.68, .03, .1, 1.34); k.fillStyle = '#ffd98a'; k.fillRect(.205, .5, .13, .1); k.fillRect(.665, .5, .13, .1); box(k, .38, .62, .24, .2, .04, '#fff8e8'); pip(k, 1, '#d0541b', .5, .72, .15); });
 
 ZOG.add({
-  id: 'suitcase', name: 'Suitcase', kind: 'FreeCell and Spider', trying: true, unit: 'deal',
+  id: 'suitcase', name: 'Suitcase', kind: 'FreeCell and Spider', unit: 'deal',
   goal: 'Two classic card games for the road. Get every card sorted and packed away, from ace to king.',
   theme: { bg: '#4a2a1a', rise: '#6b4028', line: '#a3703f', text: '#fdf0dc', dim: '#e2c19c', hot: '#ffc24a', ink: '#3a2010' },
   art: `<rect width="120" height="90" fill="#1f7f86"/><path d="M45 28v-7q0-5 5-5h20q5 0 5 5v7" fill="none" stroke="#6b3a1c" stroke-width="5"/><rect x="12" y="26" width="96" height="70" rx="9" fill="#c98a45"/><path d="M12 42h96v4H12z" fill="#8f5527"/><path d="M26 26h9v64h-9zM85 26h9v64h-9z" fill="#8f5527"/><path d="M24 38h13v12H24zM83 38h13v12H83z" fill="#ffd98a"/><g transform="rotate(-8 54 58)"><rect x="41" y="41" width="22" height="31" rx="3" fill="#fff8e8"/><path transform="translate(52 57) scale(18)" d="${PIP[1]}" fill="#d0541b"/></g><circle cx="73" cy="58" r="8.5" fill="#fff8e8"/><path transform="translate(73 58) scale(13)" d="${PIP[0]}" fill="#24407a"/>`,
@@ -142,7 +142,7 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }])), make, start, won: done,
   status: (p, s, G) => G && G.say || (p.suits ? `${s.f.length} of 8 suits packed.${s.st.length ? ` ${s.st.length / 10} more ${s.st.length === 10 ? 'row' : 'rows'} to deal.` : ''}` : (n => n ? `${n} of 52 cards packed.` : 'Tap a card to move it, or drag it.')(s.f.reduce((a, b) => a + b))),
   hint(p, s) {
-    const m = next(p, s); if (!m) return { text: 'I can\'t find a way to win from here. Undo a few moves and try another way.', label: '' }; const [a, b, n] = m; if (a === DEAL) return { m, text: 'Deal one more card onto every column.', label: 'Deal', act: s => { apply(p, s, m); } };
+    const m = next(p, s); if (!m) return { text: 'I can\'t find a way to win from here. Undo a few moves and try another way.', lost: true }; const [a, b, n] = m; if (a === DEAL) return { m, text: 'Deal one more card onto every column.', label: 'Deal', act: s => { apply(p, s, m); } };
     const c = a >= CELL ? s.c[a - CELL] : s.t[a][s.t[a].length - n]; return { m, label: 'Move it', act: s => { apply(p, s, m); }, text: b === HOME ? `Pack away ${say(p, c)}.` : b >= CELL ? `Put ${say(p, c)} on a loose spot.` : s.t[b].length ? `Move ${say(p, c)} onto ${say(p, top(s.t[b]))}.` : `Move ${say(p, c)} to the empty column.` };
   },
   room: true,

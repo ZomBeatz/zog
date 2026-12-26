@@ -90,7 +90,7 @@ const blob = (c, col, x, y, z = 1) => ZOG.sprite(c, 'wfjam' + col, [0, 0, 1, 1],
 const TOFFEE = (c, x, y, z = 1) => ZOG.sprite(c, 'wftoffee', [0, 0, 1, 1], x, y, z, k => { k.strokeStyle = '#ffce6b'; k.lineWidth = .1; k.beginPath(); k.roundRect(.1, .1, .8, .8, .2); k.stroke(); k.strokeStyle = '#8f5a14'; k.lineWidth = .035; k.beginPath(); k.roundRect(.04, .04, .92, .92, .23); k.stroke(); k.beginPath(); k.roundRect(.16, .16, .68, .68, .15); k.stroke(); });
 
 ZOG.add({
-  id: 'wafflock', name: 'Wafflock', kind: 'Block fitting', trying: true, unit: 'waffle',
+  id: 'wafflock', name: 'Wafflock', kind: 'Block fitting', unit: 'waffle',
   goal: 'A giant waffle, and all the fillings in funny shapes. Fill a whole row or column and somebody eats it. Get every strawberry eaten!',
   theme: { bg: '#fff3dc', rise: '#ffe0a8', line: '#dba650', text: '#43260f', dim: '#75502b', hot: '#c8243b', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#ffd9e0"/><rect x="14" y="5" width="92" height="92" rx="14" fill="#c98635"/><rect x="18" y="9" width="84" height="84" rx="10" fill="#eab15c"/>${range(20).map(i => `<rect x="${22 + i % 5 * 15.6}" y="${13 + (i / 5 | 0) * 15.6}" width="13" height="13" rx="3" fill="${{ 1: '#4a5fd0', 2: '#4a5fd0', 7: '#4a5fd0', 10: '#d63447', 11: '#d63447', 12: '#d63447', 13: '#f0a92b', 14: '#f0a92b', 15: '#3fb68b' }[i] || '#c98635'}"/>`).join('')}<g transform="translate(84 32) scale(27)"><path d="M0 .42C-.42.16-.46-.26-.18-.28Q0-.24.18-.28C.46-.26.42.16 0 .42z" fill="#e0263b" stroke="#fff" stroke-width=".06"/><path d="M-.24-.3Q-.08-.2 0-.18.08-.2.24-.3.1-.36.05-.35L.03-.48H-.04L-.05-.35Q-.1-.36-.24-.3z" fill="#3f9b3a"/><path d="M-.17-.12v.08M.05-.14v.08M.2-.02v.08M-.06.06v.08M.09.16v.08M-.18.04v.08" stroke="#ffe08a" stroke-width=".05" stroke-linecap="round"/></g>`,
@@ -100,7 +100,7 @@ ZOG.add({
   lost: (p, s) => p.endless && stuck(p, s) ? `Nothing fits any more. You scored ${s.score}, with ${many(s.eaten, 'line')} eaten.` : '',
   clock: (p, s) => p.endless ? String(s.score) : null,
   status: (p, s, G) => G && G.say || (p.endless ? s.eaten ? `${many(s.eaten, 'line')} eaten${s.run > 1 ? `, ${s.run} turns in a row` : ''}. Best score: ${G.rec.peak || 0}.` : 'Fill a whole row or column to get it eaten.' : stuck(p, s) ? 'Nothing fits any more. Undo a few and try another way.' : left(s) === 1 ? 'One strawberry left!' : `${left(s)} strawberries left.`),
-  hint(p, s) { const m = plan(p, s); return m ? { m, text: 'This piece fits well here.', label: 'Put it there', act: s => { lay(p, s, m); } } : { text: stuck(p, s) ? 'Nothing fits any more. Undo a few and try another way.' : 'There doesn\'t seem to be a way to finish from here. Undo a few and try another way.', label: '' }; },
+  hint(p, s) { const m = plan(p, s); return m ? { m, text: 'This piece fits well here.', label: 'Put it there', act: s => { lay(p, s, m); } } : { text: stuck(p, s) ? 'Nothing fits any more. Undo a few and try another way.' : 'There doesn\'t seem to be a way to finish from here. Undo a few and try another way.', lost: true }; },
   view(G) {
     const { p, el } = G, W = 10, H = 14.1, Z = 1.18, X0 = (W - N * Z) / 2, Y0 = .28, TY = 10.35, TH = 3.6, small = .66; let held = null, sel = -1, last = '', crumbs = [], pops = new Map(), raf = 0, shown = [];
     const slot = k => 1.75 + k * 3.25, size = S => Math.min(small, 2.95 / S.w, 3.1 / S.h), now = () => performance.now();

@@ -70,7 +70,7 @@ const VAN = `${wheels(2)}<rect x=".04" y=".06" width="1.92" height=".88" rx=".16
 const TINTS = [1, 3, 5, 4, 6, 0, 9, 10, 8, 2, 7, 11].map(i => HUES[i]);
 
 ZOG.add({
-  id: 'honkout', name: 'Honkout', kind: 'Traffic jam escape', trying: true,
+  id: 'honkout', name: 'Honkout', kind: 'Traffic jam escape',
   goal: 'Can YOU get out? Roll the parked cars out of the way until the ice cream van can drive off to the beach.',
   theme: { bg: '#fff0b8', rise: '#ffdf7a', line: '#d9a42c', text: '#35270f', dim: '#6a5220', hot: '#c2255c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#5b6275"/><path d="M96 0H120V90H96z" fill="#f2d58a"/><path d="M112 0Q106 12 112 24T112 48 112 72 112 96H120V0z" fill="#4fb3d9"/><path d="M0 30H96M0 60H96" stroke="#fff" stroke-width="2" stroke-dasharray="8 7" opacity=".6"/><g transform="translate(6 32) scale(27)">${VAN}</g><g transform="translate(92 2) rotate(90) scale(27)">${auto(2, HUES[1])}</g><g transform="translate(6 62) scale(27)">${auto(3, HUES[3])}</g><g transform="translate(6 1) scale(27)">${auto(2, HUES[5])}</g>`,

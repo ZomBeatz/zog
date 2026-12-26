@@ -34,7 +34,7 @@ const KIN = [['#ffd35a', '#4a3200'], ['#8fd6a4', '#0f3d22'], ['#9ec5ff', '#122c5
 const face = (x, y, z, q) => `<g transform="translate(${x} ${y}) scale(${z})"><circle r=".5" fill="#fff6e8"/><path d="${['M-.52-.12Q-.5-.62 0-.62T.52-.12Q.2-.4-.52-.12z', 'M-.62-.2H.62V-.32H.36Q.34-.78 0-.78T-.36-.32H-.62z', 'M-.5-.1Q-.72.5-.5.6L-.4 0Q0-.36.4 0L.5.6Q.72.5.5-.1 .4-.62 0-.62T-.5-.1z', 'M-.46-.2L0-.92.46-.2Q0-.4-.46-.2z'][q]}" fill="${KIN[q][1]}"/><circle cx="-.17" cy="0" r=".06" fill="#2b1a33"/><circle cx=".17" cy="0" r=".06" fill="#2b1a33"/><path d="M-.18.17Q0 .36.18.17" fill="none" stroke="#2b1a33" stroke-width=".07" stroke-linecap="round"/></g>`;
 
 ZOG.add({
-  id: 'wordkin', name: 'Wordkin', kind: 'Word groups', trying: true, unit: 'reunion', noUndo: true,
+  id: 'wordkin', name: 'Wordkin', kind: 'Word groups', unit: 'reunion', noUndo: true,
   goal: 'Sixteen words turned up at the reunion and nobody remembers who\'s related. Sort them into four families of four.',
   theme: { bg: '#f1dcf3', rise: '#e2c1e6', line: '#b583bd', text: '#3a1642', dim: '#694473', hot: '#7b1fa2', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#cf9ad8"/><path d="M0 0H120V14Q110 24 100 14T80 14T60 14T40 14T20 14T0 14z" fill="#b476c0"/>${range(4).map(q => `<rect x="${7 + q % 2 * 55}" y="${28 + (q >> 1) * 30}" width="51" height="25" rx="5" fill="${KIN[q][0]}"/>${face(22 + q % 2 * 55, 42 + (q >> 1) * 30, 15, q)}<path d="M${35 + q % 2 * 55} ${37 + (q >> 1) * 30}h16M${35 + q % 2 * 55} ${45 + (q >> 1) * 30}h11" stroke="${KIN[q][1]}" stroke-width="4" stroke-linecap="round"/>`).join('')}`,

@@ -30,7 +30,7 @@ const DARK = ['#a82a22', '#2459a3', '#c48a12', '#2a7a3e', '#6d3b9a', '#c25e12', 
 const SHARK = [['#5d6f8c', 'M-1.3 0L-2.2-1Q-1.8 0-2.1.8zM-.4-.7L.1-1.5.5-.75z'], ['#7b8fae', 'M-1.6 0Q-.6-1 .7-.85 1.9-.6 2 0 1.6.8.4.85-.8.8-1.6 0z'], ['#e9eef7', 'M-1.2.22Q.2.6 1.75.36 1.2.8.4.85-.6.8-1.2.22z'], ['#5d6f8c', 'M-.1.3Q.1 1.1-.5 1.15-.6.6-.1.3z'], ['#1d2440', 'M.95.28L1.85.2 1.6.52 1.1.55z' + oval(1.15, -.25, .12)], ['#fff', 'M1.05.28L1.13.42 1.22.27zM1.28.26L1.36.4 1.45.24zM1.5.24L1.58.37 1.67.22z'], ['#1d2440', 'M.88-.56L1.36-.4 1.33-.33.86-.47z']];
 
 ZOG.add({
-  id: 'finmunch', name: 'Finmunch', kind: 'Eat and grow', trying: true, arcade: true, noTime: true, unit: 'reef',
+  id: 'finmunch', name: 'Finmunch', kind: 'Eat and grow', arcade: true, noTime: true, unit: 'reef',
   goal: 'In the ad, a fish with a 5 swims straight into a fish with a 90. You can do better. Eat smaller numbers, grow, and swallow the shark.',
   theme: { bg: '#8fd9e8', rise: '#6cc8dc', line: '#3a9db5', text: '#0b2f3d', dim: '#1f5566', hot: '#c2410c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#2b9fc4"/><path d="M0 74Q30 64 60 76T120 72V90H0z" fill="#e8cf95"/><path d="M12 78Q6 60 14 48 20 62 18 78zM104 76Q112 58 104 44 96 60 98 76z" fill="#2a9a6a"/><g transform="translate(80 50) scale(17)">${svg(SHARK)}</g><g transform="translate(28 62) scale(14)">${svg(HERO)}</g><text x="28" y="46" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">12</text><text x="66" y="28" font-size="12" font-weight="800" text-anchor="middle" fill="#ffd9d0">100</text>`,

@@ -184,7 +184,7 @@ function card(T, all) {
 }
 
 ZOG.add({
-  id: 'nogginfair', name: 'Noggin Fair', kind: 'Twelve brain tests', arcade: true, noTime: true, trying: true, noDaily: true, noResume: true, rev: 1, unit: 'try',
+  id: 'nogginfair', name: 'Noggin Fair', kind: 'Twelve brain tests', arcade: true, noTime: true, noDaily: true, noResume: true, rev: 1, unit: 'try',
   goal: 'Twelve quick booths based on real thinking tests. Each takes about a minute and keeps your scores, so you can see how you change.',
   theme: { bg: '#fff3df', rise: '#ffdfb5', line: '#e2b57b', text: INK, dim: '#65557a', hot: PINK, ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8fd3f0"/><path d="M0 72H120V90H0z" fill="#6cbf6a"/><path d="M26 34H94V80H26z" fill="#fff3df"/><path d="M26 58H94V80H26z" fill="#7a55d6"/><path d="M60 6L100 32H20z" fill="${PINK}"/>${range(8).map(i => `<path d="M${20 + i * 10} 32h10v7a5 5 0 0 1-10 0z" fill="${i % 2 ? '#fff' : PINK}"/>`).join('')}<path d="M60 6V1l9 3-9 3" fill="#ffc72e"/><g transform="translate(62 54) scale(9)">${DUCK(0)}</g><circle cx="106" cy="50" r="8" fill="#ffc72e"/><path d="M106 58v16" stroke="${INK}"/><circle cx="13" cy="44" r="8" fill="#e23b3b"/><path d="M13 52v22" stroke="${INK}"/>`,

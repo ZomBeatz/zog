@@ -47,7 +47,7 @@ const FLASK = on => `<path d="M-.14-.5H.14V-.16L.42.36Q.46.5.32.5H-.32Q-.46.5-.4
 const ICON = ['<circle cx="-.42" r=".32" fill="#e23b3b"/><circle cx="0" r=".32" fill="#ffc72e"/><circle cx=".42" r=".32" fill="#2f7df0"/>', `<path transform="translate(-.38 0) scale(.75)" d="${SHAPES[2]}" fill="#fff"/><path transform="translate(.4 0) scale(.75)" d="${SHAPES[3]}" fill="#fff"/>`, '<text y=".3" font-size=".85" font-weight="800" text-anchor="middle" fill="#fff">123</text>'];
 
 ZOG.add({
-  id: 'brewswitch', name: 'Brewswitch', kind: 'Quick sorting', arcade: true, noTime: true, trying: true, rev: 1, unit: 'brew',
+  id: 'brewswitch', name: 'Brewswitch', kind: 'Quick sorting', arcade: true, noTime: true, rev: 1, unit: 'brew',
   goal: 'Drop each ingredient into the jar that matches its color, shape or number. The rule keeps changing, so stay sharp!',
   theme: { bg: '#ffd670', rise: '#ffe8ad', line: '#dfa82e', text: '#33220a', dim: '#6b4f14', hot: '#0a6b5c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#ffcb4d"/><path d="M0 70H120V90H0z" fill="#a8642a"/><path d="M30 40h60q8 34-14 40H44Q22 74 30 40z" fill="#33304a"/><rect x="24" y="34" width="72" height="10" rx="5" fill="#4a4668"/><ellipse cx="60" cy="36" rx="29" ry="4" fill="#12a08a"/><g transform="translate(38 17) scale(17)"><path d="${SHAPES[0]}" fill="#e23b3b" stroke="#33220a" stroke-width=".07"/></g><g transform="translate(63 14) scale(17)"><path d="${SHAPES[2]}" fill="#fff3c4" stroke="#33220a" stroke-width=".07"/></g><g transform="translate(86 18) scale(17)"><path d="${SHAPES[3]}" fill="#2f7df0" stroke="#33220a" stroke-width=".07"/></g>`,

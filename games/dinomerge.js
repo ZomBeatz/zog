@@ -85,7 +85,7 @@ const NEST = [['#7a5029', oval(0, 0, .92, .36)], ['#9a6a3a', 'M-.9-.06L-.5-.3-.4
 const EGG = [['#fff8e8', 'M-.38-.36Q-.38-1.02 0-1.02 .38-1.02.38-.36 .38 .02 0 .02-.38 .02-.38-.36z'], ['#ead9b8', 'M.38-.36Q.38 .02 0 .02-.26 .02-.34-.16 .1-.04.26-.4.32-.66.24-.86.38-.66.38-.36z'], ['#86d04f', oval(-.14, -.66, .09, .11) + oval(.13, -.42, .08, .09) + oval(-.12, -.24, .06) + oval(.1, -.82, .05)]];
 
 ZOG.add({
-  id: 'dinomerge', name: 'Dinomerge', kind: 'Merge and defend', trying: true, arcade: true, noTime: true, rev: 1, unit: 'valley',
+  id: 'dinomerge', name: 'Dinomerge', kind: 'Merge and defend', arcade: true, noTime: true, rev: 1, unit: 'valley',
   goal: 'Everyone watching the ad is shouting "merge them!" Now you can. Combine matching dinosaurs into bigger ones before the robots reach your fence.',
   theme: { bg: '#ffe0b8', rise: '#fbc88a', line: '#d3924a', text: '#3a2210', dim: '#6d4626', hot: '#2b6cb0', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8fd3f2"/><path d="M50 50L84 14 90 17 96 13 124 50z" fill="#c98a86"/><path d="M84 14L90 17 96 13 93 24 90 20 87 28z" fill="#ff7a3c"/><path d="M0 44Q18 34 34 44 50 34 66 44 82 35 98 44 110 36 120 42V90H0z" fill="#5fa04a"/><path d="M0 58H120V90H0z" fill="#aad36c"/><g transform="translate(101 66) scale(20)">${svg([...ROBOT, ...LEG.map(([c, d]) => [c, d])])}</g><g transform="translate(22 86) scale(27)">${svg(DINOS[2])}</g><g transform="translate(66 87) scale(37)">${svg(DINOS[8])}</g><g transform="translate(103 88) scale(22)">${svg(DINOS[1])}</g>`,

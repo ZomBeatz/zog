@@ -43,7 +43,7 @@ const CROWN = [['#ffc62e', 'M-.27-1.64L-.32-2 -.14-1.84 0-2.08 .14-1.84 .32-2 .2
 const sign = ([op, v]) => ({ '+': '+', '-': '−', '*': '×', '/': '÷' })[op] + v, fine = ([op]) => op === '+' || op === '*';
 
 ZOG.add({
-  id: 'quackrush', name: 'Quackrush', kind: 'Crowd runner', trying: true, arcade: true, noTime: true, unit: 'walk',
+  id: 'quackrush', name: 'Quackrush', kind: 'Crowd runner', arcade: true, noTime: true, unit: 'walk',
   goal: 'Finally, someone who picks the right gate. Steer your ducklings through the best numbers, dodge the geese, and take on the Big Goose.',
   theme: { bg: '#bfe8a8', rise: '#a3d888', line: '#6fae52', text: '#1c3312', dim: '#3a5a2b', hot: '#d9480f', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8fd3f2"/><path d="M0 26H120V90H0z" fill="#86c96a"/><path d="M48 26H72L112 90H8z" fill="#f2ddb0"/><path d="M36 22H59V46H36z" fill="#3d84e0" opacity=".9"/><path d="M61 22H84V46H61z" fill="#e8453c" opacity=".9"/><text x="47.5" y="39" font-size="15" font-weight="800" text-anchor="middle" fill="#fff">×2</text><text x="72.5" y="39" font-size="14" font-weight="800" text-anchor="middle" fill="#fff">−9</text>${[[45, 70], [60, 66], [75, 71], [52, 78], [68, 79], [38, 81], [82, 82], [60, 87]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(16)">${svg(DUCK)}</g>`).join('')}`,

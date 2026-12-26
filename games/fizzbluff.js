@@ -112,7 +112,7 @@ function told(p, s) {
 const wrap = (t, most) => t.split(' ').reduce((L, w) => { const q = L[L.length - 1]; if (q && girth(q + ' ' + w) <= most) L[L.length - 1] = q + ' ' + w; else L.push(w); return L; }, []);
 
 ZOG.add({
-  id: 'fizzbluff', name: 'Fizzbluff', kind: 'Game of nerve', trying: true, noUndo: true, noTime: true, unit: 'duel',
+  id: 'fizzbluff', name: 'Fizzbluff', kind: 'Game of nerve', noUndo: true, noTime: true, unit: 'duel', trial: {}, // trial: a lost daily trial can be tried again
   goal: 'Somebody shook some of the soda cans. Take turns opening them with Clunk the vending machine, and soak it before it soaks you.',
   theme: { bg: '#b51d59', rise: '#c52e69', line: '#f58bb2', text: '#ffffff', dim: '#ffeaf1', hot: '#ffe14d', ink: '#3a0a20' },
   art: `<rect width="120" height="90" fill="#8c1244"/><path d="M0 62H120V90H0z" fill="#ffe9d2"/><path d="M0 62H120V66H0z" fill="#e3b98c"/><g transform="translate(60 33) scale(13)">${machine('think')}</g>${can(24, 66, 15, 'wet')}${can(60, 70, 15, 'none', says.none)}${can(96, 66, 15, 'dry')}`,
@@ -133,12 +133,12 @@ ZOG.add({
     const pill = (x, y, w, h, bg, t, size, on, ink = DARK) => `<rect x="${x}" y="${y + .1}" width="${w}" height="${h}" rx=".3" fill="${DARK}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".3" fill="${on ? bg : '#a9869a'}"/>${words(t, x + w / 2, y + h / 2 + size * .36, size, ink)}`;
     const over = () => won(p, G.s) || lost(p, G.s);
     /** Do something a moment from now, unless the game was left. Waits while the app is in the background. */
-    const later = (fn, ms) => setTimeout(function go() { if (!el.contains(root) || G.won) return; if (document.hidden) return setTimeout(go, 300); fn(); }, ms);
+    const later = (fn, ms) => setTimeout(function go() { if (!el.contains(root) || G.won) return; if (document.hidden) return setTimeout(go, 300); if (G.alive()) fn(); }, ms);
     function perform(m) {
       const s = G.s, n = s.n, who = s.turn, k = s.k[who].indexOf(m); busy = true; sel = -1; G.hint = null; if (who === 0) G.live(); const still = ZOG.still(); let ms = still ? 60 : 420;
       if (m === 'self' || m === 'foe') move(at('.next'), [{ transform: 'none' }, { transform: `translateY(${(m === 'foe') === !who ? -3.5 : 3.7}px) scale(.8)` }], ms, { fill: 'forwards', easing: 'ease-in' });
       else { const q = at(`.${who ? 'its' : 'mine'}${k}`), x = who ? spot(k)[0] : slot(k) + .92, y = who ? spot(k)[1] : Y.kit + .62; ms = still ? 60 : 620; if (q) { q.parentNode.parentNode.append(q.parentNode); move(q, [{ transform: 'none' }, { transform: `translate(${5 - x}px,${Y.can - y}px) scale(1.9)`, offset: .7 }, { transform: `translate(${5 - x}px,${Y.can - y}px) scale(1.7)` }], ms, { fill: 'forwards' }); } if (m === 'bin') move(at('.next'), [{ transform: 'none', offset: .55 }, { transform: 'translate(6px,1px) rotate(140deg)' }], ms + 80, { fill: 'forwards', easing: 'ease-in' }); }
-      later(() => { if (G.s.n !== n) return; busy = false; G.commit(s => play(p, s, m)); }, ms);
+      later(() => { busy = false; if (G.s.n === n) G.commit(s => play(p, s, m)); else G.live(); }, ms); // a hint may have been played in the meantime
     }
     const spot = i => [8.42 + i % 2 * .98, .95 + (i >> 1) * 1.02], mine = m => { if (!busy && !G.won && G.s.turn === 0 && allowed(p, G.s, m)) perform(m); };
     function draw() {
@@ -161,7 +161,7 @@ ZOG.add({
       if (crates !== s.q) { if (crates >= 0) { move(at('.crate'), [{ transform: 'translateX(-4px)' }, { transform: 'none' }], 480, { delay: 350, fill: 'backwards', easing: 'ease-out' }); move(at('.tally'), [{ transform: 'translateX(4px)' }, { transform: 'none' }], 480, { delay: 350, fill: 'backwards', easing: 'ease-out' }); move(at('.next'), [{ transform: 'translateY(-1px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 300, { delay: 750, fill: 'backwards' }); } crates = s.q; }
       else if (new_ && l.to !== undefined || new_ && l.m === 'bin') move(at('.next'), [{ transform: 'translateX(-2.6px) scale(.4)', opacity: 0 }, { transform: 'none', opacity: 1 }], 320, { delay: 250, fill: 'backwards' });
       else if (new_ && l.m === 'ear' && !l.by) move(at('.next'), l.wet ? [{ transform: 'none' }, { transform: 'rotate(7deg)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(5deg)' }, { transform: 'none' }] : [{ transform: 'none' }, { transform: 'scale(1.06)' }, { transform: 'none' }], 420);
-      if (s.turn === 1 && !busy && !G.won && !end) { busy = true; const n = s.n; later(() => { if (G.s.n === n) perform(clunk(p, G.s)); }, new_ ? 1650 : 900); } seen = s.n;
+      if (s.turn === 1 && !busy && !G.won && !end) { busy = true; const n = s.n; later(() => { busy = false; if (G.s.n === n && G.s.turn === 1) perform(clunk(p, G.s)); else G.live(); }, new_ ? 1650 : 900); } seen = s.n;
     }
     return {
       w: W, h: H, draw,

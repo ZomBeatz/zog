@@ -69,7 +69,7 @@ function room(on) {
 }
 
 ZOG.add({
-  id: 'fixflop', name: 'Fixflop', kind: 'Which tool?', trying: true, noUndo: true, retry: true, unit: 'cottage',
+  id: 'fixflop', name: 'Fixflop', kind: 'Which tool?', noUndo: true, retry: true, unit: 'cottage',
   goal: "Grandma's cottage is freezing, and the ad always picks the wrong tool. Can you fix everything in an order that makes sense?",
   theme: { bg: '#24395f', rise: '#34507f', line: '#5674ab', text: '#f2f7ff', dim: '#bccdea', hot: '#ffb52e', ink: '#1a2745' },
   art: `<g transform="translate(-14 -2) scale(14.8)">${room(j => ['window', 'fire', 'cold', 'soup'].includes(j))}</g>`,

@@ -124,7 +124,7 @@ ZOG.add({
   make, start: begin, won: (p, s) => done(s),
   status(p, s) { const n = s.f.reduce((a, b) => a + b); return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
   hint(p, s) {
-    const m = next(p, s); if (!m) return { text: "I can't find a way to win from here. Undo a few moves and try another way." };
+    const m = next(p, s); if (!m) return { text: "I can't find a way to win from here. Undo a few moves and try another way.", lost: true };
     const [a, b, n] = m, c = a === 7 ? top(s.w) : a < 7 ? s.t[a][s.t[a].length - n] : null, on = b < 7 ? top(s.t[b]) : null;
     const text = a === 12 ? s.st.length ? `Turn over ${p.draw > 1 ? 'the next cards' : 'the next card'}.` : 'Turn the deck over and go through it again.' : b > 7 ? `Lay ${say(c)} to rest.` : `Move ${say(c)} ${on === undefined ? 'to the empty column' : 'onto ' + say(on)}.`;
     return { text, m, label: a === 12 ? 'Turn' : 'Move it', act: s => { apply(p, s, m); } };

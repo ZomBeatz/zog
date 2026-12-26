@@ -107,7 +107,7 @@ const SLICE = [['#ffffff', oval(0, .02, .86, .2)], ['#f7dfae', 'M-.6-.08L.62-.08
 const FLAME = [['#ff8a2a', 'M0-.3Q.26-.02.18.16A.2.2 0 0 1-.18.16Q-.22 0-.06-.1-.06-.2 0-.3z'], ['#ffd23f', 'M0-.06Q.12.06.08.18A.09.09 0 0 1-.08.18Q-.1.06 0-.06z']];
 
 ZOG.add({
-  id: 'crumbguard', name: 'Crumbguard', kind: 'Lane defense', trying: true, arcade: true, noTime: true, unit: 'picnic',
+  id: 'crumbguard', name: 'Crumbguard', kind: 'Lane defense', arcade: true, noTime: true, unit: 'picnic',
   goal: 'Ants have found the picnic. Stand your kitchen things in their way, and don\'t let them eat all three slices of cake.',
   theme: { bg: '#f9d3cf', rise: '#f4b5ae', line: '#d8786d', text: '#40140f', dim: '#74382f', hot: '#1c5f73', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#fdeede"/><path d="M0 0H24V90H0zM48 0H72V90H48zM96 0H120V90H96z" fill="#f2a79c" opacity=".5"/><path d="M0 0H120V18H0zM0 36H120V54H0zM0 72H120V90H0z" fill="#f2a79c" opacity=".5"/><g transform="translate(23 84) scale(28)">${svg(toaster(true))}</g><g transform="translate(23 22) scale(16)">${svg(TOAST)}</g><g transform="translate(64 85) scale(28)">${svg(ART.jelly)}</g><g transform="translate(64 23) scale(23)"><path d="M-.1-.18L-.44-.3-.6-.1M-.1-.02L-.46-.06-.6.14M-.1.12L-.44.16-.56.4M.1-.18L.44-.3.6-.1M.1-.02L.46-.06.6.14M.1.12L.44.16.56.4M-.1.46Q-.14.7-.32.72M.1.46Q.14.7.32.72" fill="none" stroke="#4a1a0f" stroke-width=".07" stroke-linecap="round" stroke-linejoin="round"/>${svg(PEEK.ant)}</g><g transform="translate(100 30) scale(28)">${svg(PEEK.beetle)}</g><g transform="translate(100 82) scale(22)">${svg(SLICE)}</g>`,

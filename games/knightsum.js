@@ -73,7 +73,7 @@ const badge = (x, y, t, back, ink, z = .5) => { const w = String(t).length * z *
 const face = (room, P) => room[0] === 'm' ? FOES[room[1] < P * .5 ? 0 : room[1] < P * 1.5 ? 1 : room[1] < P * 5 ? 2 : 3] : THING[room[0]];
 
 ZOG.add({
-  id: 'knightsum', name: 'Knightsum', kind: 'Number towers', trying: true,
+  id: 'knightsum', name: 'Knightsum', kind: 'Number towers',
   goal: 'The number tower from the ads, and you really get to play it. Beat smaller numbers to grow yours, in the right order, until you can take on the dragon.',
   theme: { bg: '#bfe3ff', rise: '#99cdf6', line: '#5a9fd6', text: '#17294d', dim: '#38507c', hot: '#2b4fc4', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#9ad3ff"/><path d="M0 74H120V90H0z" fill="#6bb55a"/><path d="M62 14H112V78H62z" fill="#e3cfae"/><path d="M58 14V4H68V9H76V4H86V9H92V4H102V9H106V4H116V14z" fill="#c7ad84"/><path d="M68 22H106V44H68zM68 51H106V74H68z" fill="#7d6547"/><g transform="translate(80 74) scale(19)">${FOES[0]}</g><g transform="translate(80 44) scale(19)">${FOES[2]}</g><g transform="translate(28 76) scale(33)">${KNIGHT}</g><g transform="scale(24)">${badge(1.17, 1.4, 12, '#2b4fc4', '#fff', .55)}${badge(4.1, 2.62, 9, '#e8453c', '#fff', .42)}${badge(4.08, 1.38, 30, '#e8453c', '#fff', .42)}</g>`,

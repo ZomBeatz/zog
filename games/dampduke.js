@@ -53,7 +53,7 @@ const DUKE = [['#5d2f7a', 'M-1.05 0Q-1.25-1.9-.6-2.3H.6Q1.25-1.9 1.05 0z'], ['#f
 const MOOD = [[['#1d2440', oval(-.2, -2.98, .06, .08) + oval(.2, -2.98, .06, .08) + 'M-.18-2.42Q0-2.24.18-2.42L.14-2.46Q0-2.32-.14-2.46z']], [['#fff', oval(-.2, -3, .14, .16) + oval(.2, -3, .14, .16)], ['#1d2440', oval(-.2, -2.98, .06, .07) + oval(.2, -2.98, .06, .07) + oval(0, -2.4, .08, .07)]], [['#fff', oval(-.21, -3.02, .18, .2) + oval(.21, -3.02, .18, .2)], ['#1d2440', oval(-.21, -3, .05) + oval(.21, -3, .05) + oval(0, -2.36, .17, .13)]]];
 
 ZOG.add({
-  id: 'dampduke', name: 'Dampduke', kind: 'Save him with matches', trying: true, arcade: true, noTime: true, unit: 'room',
+  id: 'dampduke', name: 'Dampduke', kind: 'Save him with matches', arcade: true, noTime: true, unit: 'room',
   goal: 'The duke is stuck in a room that\'s filling with water, like in every ad with a trapped nobleman. Match the tiles his pump needs before it reaches his chin.',
   theme: { bg: '#3d2a5c', rise: '#553d7c', line: '#7a5fa8', text: '#f7f0ff', dim: '#cfbdea', hot: '#ffc62e', ink: '#2c1b45' },
   art: `<rect width="120" height="90" fill="#8a6bb8"/><path d="M0 0H120V12H0z" fill="#6d4f9c"/><path d="M96 14H120V28H96z" fill="#7c869c"/><path d="M96 20Q86 22 84 90H100Q100 40 104 28z" fill="#6fc3f0"/><g transform="translate(54 96) scale(19)">${svg([...DUKE, ...MOOD[1]])}</g><path d="M0 60q10-5 20 0t20 0 20 0 20 0 20 0 20 0V90H0z" fill="#3a9fe0" opacity=".72"/>`,

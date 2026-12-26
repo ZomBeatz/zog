@@ -49,7 +49,7 @@ const BELL = c => `<path d="M0-.78a.14.14 0 0 1 .14.14v.1C.5-.46.58-.1.6.22.62.4
 const spots = n => { const R = ROWS[n], out = []; R.forEach((k, y) => range(k).forEach(x => out.push([5 + (x - (k - 1) / 2) * (k > 2 ? 2.75 : 3.6), 6.4 + (y - (R.length - 1) / 2) * (R.length > 2 ? 2.4 : 3.3), R.length > 2 ? 1.12 + y * .04 : 1.4 + y * .1]))); return out; };
 
 ZOG.add({
-  id: 'belltoll', name: 'Belltoll', kind: 'Copy the tune', arcade: true, noTime: true, trying: true, rev: 1, unit: 'tower',
+  id: 'belltoll', name: 'Belltoll', kind: 'Copy the tune', arcade: true, noTime: true, rev: 1, unit: 'tower',
   goal: 'Watch and listen as the bells play a tune, then play it back. Some tunes have to be played backwards.',
   theme: { bg: '#a9d6f5', rise: '#d6edfc', line: '#79b2da', text: '#10304a', dim: '#345872', hot: '#b93a0c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8cc4ec"/><path d="M22 90V30L60 4l38 26v60z" fill="#8a94a3"/><path d="M14 34L60 2l46 32z" fill="#5a4a68"/><path d="M32 90V52a28 28 0 0 1 56 0v38z" fill="#2c3a52"/><circle cx="60" cy="58" r="21" fill="#fff3a0"/><g transform="translate(60 60) scale(17)">${BELL('#e8b90f')}</g><g transform="translate(41 82) scale(9)">${BELL('#e0483e')}</g><g transform="translate(79 82) scale(9)">${BELL('#2f7de0')}</g>`,

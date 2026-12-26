@@ -56,7 +56,7 @@ const SKIN = '#f2c49b', man = sad => [['#6b4a2b', 'M-.75 0V-.35H-.1V0zM.1 0V-.35
 const SOOT = man(true).map(([c, d], i) => [i === 5 ? '#fff' : ['#2a2430', '#3b3340', '#2a2430', '#4b4350', '#2a2430', '', '#4b4350', '#3b3340'][i], d]);
 
 ZOG.add({
-  id: 'tugpin', name: 'Tugpin', kind: 'Pull the pins', trying: true,
+  id: 'tugpin', name: 'Tugpin', kind: 'Pull the pins',
   goal: 'You know this ad. Pull the pins in the right order so the gold drops to the explorer and the lava never does.',
   theme: { bg: '#3a2417', rise: '#553622', line: '#7e5636', text: '#fff3e0', dim: '#e2c3a0', hot: '#ffc62e', ink: '#33200f' },
   art: `<rect width="120" height="90" fill="#7a5233"/><path d="M34 0H86V90H34z" fill="#2c1b12"/><path d="M34 4H86V22H34z" fill="#ff6a2b"/><path d="M34 4q6-5 13 0t13 0 13 0 13 0V10H34z" fill="#ffb347"/><path d="M34 32H86V46H34z" fill="#3aa0e0"/><path d="M34 32q6-4 13 0t13 0 13 0 13 0V38H34z" fill="#7cc9f5"/><path d="M26 24H100V29H26zM20 48H94V53H20z" fill="#e4eaf5"/><circle cx="105" cy="26.500" r="6" fill="none" stroke="#e4eaf5" stroke-width="4"/><circle cx="15" cy="50.500" r="6" fill="none" stroke="#e4eaf5" stroke-width="4"/><g transform="translate(60 88) scale(8.200)">${svg(man(true))}</g>`.replace(/(\.\d)00/g, '$1'),

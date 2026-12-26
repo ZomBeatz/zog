@@ -99,7 +99,7 @@ const LILAC = { bg: '#d6cbf7', rise: '#beaff0', line: '#957fdb', text: '#271a4d'
   { name: 'Lagoon', theme: { bg: '#0f4a4c', rise: '#1b6163', line: '#3a8785', text: '#ecfbf5', dim: '#b2ddd3', hot: '#ffd166', ink: '#12302f' }, board: { paper: '#f4fbf7', shade: '#dbefe6', line: '#0d3839', edge: '#0d3839', ink: ['#0d2b2c', '#0b6e99', '#2f5553', '#c4160a'] } }
 ];
 ZOG.add({
-  id: 'numbskull', name: 'Numbskull', kind: 'Classic sudoku', trying: true,
+  id: 'numbskull', name: 'Numbskull', kind: 'Classic sudoku',
   goal: 'Regular sudoku, just the way you know it. Fill every row, column and box with the numbers 1 to 9.',
   theme: LILAC,
   art: `<rect width="120" height="90" fill="#957fdb"/><path d="M0 30H120M0 60H120M30 0V90M90 0V90" stroke="#a996e6" stroke-width="2"/><path d="M60 5C35 5 22 20 22 39 22 51 27 57 32 60V74Q32 82 40 82H80Q88 82 88 74V60C93 57 98 51 98 39 98 20 85 5 60 5z" fill="#fff8ea" stroke="#271a4d" stroke-width="3"/><ellipse cx="44" cy="37" rx="10.500" ry="11.500" fill="#271a4d"/><ellipse cx="76" cy="37" rx="10.500" ry="11.500" fill="#271a4d"/><circle cx="47" cy="34" r="3.500" fill="#fff"/><circle cx="79" cy="34" r="3.500" fill="#fff"/><path d="M60 47L55 56H65z" fill="#271a4d"/><g font-family="Roboto,system-ui,sans-serif" font-weight="800" fill="#271a4d">${[4, 9, 2, 7].map((d, i) => TOOTH(33 + i * 13.7, 61, d, i === 1)).join('')}</g>`.replace(/(\.\d)00/g, '$1'),

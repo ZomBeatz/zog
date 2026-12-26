@@ -67,7 +67,7 @@ const KOI = '<path class="w" d="M-.42 0L-.88-.3Q-.74 0-.88.3z"/><path class="w" 
 const LAMP = on => `<path d="M0-.5V-.36" stroke="#22331c" stroke-width=".07"/><ellipse cy="0" rx=".34" ry=".34" fill="${on ? '#ff6a3d' : '#5f6d45'}"/><path d="M-.33 0H.33M-.27-.18H.27M-.27.18H.27" stroke="${on ? '#ffd27a' : '#4d5937'}" stroke-width=".05"/><rect x="-.17" y="-.4" width=".34" height=".1" fill="#22331c"/><rect x="-.17" y=".3" width=".34" height=".1" fill="#22331c"/>`;
 
 ZOG.add({
-  id: 'batwatch', name: 'Koi Keeper', kind: 'Track the fish', arcade: true, noTime: true, trying: true, rev: 1, unit: 'pond',
+  id: 'batwatch', name: 'Koi Keeper', kind: 'Track the fish', arcade: true, noTime: true, rev: 1, unit: 'pond',
   goal: 'Some fish glow for a moment. Then they all look the same and swim off. When they stop, tap the ones that glowed.',
   theme: { bg: '#e6efc4', rise: '#d0e09b', line: '#a5bd62', text: '#22331c', dim: '#4b6039', hot: '#b93a0c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#2f8f8a"/><path d="M0 26q15-7 30 0t30 0 30 0 30 0M0 62q15-7 30 0t30 0 30 0 30 0" fill="none" stroke="#58b3ab" stroke-width="2"/><circle cx="104" cy="76" r="18" fill="#6cb04f"/><path d="M104 76L128 66V84z" fill="#2f8f8a"/><circle cx="12" cy="12" r="14" fill="#6cb04f"/><g fill="#f0762b"><g transform="translate(92 22) rotate(155) scale(21)">${KOI}</g><g transform="translate(27 70) rotate(-20) scale(21)">${KOI}</g></g><circle cx="58" cy="45" r="24" fill="#fff6a8"/><g fill="#d92f2f" transform="translate(59 45) rotate(-28) scale(26)">${KOI}</g>`,
