@@ -158,7 +158,7 @@ const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 const KINDS = {
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock honkout tugpin digsplash knightsum dampduke',
-  Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack cardigan', Brain: 'hauntback batwatch belltoll brewswitch nogginfair',
+  Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'hauntback batwatch belltoll brewswitch nogginfair',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge', 'Fake ads': 'wafflock tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All';
