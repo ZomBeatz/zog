@@ -2,7 +2,7 @@
 
 Endless puzzles and games, made on your device, with three daily trials to win a crown. Everything also works with the phone on its side. No ads, no account, no internet needed.
 
-**[Play the demo](https://zombeatz.github.io/zog/)**
+**[Play the demo](https://zombeatz.github.io/zog/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
 
 - **Emberlot:** one campfire per row, column and lot, never touching
 - **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from quick 6 by 6 boards up to Nightmare

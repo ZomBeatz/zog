@@ -1,4 +1,5 @@
-# Builds the Android app. The finished file is at the bottom of each run's page, under Artifacts.
+# Builds the Android app and opens every game in it. The finished file is at the bottom of each run's page, under Artifacts.
+# Each new version on main also goes on the Releases page, where phones can download it.
 # The real app needs two repository secrets: ZOG_KEYSTORE (the signing key file in base64) and ZOG_KEYSTORE_PASSWORD.
 # Without them this makes "ZOG Test", which installs next to the real app.
 name: Android app
@@ -61,3 +62,22 @@ jobs:
           name: Screenshots
           path: shots
           if-no-files-found: ignore
+  release:
+    needs: [build, check]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: ZOG for Android
+          path: app
+      - name: Post this version, unless it's already up
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: android/release.sh app/ZOG*.apk
