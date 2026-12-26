@@ -39,7 +39,7 @@ const turn = async (id, lv) => {
     if ((r.W > r.H) !== (way !== '0')) bad.push(`${id}: the app didn't turn ${name}`); else if (!r.fits || !r.same || r.scroll) bad.push(`${id} turned ${name}: ${JSON.stringify(r)}`); else turned++; if (way === '1') shot(`turned-${id}`);
   }
 }; let turned = 0; adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
-for (const [id, lv] of [['tombstack', 'easy'], ['numbskull', 'easy'], ['dinomerge', 'easy'], ['toadstool', 'easy']]) await turn(id, lv); console.log(`turned the phone in the middle of a game ${turned} of 16 times`);
+for (const [id, lv] of [['tombstack', 'easy'], ['numbskull', 'easy'], ['dinomerge', 'easy'], ['toadstool', 'easy'], ['tailspin', 'easy']]) await turn(id, lv); console.log(`turned the phone in the middle of a game ${turned} of 20 times`);
 /* Copy the progress as a code, wipe everything, and load it back. */
 doing = 'moving progress';
 const tapped = async js => (await a.send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true, userGesture: true })).result.result.value, had = await a.run('return [Object.keys(JSON.parse(localStorage.zog1).g).length, document.getElementById("carry").click()][0]');

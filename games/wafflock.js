@@ -128,7 +128,7 @@ ZOG.add({
       drag(x, y, x0, y0, first) { if (first) { const k = trayAt(x0, y0); if (k < 0 || G.s.k[k] < 0) return false; G.hint = null; sel = -1; held = { k, x: 0, y: 0 }; } if (!held) return false; over(x, y); paint(); return true; },
       drop(x, y) { if (!held) return; over(x, y); const at = under(), k = held.k; held = null; if (at) put([k, ...at]); else paint(); },
       tap(x, y) {
-        const k = trayAt(x, y); if (k >= 0) { if (G.s.k[k] >= 0) { G.hint = null; sel = sel === k ? -1 : k; G.say = sel < 0 ? '' : 'Now tap a square on the waffle.'; const keep = sel; G.draw(); sel = keep; paint(); } return; } if (sel < 0) return;
+        const k = trayAt(x, y); if (k >= 0) { if (G.s.k[k] >= 0) { if (!G.hint || !G.hint.m || G.hint.m[0] !== k) G.hint = null; sel = sel === k ? -1 : k; G.say = sel < 0 ? '' : 'Now tap a square on the waffle.'; const keep = sel; G.draw(); sel = keep; paint(); } return; } if (sel < 0) return;
         const S = SHAPES[G.s.k[sel]]; held = { k: sel, x: x - S.w * Z / 2, y: y - S.h * Z / 2 }; const at = under(); held = null; if (at) put([sel, ...at]); else { G.say = 'It doesn\'t fit there.'; G.draw(); ZOG.shake(el); }
       }
     };

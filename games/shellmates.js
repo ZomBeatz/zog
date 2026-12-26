@@ -102,7 +102,7 @@ ZOG.add({
       w: W, h: H, draw() { const s = G.s, k = keyOf(s.g); if (k !== last || G.hint) { sel = -1; G.say = ''; } if (prev && k !== last && !ZOG.still()) { const gone = s.g.map((v, i) => v && !prev[i] ? i : -1).filter(i => i >= 0); if (gone.length === 2) { const [a, b] = gone.map(at), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, t = now(), side = a[0] <= b[0] ? 1 : -1; gone.forEach((i, j) => fly.push({ f: p.f[i], x: at(i)[0], y: at(i)[1], mx: mx + (j ? 1 : -1) * side * .3, my, t, lead: j })); } } prev = s.g.slice(); last = k; run(); },
       tap(x, y) {
         const i = hit(x, y), g = G.s.g; if (i < 0) { if (sel >= 0) { sel = -1; run(); } return; } if (!open(N, g, i)) { G.hint = null; if (!ZOG.still()) shaky = { i, t: now() }; const was = sel; say(N.up[i].some(j => !g[j]) ? 'Something lies on top of that one.' : 'That one is stuck between two others.'); sel = was; return run(); }
-        if (sel === i) { sel = -1; return run(); } if (sel >= 0 && p.f[sel] === p.f[i]) { const m = [sel, i]; return G.commit(s => { take(s, m); }); } G.hint = null; if (G.say) { G.say = ''; } G.draw(); sel = i; run();
+        if (sel === i) { sel = -1; return run(); } if (sel >= 0 && p.f[sel] === p.f[i]) { const m = [sel, i]; return G.commit(s => { take(s, m); }); } if (!G.hint || !G.hint.m || !G.hint.m.includes(i)) G.hint = null; if (G.say) { G.say = ''; } G.draw(); sel = i; run();
       }
     };
   }

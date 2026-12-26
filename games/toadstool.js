@@ -35,6 +35,15 @@ function solve(p, s0, width, most = 120) {
   if (settled(p, s0)) return []; let L = [{ s: copy(s0), up: null, m: null }]; const seen = new Set([keyOf(s0)]);
   for (let d = 0; d < most && L.length; d++) { const N = []; for (const q of L) for (const m of moves(p, q.s)) { const s = copy(q.s); apply(p, s, m); const k = keyOf(s); if (seen.has(k)) continue; seen.add(k); const z = { s, up: q, m }; if (settled(p, s)) { const out = []; for (let k = z; k.up; k = k.up) out.unshift(k.m); return out; } let v = breaks(p, s) * 10; s.t.forEach((A, i) => { v += s.d[i] * 3; if (!A.length) v -= 6; else if (whole(p, A, s.d[i])) v -= 4; }); z.v = v; N.push(z); } N.sort((a, b) => a.v - b.v); L = N.slice(0, width); } return null;
 }
+/** Goes through everything that can still happen. Gives a way to win, null if there really is none, or undefined if that's too much to look through. */
+function sift(p, s0, most = 60000) {
+  const best = new Map([[keyOf(s0), 0]]), Q = [{ s: copy(s0), n: 0, up: null, m: null }], room = p.max ? p.max - s0.m : Infinity;
+  for (let i = 0; Q.length; i++) {
+    const q = Q.pop(); if (settled(p, q.s)) { const out = []; for (let k = q; k.up; k = k.up) out.unshift(k.m); return out; } if (i > most) return undefined; if (q.n + (p.max ? breaks(p, q.s) : 0) > room) continue;
+    const N = []; for (const m of moves(p, q.s)) { const s = copy(q.s); apply(p, s, m); const k = keyOf(s), was = best.get(k); if (was !== undefined && (!p.max || was <= q.n + 1)) continue; best.set(k, q.n + 1); N.push({ s, n: q.n + 1, up: q, m, v: breaks(p, s) }); }
+    N.sort((a, b) => b.v - a.v); Q.push(...N);
+  } return null;
+}
 /** Hops about like someone without much of a plan: takes any move that looks useful. Says whether it worked out. */
 function wing(p, s0, r) {
   const s = copy(s0); let was = null; for (let i = 0; i < 90; i++) { if (settled(p, s)) return true; const L = moves(p, s).filter(m => !was || m[0] !== was[1] || m[1] !== was[0]), good = L.filter(([a, b]) => s.t[b].length && bunch(s.t[a], s.d[a]) <= p.tall - s.t[b].length); const Q = good.length ? good : L; if (!Q.length) return false; was = pick(r, Q); apply(p, s, was); } return false;
@@ -48,7 +57,8 @@ async function make(r, level, breathe) {
 const known = new WeakMap(), exact = (p, s) => JSON.stringify([s.t, s.d, p.max ? s.m : 0]);
 function next(p, s) {
   let K = known.get(p); const learn = (q, W) => { q = copy(q); for (const m of W) { K.set(exact(p, q), m); apply(p, q, m); } }; if (!K) { known.set(p, K = new Map()); learn(start(p), p.way.split(' ').map(m => m.split('.').map(Number))); }
-  const k = exact(p, s); if (K.has(k)) return K.get(k); const left = p.max ? p.max - s.m : 120; let W = null; for (const w of p.max ? [30, 200, 900] : [10, 60, 400]) { W = solve(p, s, w, left); if (W) break; } if (W && W.length) learn(s, W); else K.set(k, null); return K.get(k);
+  const k = exact(p, s); if (K.has(k)) return K.get(k); const left = p.max ? p.max - s.m : 120; let W = solve(p, s, p.max ? 30 : 10, left); if (!W) W = sift(p, s); if (W === undefined) for (const w of [200, 900]) if (W = solve(p, s, w, left)) break;
+  if (W && W.length) learn(s, W); else K.set(k, null); return K.get(k);
 }
 
 /* ---------- How it looks ---------- */
@@ -75,7 +85,7 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }])), make, start, won: (p, s) => settled(p, s),
   extra: (p, s) => p.max ? s.m === p.max ? 'Sorted with your very last move.' : `Sorted with ${ZOG.many(p.max - s.m, 'move')} to spare.` : `Sorted in ${ZOG.many(s.m, 'move')}.${s.m <= breaks(p, start(p)) ? ' Nobody can do it in fewer!' : ''}`,
   status(p, s, G) { if (G && G.say) return G.say; const n = s.t.filter((A, i) => whole(p, A, s.d[i])).length, all = p.t.filter(A => A.length).length; if (p.max && s.m >= p.max) return 'You\'re out of moves. Undo a few and try another way.'; if (!moves(p, s).length) return 'Nobody can hop any more. Undo a few and try another way.'; return p.max ? `${ZOG.many(p.max - s.m, 'move')} left. ${n} of ${all} colors sorted.` : s.m ? `${n} of ${all} colors sorted.` : 'Tap a stool, then tap where its top toads should hop.'; },
-  hint(p, s) { if (p.max && s.m >= p.max) return { text: 'You\'re out of moves. Undo a few and try another way.', lost: true }; const m = next(p, s); if (!m) return { text: p.max ? `There doesn't seem to be a way to finish with ${ZOG.many(p.max - s.m, 'move')} left. Undo a few and try another way.` : 'I can\'t find a way to finish from here. Undo a few and try another way.', lost: true }; const c = NAMES[top(s.t[m[0]])], n = bunch(s.t[m[0]], s.d[m[0]]); return { m, label: n > 1 ? 'Hop them' : 'Hop it', text: `Hop the ${c} ${n > 1 ? 'toads' : 'toad'} ${s.t[m[1]].length ? `onto the other ${c}${bunch(s.t[m[1]], s.d[m[1]]) > 1 ? ' ones' : ' one'}` : 'onto the empty stool'}.`, act: s => { apply(p, s, m); } }; },
+  hint(p, s) { if (p.max && s.m >= p.max) return { text: 'You\'re out of moves. Undo a few and try another way.', lost: true }; const m = next(p, s); if (!m) return { text: p.max ? `There's no way to finish with ${ZOG.many(p.max - s.m, 'move')} left. Undo a few and try another way.` : 'There\'s no way to finish from here any more. Undo a few and try another way.', lost: true }; const c = NAMES[top(s.t[m[0]])], n = bunch(s.t[m[0]], s.d[m[0]]); return { m, label: n > 1 ? 'Hop them' : 'Hop it', text: `Hop the ${c} ${n > 1 ? 'toads' : 'toad'} ${s.t[m[1]].length ? `onto the other ${c}${bunch(s.t[m[1]], s.d[m[1]]) > 1 ? ' ones' : ' one'}` : 'onto the empty stool'}.`, act: s => { apply(p, s, m); } }; },
   view(G) {
     const { p } = G, n = p.t.length, rows = n > 5 ? 2 : 1, per = Math.ceil(n / rows), CW = 1.3, UP = .7, W = Math.max(5, per) * CW + .2, RH = p.tall * UP + 2, H = rows * RH + .1, now = () => performance.now(); let sel = -1, last = '', prev = null, hops = [], raf = 0, shaky = null, lift = 0, woke = 0;
     const spot = i => { const row = Math.floor(i / per), many = row ? n - per : per; return [W / 2 + (i - row * per - (many - 1) / 2) * CW, (row + 1) * RH - .95]; }, at = (i, k) => { const [x, y] = spot(i); return [x, y - k * UP]; };
@@ -99,10 +109,10 @@ ZOG.add({
       tap(x, y) {
         const i = hit(x, y), s = G.s; if (i < 0) return; if (p.max && s.m >= p.max) return nope(i, 'You\'re out of moves. Undo a few and try another way.'); if (sel === i) { sel = -1; G.say = ''; return run(); }
         if (sel >= 0) { if (legal(p, s, [sel, i])) { const a = sel; woke = a; return G.commit(s => { apply(p, s, [a, i]); }); } if (!s.t[i].length || whole(p, s.t[i], s.d[i])) return nope(i, s.t[i].length ? 'That stool is full.' : 'They already have a stool to themselves.'); }
-        if (!s.t[i].length) return; if (whole(p, s.t[i], s.d[i])) return nope(i); G.hint = null; const had = sel, A = s.t[had]; sel = i; lift = now(); G.say = had >= 0 ? top(A) === top(s.t[i]) ? 'That stool is full, so these toads are up now.' : '' : ''; const keep = sel, say = G.say; G.draw(); sel = keep; G.say = say; run();
+        if (!s.t[i].length) return; if (whole(p, s.t[i], s.d[i])) return nope(i); if (!G.hint || !G.hint.m || G.hint.m[0] !== i) G.hint = null; /* a hint stays up until its toads have hopped */ const had = sel, A = s.t[had]; sel = i; lift = now(); G.say = had >= 0 ? top(A) === top(s.t[i]) ? 'That stool is full, so these toads are up now.' : '' : ''; const keep = sel, say = G.say; G.draw(); sel = keep; G.say = say; run();
       }
     };
   }
 });
-ZOG.get('toadstool').parts = { start, legal, apply, solve, moves, settled, wing, next, breaks, keyOf, copy, LV };
+ZOG.get('toadstool').parts = { start, legal, apply, solve, moves, settled, wing, next, sift, breaks, keyOf, copy, LV };
 }

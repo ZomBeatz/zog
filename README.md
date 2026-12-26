@@ -28,6 +28,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out
 - **Benchfeud:** pigeons against squirrels at checkers, four in a row, and dots and boxes, with the computer or a friend
 - **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
+- **Tailspin:** a cube of cheese, crawling with mice. Spin it around and send them home one at a time, long tails and all, without waking the cat
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Pollyback:** dual n-back memory training with a parrot in a sunny hotel

@@ -17,7 +17,27 @@ try {
   }
   if (db.g.honeysum) { db.g.tallymark = db.g.tallymark || db.g.honeysum; delete db.g.honeysum; } // renamed
 } catch (e) { /* start fresh */ }
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { /* storage unavailable */ } };
+const save = () => {
+  const put = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; /* no storage, or it's full */ } };
+  if (put()) return; let n = 0; for (const R of Object.values(db.g)) for (const q of Object.values(R.games || {})) if (q && q.h) { delete q.h; n++; } if (n) put(); // the moves behind half-played boards are the first to go
+};
+/* A half-played board is kept together with the moves behind it (h), so Undo and the way back out of a dead end still work after the app was closed.
+   Each position is kept as what sets it apart from the one after it: how much is the same at the start and at the end, and what's between. First comes a mark of the board they belong to. */
+const thin = new WeakMap(), ROOM = 24000, sum = t => { let h = 7; for (let i = 0; i < t.length; i++) h = Math.imul(h, 31) + t.charCodeAt(i) | 0; return h; };
+function trail(H, s) {
+  const now = JSON.stringify(s), C = thin.get(H) || [], out = [sum(now)]; let left = ROOM; thin.set(H, C); C.length = Math.min(C.length, H.length);
+  for (let i = H.length - 1; i >= 0; i--) {
+    const a = H[i], b = i < H.length - 1 ? H[i + 1] : now; let c = C[i];
+    if (!c || c.a !== a || c.b !== b) { const most = Math.min(a.length, b.length); let x = 0, y = 0; while (x < most && a[x] === b[x]) x++; while (y < most - x && a[a.length - 1 - y] === b[b.length - 1 - y]) y++; c = C[i] = { a, b, d: [x, y, a.slice(x, a.length - y)] }; }
+    if ((left -= c.d[2].length + 12) < 0) break; out.push(c.d);
+  }
+  return out;
+}
+/** The moves behind a kept board, oldest first. */
+function untrail({ h, s }) {
+  let now = JSON.stringify(s); if (!Array.isArray(h) || h[0] !== sum(now)) return []; const H = [];
+  try { for (const [x, y, t] of h.slice(1)) { now = now.slice(0, x) + t + now.slice(now.length - y); JSON.parse(now); H.push(now); } } catch (e) { /* keep what could be read */ } return H.reverse();
+}
 const rec = g => db.g[g.id] = db.g[g.id] || { num: {}, best: {}, games: {}, boards: {} };
 const numOf = (g, lv) => g.levels[lv].daily ? today() : rec(g).num[lv] || 1;
 /** Has this player ever opened this game? */
@@ -45,10 +65,10 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
 const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 44, from: 20815, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 45, from: 20815, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -134,6 +154,7 @@ const through = async (bytes, stream) => new Uint8Array(await new Response(new B
 /** Everything worth keeping. Boards nobody has started are left out, since they can be made again. */
 async function pack() {
   const D = JSON.parse(JSON.stringify(db)); for (const R of Object.values(D.g)) for (const lv of Object.keys(R.boards || {})) if (!(R.games || {})[lv]) delete R.boards[lv];
+  const last = (D.last || []).map(q => q.join()); for (const [id, R] of Object.entries(D.g)) for (const [k, q] of Object.entries(R.games || {})) if (q && !last.includes([id, k].join())) delete q.h; // the moves behind them would make the code very long, so only the four boards played last keep theirs
   const raw = new TextEncoder().encode(JSON.stringify(D)), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw; let t = ''; for (let i = 0; i < small.length; i += 8192) t += String.fromCharCode(...small.subarray(i, i + 8192));
   return (small === raw ? 'ZOG0.' : 'ZOG1.') + btoa(t);
 }
@@ -191,7 +212,7 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 const KINDS = {
-  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke',
+  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
@@ -304,7 +325,7 @@ async function play(g, lv, d, n) {
   $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.name}\u00a0${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + (lone(L) ? '' : '\u00a0' + p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
-  G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept && TRAILS.get(kept) || [], hint: null, won: false, el, pad: $('pad'),
+  G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), look: lookOf(g) };
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
@@ -338,22 +359,24 @@ function draw() {
   if (hint) {
     note.innerHTML = '<p></p><div class="row"><button class="text" id="do"></button><button class="text" id="no">Close</button></div>';
     note.firstChild.textContent = hint.text;
-    $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost; $('do').onclick = () => hint.lost ? rescue() : commit(hint.act);
+    $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost && !hint.back; $('do').onclick = () => hint.lost ? rescue() : hint.back ? retreat(hint.back) : commit(hint.act);
     $('no').onclick = () => { G.hint = null; draw(); };
   } else note.textContent = g.status(p, s, G);
 }
 /** Stuck: looks back through the moves made for the latest position that can still be won, and offers to go there. */
 async function rescue() {
-  const mine = G, { g, p, hist: H } = G, end = Date.now() + 4000, rest = () => new Promise(f => setTimeout(f, 30)), put = q => s => { const tips = s.tips; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, q); if (tips) s.tips = tips; };
-  const can = t => { const h = g.hint(p, JSON.parse(t), mine); return !!h && !!h.act && !h.unsure; }, len = H.length, gone = () => G !== mine || H.length !== len || !G.hint;
+  const mine = G, { g, p, hist: H } = G, end = Date.now() + 4000, rest = () => new Promise(f => setTimeout(f, 30)), why = G.hint.text.replace(/\. .*/, '.');
+  const can = t => { const h = g.hint(p, JSON.parse(t), mine); return !!h && !!h.act && !h.unsure; }, len = H.length, gone = () => G !== mine || H.length !== len || !G.hint || !G.hint.lost;
   $('note').textContent = 'Looking back…'; await rest(); if (gone()) return;
-  if (!len || !can(H[0])) G.hint = { text: 'I can\'t find a spot to go back to, so it\'s best to start this one over.', label: 'Start over', act: put(g.start(p, G.rec)) };
+  if (!len || !can(H[0])) { const first = g.start(p, G.rec); G.hint = { text: `${why} The moves that led here are too long ago to take back, but ${can(JSON.stringify(first)) ? 'if you start over, hints can take you all the way.' : 'you can start over.'}`, label: 'Start over', act: s => { const { tips } = s; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, first); if (tips) s.tips = tips; } }; }
   else {
     let a = 0, b = len - 1; while (a < b && Date.now() < end) { const c = (a + b + 1) >> 1; if (can(H[c])) a = c; else b = c - 1; await rest(); if (gone()) return; }
-    const n = len - a; G.hint = { text: n > 1 ? `Your last ${n} moves led to a dead end.` : 'That last move led to a dead end.', label: n > 1 ? `Take back ${n}` : 'Take it back', act: put(JSON.parse(H[a])) };
+    const n = len - a; G.hint = { text: `${why} ${n > 1 ? `Take back your last ${n} moves` : 'Take back your last move'} and it can still be done.`, label: n > 1 ? `Take back ${n}` : 'Take it back', back: n };
   }
   draw();
 }
+/** Undo several moves at once. */
+function retreat(n) { const { tips } = G.s; G.hist.length -= n - 1; $('undo').onclick(); if (tips) { G.s.tips = tips; store(); draw(); } }
 /* Thinking shouldn't turn the screen off, so it stays on for four minutes after each touch while a game is open. */
 let lamp = null, dusk = 0;
 function bright(on) {
@@ -366,7 +389,7 @@ const showClock = () => { $('clock').hidden = !!G.g.options && G.g.options.some(
 const clock = () => (G.g.clock && G.g.clock(G.p, G.s)) ?? time(G.secs);
 function store() {
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
-  const now = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs }; TRAILS.set(now, G.hist);
+  const now = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs }; TRAILS.set(now, G.hist); if (G.hist.length && !$('undo').hidden) now.h = trail(G.hist, G.s);
   if (!G.D) rec(G.g).games[slot(G.g, G.lv, G.p.num)] = now; else if (G.D.day === G.day) G.D.games[G.d] = now;
   save();
 }
@@ -427,7 +450,7 @@ $('clear').onclick = () => {
 };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
-$('hint').onclick = () => { if (G && !G.won) { G.hint = G.g.hint(G.p, G.s, G); draw(); } };
+$('hint').onclick = () => { if (G && !G.won) { G.hint = G.g.hint(G.p, G.s, G); draw(); if (G.hint && G.hint.lost) rescue(); } };
 
 /* ---------- Pausing, for puzzles you sit with for a while. The board is out of sight and the clock stands still. ---------- */
 const REST = '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>', IDLE = 18e4; let touched = Date.now();
