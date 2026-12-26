@@ -39,6 +39,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Crumbguard:** stand toasters, kettles and jelly in the way of marching bugs to save your cake, for one picnic or for as many waves as you can last
 - **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
 - **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up, and mind the pieces, because every balloon bursts into two smaller ones
+- **Llamaslam:** a llama piñata came alive, and it won't give up its candy without a fight. Swing a big foam hand: the faster the slap, the more falls out
+- **Pocketopus:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**

@@ -65,10 +65,10 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
 const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 45, from: 20815, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 47, from: 20815, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -212,11 +212,11 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
-const FRESH = 'llamaslam tailspin quillpop'.split(' ');
+const FRESH = 'pocketopus llamaslam tailspin quillpop'.split(' ');
 const KINDS = {
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
-  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All';
 /** The last few games played, and the level each was left on. */
@@ -332,8 +332,8 @@ async function play(g, lv, d, n) {
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
   G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
-  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = g.arcade && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
-  $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast);
+  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = (g.arcade || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
+  $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast || !!g.noBack && !fixed);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
   $('note').textContent = ''; G.tall = shape(); G.view = g.view(G); fit(); draw();
 }
@@ -444,11 +444,11 @@ function finish(good) {
 $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = null; store(); draw(); } }; // some games count how often you needed help
 /* An action game can end in the middle of some frantic tapping. For a moment those taps don't count, so nobody skips the result by accident. */
 let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && G.g.arcade && Date.now() - ended < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
-/* Action games can't be undone, so starting over takes a second tap once you're under way. */
-let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && G.g.arcade ? 'Start over' : 'Clear'; };
+/* Action games and pool can't be undone, so starting over takes a second tap once you're under way. */
+let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && (G.g.arcade || G.g.noBack) ? 'Start over' : 'Clear'; };
 $('clear').onclick = () => {
-  if (!G) return; if (G.g.arcade && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
-  unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (G.g.arcade) G.first = JSON.stringify(G.s); });
+  if (!G) return; if ((G.g.arcade || G.g.noBack) && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
+  unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (G.g.arcade || G.g.noBack) G.first = JSON.stringify(G.s); });
 };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
