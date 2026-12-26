@@ -23,6 +23,11 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Wafflock:** fit funny-shaped fillings into a waffle, and get every strawberry eaten
 - **Toadstool:** hop the toads from stool to stool until every stool holds one color
+- **Shellmates:** take matching finds off a pile of beach treasure, two by two
+- **Bumpiter:** drop planets into a jar, and bump two of a kind together to make the next bigger one
+- **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out
+- **Benchfeud:** pigeons against squirrels at checkers, four in a row, and dots and boxes, with the computer or a friend
+- **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Pollyback:** dual n-back memory training with a parrot in a sunny hotel
