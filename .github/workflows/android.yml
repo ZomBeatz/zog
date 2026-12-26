@@ -1,7 +1,7 @@
 # Builds the Android app and opens every game in it. The finished file is at the bottom of each run's page, under Artifacts.
 # Each new version on main also goes on the Releases page, where phones can download it.
 # The real app needs two repository secrets: ZOG_KEYSTORE (the signing key file in base64) and ZOG_KEYSTORE_PASSWORD.
-# Without them this makes "ZOG Test", which installs next to the real app.
+# Without them the app is signed with a throwaway key, so it can't update the one people have and installs next to it.
 name: Android app
 on:
   push:
@@ -14,9 +14,12 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      signed: ${{ steps.build.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
       - name: Build
+        id: build
         env:
           KEY: ${{ secrets.ZOG_KEYSTORE }}
           ZOG_KEYSTORE_PASSWORD: ${{ secrets.ZOG_KEYSTORE_PASSWORD }}
@@ -27,14 +30,15 @@ jobs:
             export ZOG_KEYSTORE="$RUNNER_TEMP/zog.jks"; base64 -d <<< "$KEY" > "$ZOG_KEYSTORE"
             android/build.sh ZOG.apk | tee built.txt; rm "$ZOG_KEYSTORE"
             grep -q "$SIGNER" built.txt || { echo "::error::This isn't the key ZOG was signed with, so phones would refuse the update."; exit 1; }
+            echo signed=yes >> "$GITHUB_OUTPUT"
           else
-            echo "::notice::No signing key is saved, so this is ZOG Test, a separate app."
-            android/build.sh ZOG-Test.apk
+            echo "::notice::No signing key is saved, so this ZOG installs next to the one people have."
+            android/build.sh ZOG.apk
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: ZOG for Android
-          path: ZOG*.apk
+          path: ZOG.apk
           if-no-files-found: error
   check:
     runs-on: ubuntu-24.04
@@ -80,4 +84,5 @@ jobs:
       - name: Post this version, unless it's already up
         env:
           GH_TOKEN: ${{ github.token }}
-        run: android/release.sh app/ZOG*.apk
+          SIGNED: ${{ needs.build.outputs.signed }}
+        run: android/release.sh app/ZOG.apk

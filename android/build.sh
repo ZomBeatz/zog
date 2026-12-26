@@ -2,7 +2,7 @@
 # Builds the Android app from the games in this repository. Needs the Android SDK, a JDK and zip.
 #   android/build.sh ZOG.apk
 # With ZOG_KEYSTORE (a file) and ZOG_KEYSTORE_PASSWORD set, it makes the real app, which updates the one people have.
-# Without them it makes "ZOG Test", a separate app with its own saves, signed with a key that is thrown away.
+# Without them it makes a ZOG that sits next to that one, with its own saves, signed with a key that is thrown away. So it has to be uninstalled before the next one.
 # DEBUG=1 lets a computer look inside the running app, for tests.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,8 +18,8 @@ SDK=${ANDROID_HOME:-$HOME/Android/Sdk}; TOOLS=$SDK/build-tools/$(ls "$SDK/build-
 cp android/AndroidManifest.xml "$W/AndroidManifest.xml"; NAME=()
 if [ "${ZOG_KEYSTORE:-}" ]; then KEY=$ZOG_KEYSTORE; export ZOG_KEYSTORE_PASSWORD
 else
-  KEY=$W/test.jks; export ZOG_KEYSTORE_PASSWORD=throwaway; NAME=(--rename-manifest-package com.zombeatz.zog.test); sed -i 's/android:label="ZOG"/android:label="ZOG Test"/' "$W/AndroidManifest.xml"
-  keytool -genkeypair -keystore "$KEY" -storepass throwaway -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ZOG Test" 2>/dev/null
+  KEY=$W/test.jks; export ZOG_KEYSTORE_PASSWORD=throwaway; NAME=(--rename-manifest-package com.zombeatz.zog.test)
+  keytool -genkeypair -keystore "$KEY" -storepass throwaway -alias test -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=ZOG" 2>/dev/null
 fi
 "$TOOLS/aapt2" compile --dir android/res -o "$W/res.zip"
 "$TOOLS/aapt2" link -I "$JAR" --manifest "$W/AndroidManifest.xml" -A "$W/assets" --java "$W/gen" "${NAME[@]}" ${DEBUG:+--debug-mode} -o "$W/app.apk" "$W/res.zip"
