@@ -20,8 +20,8 @@ const LV = {
   master: { name: 'Master', info: '9 days, for ace pilots', days: 9, aim: 1.46, storm: .6 },
   endless: { name: 'Endless', info: 'A farther flag every day', endless: true, storm: .35 },
   h1: { name: 'Medium', info: 'Simple gear', head: 'Just one flight', solo: 9, aim: .95, storm: .2 },
-  h2: { name: 'Hard', info: 'Good gear, stormy skies', head: 'Just one flight', solo: 14, aim: 1.06, storm: .45 },
-  h3: { name: 'Expert', info: 'The best gear, and far to go', head: 'Just one flight', solo: 20, aim: 1.12, storm: .55 }
+  h2: { name: 'Hard', info: 'Good gear, stormy skies', solo: 14, aim: 1.06, storm: .45 },
+  h3: { name: 'Expert', info: 'The best gear, and far to go', solo: 20, aim: 1.12, storm: .55 }
 };
 const price = (k, n) => Math.round(KIT[k].cost * KIT[k].up ** n), long = h => FOOT + 5 + h * 1.35;
 /** The hill's height and slope at x, for a hill h high */
