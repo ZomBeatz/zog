@@ -30,6 +30,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
 - **Tailspin:** a cube of cheese, crawling with mice. Spin it around and send them home one at a time, long tails and all, without waking the cat
 - **Breadroll:** a loaf, one square wide and two long, tumbles across the kitchen and has to land standing in the toaster. Mind the crackers, the butter buttons, the jam lids, and the bread knife
+- **Snipmunk:** an acorn hangs from ropes, and a hungry chipmunk waits below. Snip the ropes in the right order, and mind the bubbles, bellows, thorns and wasps
+- **Souperball:** dinner hangs from strings of sausages. Snip them so every bit of food rolls into the soup of its own color
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Pollyback:** dual n-back memory training with a parrot in a sunny hotel
@@ -45,6 +47,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Armadodge:** a baby armadillo running home through seven kinds of rooms full of burrs that sweep, spin, and breathe. One touch and it's back to the start of the room
 - **Flapjackal:** a jackal pup with enormous ears, flapping between towering stacks of flapjacks, with kettles that carry it up on their steam
 - **Routerunner:** the internet is out, so a little router runs across town to find a signal. Jump the floppy disks, duck the pop-ups
+- **Javalanche:** bounce a coffee bean off your cup to smash sugar cubes. Whatever nothing holds up comes tumbling down
+- **Hippocopter:** a hippo who dreams of flying. Down the muddy hill, off the ramp, and a little farther every day, with gear bought for melon slices
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**
