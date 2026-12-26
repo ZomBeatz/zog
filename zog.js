@@ -447,7 +447,7 @@ let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && G.g.
 /* Action games and pool can't be undone, so starting over takes a second tap once you're under way. */
 let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && (G.g.arcade || G.g.noBack) ? 'Start over' : 'Clear'; };
 $('clear').onclick = () => {
-  if (!G) return; if ((G.g.arcade || G.g.noBack) && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
+  if (!G) return; if ((G.g.arcade || G.g.noBack) && !G.g.quick && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
   unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (G.g.arcade || G.g.noBack) G.first = JSON.stringify(G.s); });
 };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
@@ -470,8 +470,8 @@ for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched 
 let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
+  if (G && G.won && (G.view.land || G.g.quick)) { if ((G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again. quick = games you start over all the time
   if (G && G.view.land) { // games where every moment counts hear about a finger as soon as it lands, and when it lifts
-    if (G.won) { if ((G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again
     if (e.button > 0) return; try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } return G.view.land(...where(e), e.pointerId);
   }
   if (T && T.G === G && G && !G.won && G.view.second) { T.two = true; return G.view.second(); } // a second finger, while the first is steering or waiting to

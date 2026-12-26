@@ -173,7 +173,7 @@ function view(G) {
     key(k) { if (k === 'ArrowLeft' || k === 'ArrowRight') { held[k] = 1; return true; } if (k === ' ' || k === 'ArrowUp' || k === 'Enter') { tapped(); return true; } return false; } };
 }
 ZOG.add({
-  id: 'javalanche', name: 'Javalanche', kind: 'Brick breaker', arcade: true, noTime: true, unit: 'round', tags: ['Limited'],
+  id: 'javalanche', name: 'Javalanche', kind: 'Brick breaker', arcade: true, noTime: true, quick: true, unit: 'round', tags: ['Limited'],
   goal: 'Bounce the coffee bean off your cup to smash the sugar cubes. Whatever nothing holds up comes tumbling down. Javalanche!',
   theme: { bg: '#3a2115', rise: '#54331f', line: '#85583a', text: '#fff3e2', dim: '#e2c3a0', hot: '#ffc65c', ink: '#2a150a' },
   art: '', // drawn below, once the shapes are ready
