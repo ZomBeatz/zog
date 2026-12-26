@@ -23,7 +23,7 @@ console.log(await a.run('return navigator.userAgent.match(/Chrome.[0-9.]+/)[0] +
 const games = await a.run('return ZOG.games.map(g => [g.id, Object.keys(g.levels)[0]])'), tiles = await a.run('return document.querySelectorAll("#tiles > *").length');
 let ok = 0; for (const [id, lv] of games) {
   const r = await a.run(`const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 300; i++) { await new Promise(f => setTimeout(f, 100)); if (window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden) { const b = document.getElementById('board').getBoundingClientRect(); return b.width > 50 && b.height > 50 ? 'ok' : 'empty board'; } } return 'never opened';`);
-  if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark', 'bobblebrawl', 'fizzbluff'].includes(id)) { await wait(500); shot(id); }
+  if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark', 'bobblebrawl', 'fizzbluff', 'wafflock', 'suitcase', 'toadstool'].includes(id)) { await wait(500); shot(id); }
 }
 console.log(`opened ${ok} of ${games.length} games, ${tiles} on the home screen`); if (tiles !== games.length) bad.push('home screen and game list differ');
 await a.run('localStorage.setItem("checkmark", "kept"); dispatchEvent(new Event("pagehide"))'); const before = await a.run('return Object.keys(localStorage).length'); await wait(3000); a.close();
