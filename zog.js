@@ -45,10 +45,10 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
 const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 43, from: 20815, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 44, from: 20815, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -193,7 +193,7 @@ const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"
 const KINDS = {
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
-  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All';
 /** The last few games played, and the level each was left on. */
@@ -382,7 +382,7 @@ function after() {
 function redraw() { draw(); }
 function finishDaily(good) {
   const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && (g.arcade || g.retry || g.trial); // battles and games of chance can be tried again until they're won
-  G.won = true; G.hint = null; if (L[d] === null && !again) L[d] = good ? G.secs : -1;
+  ended = Date.now(); G.won = true; G.hint = null; if (L[d] === null && !again) L[d] = good ? G.secs : -1;
   if (D.day === day) delete D.games[d];
   const n = streak(D), got = solved(L); D.best = Math.max(D.best, n); save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
@@ -392,7 +392,7 @@ function finishDaily(good) {
 /** A finished stage: stars, pay, and on to the next. */
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
-  G.won = true; G.hint = null; delete R.games[slot(g, lv, G.p.num)];
+  ended = Date.now(); G.won = true; G.hint = null; delete R.games[slot(g, lv, G.p.num)];
   if (good) { R.stars = R.stars || {}; const got = g.stars(p, s), pay = ZOG.reward(R, num, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)} ${pay} ${g.coins} earned.</p></div>`; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${good ? 'Next stage' : 'Try again'}</button><button class="text" id="shop">${Object.keys(g.shops)[0]}</button></div>`;
@@ -405,7 +405,7 @@ function finish(good) {
   if (G.D) return finishDaily(good);
   if (G.stage) return finishStage(good);
   const { g, lv } = G, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old);
-  G.won = true; G.hint = null;
+  ended = Date.now(); G.won = true; G.hint = null;
   if (best) R.best[lv] = G.secs;
   if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily) R.num[lv] = G.p.num + 1; // retry: a lost puzzle can be tried again
   if (good && g.levels[lv].daily) (R.days = R.days || {})[G.p.num] = Math.max(1, G.secs);
@@ -417,6 +417,8 @@ function finish(good) {
   warm(g);
 }
 $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = null; store(); draw(); } }; // some games count how often you needed help
+/* An action game can end in the middle of some frantic tapping. For a moment those taps don't count, so nobody skips the result by accident. */
+let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && G.g.arcade && Date.now() - ended < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 /* Action games can't be undone, so starting over takes a second tap once you're under way. */
 let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && G.g.arcade ? 'Start over' : 'Clear'; };
 $('clear').onclick = () => {
@@ -443,7 +445,7 @@ for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched 
 let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
-  if (T && T.took && G && !G.won && G.view.second) return G.view.second(); // a second finger, while the first is steering
+  if (T && T.G === G && G && !G.won && G.view.second) { T.two = true; return G.view.second(); } // a second finger, while the first is steering or waiting to
   if (!G || G.won || T || e.button > 0 && !G.view.hold) return;
   try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ }
   const at = where(e);
@@ -462,7 +464,7 @@ const lift = e => {
   if (!T || e.pointerId !== T.id) return;
   const t = T; T = null; clearTimeout(t.timer);
   if (!G || t.G !== G || t.held) return;
-  if (t.took) { if (G.view.drop) G.view.drop(...where(e), ...t.at); if (G && !G.won) after(); }
+  if (t.took || t.two) { if (G.view.drop) G.view.drop(...where(e), ...t.at); if (G && !G.won) after(); }
   else if (e.type === 'pointerup' && G.view.tap) G.view.tap(...t.at);
 };
 $('board').onpointerup = lift; $('board').onpointercancel = lift;

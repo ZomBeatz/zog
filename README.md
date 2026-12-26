@@ -37,6 +37,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
 - **Crumbguard:** stand toasters, kettles and jelly in the way of marching bugs to save your cake, for one picnic or for as many waves as you can last
 - **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
+- **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up, and mind the pieces, because every balloon bursts into two smaller ones
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**
