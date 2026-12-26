@@ -16,7 +16,7 @@ const LV = {
   easy: { name: 'Easy', info: '7 days, a kind goal', days: 7, aim: .72, storm: 0 },
   medium: { name: 'Medium', info: '7 days, some storms', days: 7, aim: .9, storm: .2 },
   hard: { name: 'Hard', info: '8 days, stormy', days: 8, aim: 1.15, storm: .4 },
-  expert: { name: 'Expert', info: '8 days, no time to waste', days: 8, aim: 1.32, storm: .5 },
+  expert: { name: 'Expert', info: '8 days, no time to waste', days: 8, aim: 1.42, storm: .5 },
   master: { name: 'Master', info: '9 days, for ace pilots', days: 9, aim: 1.46, storm: .6 },
   endless: { name: 'Endless', info: 'A farther flag every day', endless: true, storm: .35 },
   h1: { name: 'Medium', info: 'Simple gear', head: 'Just one flight', solo: 9, aim: .95, storm: .2 },
@@ -33,7 +33,7 @@ function sky(p, i) { const id = p.seed + '|' + p.storm; let S = skies.get(id); i
   if (r() < .3) L.push({ k: 'spray', x: x0 + 14 + r() * 16, y: 0 }); else if (r() < .42) L.push({ k: 'soda', x: x0 + 12 + r() * 18, y: 3 + r() * high * .7 }); if (n > 1 && r() < p.storm) L.push({ k: 'storm', x: x0 + 4 + r() * 26, y: 9 + r() * high * .75 });
   L.forEach((o, k) => { o.id = n * 16 + k; }); S.push(L); } return S[i]; }
 const start = p => ({ day: 1, ph: 'top', t: 0, x: -long(KIT[HILL].v[p.gear[HILL]]) + .6, y: 0, vx: 0, vy: 0, w: PUSH, a: 0, f: 0, hop: 0, spin: 0, m: p.purse || 0, u: p.gear.slice(), got: [], n: 0, top: 0, days: [], pay: 0, miss: 0, hit: 0, over: 0, done: 0, fx: [] });
-const goal = (p, s) => p.endless ? flag(s.day) : p.goal, flag = d => { let x = 20; for (let i = 1; i < d; i++) x *= i < 13 ? 1.32 : 1.12; return Math.round(x / 5) * 5; };
+const goal = (p, s) => p.endless ? flag(s.day) : p.goal, flag = d => { let x = 20; for (let i = 1; i < d; i++) x *= i < 13 ? 1.42 : 1.08; return Math.round(x / 5) * 5; };
 /** Back to the top of the hill for another day */
 function morning(p, s) { s.day++; s.ph = 'top'; s.t = 0; s.x = -long(KIT[HILL].v[s.u[HILL]]) + .6; s.vx = s.vy = s.a = s.hop = s.spin = s.n = s.top = s.pay = 0; s.w = PUSH; s.y = 0; s.got = []; s.fx = []; }
 function buy(p, s, k) { const n = s.u[k]; if (n >= TOP || s.m < price(k, n)) return false; s.m -= price(k, n); s.u[k]++; return true; }
