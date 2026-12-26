@@ -211,6 +211,8 @@ document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick 
 const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; return !!old && fresh(g, rec(g).boards[lv]) && old.num === numOf(g, lv); };
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
+/* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
+const FRESH = 'llamaslam tailspin quillpop'.split(' ');
 const KINDS = {
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
@@ -228,13 +230,13 @@ function lately() {
 }
 function hub() {
   todayCard(); lately();
-  $('kinds').innerHTML = ['All', ...Object.keys(KINDS)].map(k => `<button aria-pressed="${k === kind}">${k}</button>`).join('');
-  [...$('kinds').children].forEach(b => { b.onclick = () => { kind = b.textContent; hub(); }; });
-  const some = kind !== 'All' && KINDS[kind].split(' '); $('tiles').innerHTML = '';
-  for (const g of some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games) {
+  const unseen = FRESH.filter(id => !tried(ZOG.get(id))); $('kinds').innerHTML = ['All', 'New', ...Object.keys(KINDS)].map(k => `<button data-k="${k}" aria-pressed="${k === kind}">${k}${k === 'New' && unseen.length ? `<i aria-label="${unseen.length} not played yet">${unseen.length}</i>` : ''}</button>`).join('');
+  [...$('kinds').children].forEach(b => { b.onclick = () => { kind = b.dataset.k; hub(); }; });
+  const some = kind !== 'All' && kind !== 'New' && KINDS[kind].split(' '); $('tiles').innerHTML = '';
+  for (const g of kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games) {
     const b = document.createElement('button');
     b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
-    b.innerHTML = `${art(g)}<span>${g.name}<small>${Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
+    b.innerHTML = `${unseen.includes(g.id) ? '<em>New</em>' : ''}${art(g)}<span>${g.name}<small>${Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
     b.onclick = () => go({ id: g.id });
     $('tiles').append(b);
   }
