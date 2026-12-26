@@ -60,8 +60,15 @@ ZOG.add({
   view(G) {
     const { p } = G, W = 10, H = 15.5, at = road(W, 1.7, 13.1, .9, .055), FLOCK = Array.from({ length: 46 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0;
     const big = v => v >= 10000 ? Math.round(v / 1000) + 'k' : Math.ceil(v);
+    /* Everything that never moves: the sky, the mountains and the slope. */
+    const hill = (c, col, y0, L) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, 3.2); c.lineTo(0, y0); for (const [x, y] of L) c.lineTo(x, y); c.lineTo(W, 3.2); c.fill(); }, puff = (c, x, y, z) => { c.beginPath(); for (const [a, b, r] of [[-.55, .08, .3], [0, -.1, .42], [.55, .06, .32], [0, .16, .3]]) { c.moveTo(x + (a + r) * z, y + b * z); c.arc(x + a * z, y + b * z, r * z, 0, 7); } c.fill(); };
+    const back = ZOG.layer(W, H, c => {
+      c.fillStyle = '#7db9e8'; c.fillRect(0, 0, W, 4); c.fillStyle = '#fff3c4'; c.beginPath(); c.arc(8.3, .95, .48, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.85)'; puff(c, 1.9, .8, 1.15); puff(c, 5.7, .55, .8);
+      hill(c, '#a5c8e8', 2.3, [[1.1, 1.55], [2, 2.2], [3.3, 1.25], [4.6, 2.35], [6.1, 1.4], [7.3, 2.2], [8.7, 1.65], [W, 2.4]]); c.fillStyle = '#f3f9fe'; for (const [x, y, q] of [[1.1, 1.55, .36], [3.3, 1.25, .42], [6.1, 1.4, .4], [8.7, 1.65, .32]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + q, y + q * .74); c.lineTo(x + q * .42, y + q * .56); c.lineTo(x, y + q * .86); c.lineTo(x - q * .42, y + q * .56); c.lineTo(x - q, y + q * .74); c.fill(); }
+      hill(c, '#cfe3f5', 2.75, [[1.6, 2.45], [3.4, 2.8], [5.4, 2.5], [7.6, 2.82], [W, 2.5]]); c.fillStyle = '#f3f9fe'; c.fillRect(0, 2.9, W, H); c.fillStyle = '#e2eef9'; c.beginPath(); { const a = at(-5, -3.5), b = at(5, -3.5), d = at(5, 90), e = at(-5, 90); c.moveTo(a[0], H); c.lineTo(a[0], a[1]); c.lineTo(e[0], e[1]); c.lineTo(d[0], d[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0], H); } c.fill();
+    });
     const paint = sketch(G, W, H, c => {
-      const s = G.s; c.fillStyle = '#7db9e8'; c.fillRect(0, 0, W, 4); c.fillStyle = '#f3f9fe'; c.fillRect(0, 2.9, W, H); c.fillStyle = '#e2eef9'; c.beginPath(); { const a = at(-5, -3.5), b = at(5, -3.5), d = at(5, 90), e = at(-5, 90); c.moveTo(a[0], H); c.lineTo(a[0], a[1]); c.lineTo(e[0], e[1]); c.lineTo(d[0], d[1]); c.lineTo(b[0], b[1]); c.lineTo(b[0], H); } c.fill();
+      const s = G.s; back(c); c.fillStyle = '#fff'; for (let k = 0; k < 26; k++) { const v = .012 + k % 4 * .006, y = (k * 3.7 + s.t * v) % H; c.beginPath(); c.arc((k * 2.93 + Math.sin(s.t * .012 + k) * .5) % W, y, .035 + k % 3 * .018, 0, 7); c.fill(); }
       for (let k = 9; k >= 0; k--) for (const q of [-1, 1]) { const [x, y, e] = at(q * (6.3 + k % 3 * .5), k * 7 + 2 + (q > 0 ? 3 : 0)); stamp(c, TREE, x, y, e); }
       const L = [...s.o].sort((a, b) => b.z - a.z);
       for (const o of L) {

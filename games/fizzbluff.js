@@ -114,7 +114,7 @@ const wrap = (t, most) => t.split(' ').reduce((L, w) => { const q = L[L.length -
 ZOG.add({
   id: 'fizzbluff', name: 'Fizzbluff', kind: 'Game of nerve', trying: true, noUndo: true, noTime: true, unit: 'duel',
   goal: 'Somebody shook some of the soda cans. Take turns opening them with Clunk the vending machine, and soak it before it soaks you.',
-  theme: { bg: '#b51d59', rise: '#cf3a73', line: '#f58bb2', text: '#ffffff', dim: '#ffd9e6', hot: '#ffe14d', ink: '#3a0a20' },
+  theme: { bg: '#b51d59', rise: '#c52e69', line: '#f58bb2', text: '#ffffff', dim: '#ffeaf1', hot: '#ffe14d', ink: '#3a0a20' },
   art: `<rect width="120" height="90" fill="#8c1244"/><path d="M0 62H120V90H0z" fill="#ffe9d2"/><path d="M0 62H120V66H0z" fill="#e3b98c"/><g transform="translate(60 33) scale(13)">${machine('think')}</g>${can(24, 66, 15, 'wet')}${can(60, 70, 15, 'none', says.none)}${can(96, 66, 15, 'dry')}`,
   rules: ['Every crate holds some shaken cans and some calm ones, in a mixed up order. You\'re told how many of each.', 'On your turn, open the next can at Clunk or at yourself.', 'A shaken can soaks whoever it\'s opened at. You lose a dry shirt, or Clunk blows a fuse.', 'If you open one at yourself and it\'s calm, you get another go. Any other time, it\'s the other one\'s turn.', 'Each crate comes with things to use, like a stethoscope or a towel. You can use as many as you like before you open a can. Tap one to see what it does.', 'When the crate is empty, a new one arrives and you go first. Blow all of Clunk\'s fuses to win.', 'On Hard and Expert you\'re only told what was in the crate at the start, so keep count.'],
   levels: LV, make, start, won, lost,

@@ -5,7 +5,8 @@ const LV = {
   easy:   { w: 8, h: 8, moles: 10, tier: [1, 1] },
   medium: { w: 9, h: 11, moles: 18, tier: [2, 2] },
   hard:   { w: 10, h: 13, moles: 26, tier: [2, 3] },
-  expert: { w: 11, h: 15, moles: 37, tier: [3, 3] }
+  expert: { w: 11, h: 15, moles: 37, tier: [3, 3] },
+  master: { w: 12, h: 17, moles: 56, tier: [3, 3], deep: 2 } // deep = how many times the hardest kind of thinking is needed
 };
 const memo = {};
 function around(p) {
@@ -94,15 +95,15 @@ async function make(r, level, breathe) {
   const p0 = { w, h }, A = around(p0), clear = new Set([first, ...A[first]]);
   let moles = shuffle(r, range(N).filter(c => !clear.has(c))).slice(0, L.moles);
   for (let fix = 0; fix < 60; fix++) {
-    const p = { w, h, first, moles }, N0 = numbers(p), k = Array(N).fill(0); let tier = 1;
+    const p = { w, h, first, moles }, N0 = numbers(p), k = Array(N).fill(0); let tier = 1, deep = 0;
     dig(p, k, first);
     for (;;) {
       await breathe();
       const s = step(p, k, L.tier[1]); if (!s) break;
-      tier = Math.max(tier, s.tier); s.moles.forEach(c => { k[c] = 2; }); s.safe.forEach(c => { if (k[c] !== 1) dig(p, k, c); });
+      tier = Math.max(tier, s.tier); if (s.tier === 3) deep++; s.moles.forEach(c => { k[c] = 2; }); s.safe.forEach(c => { if (k[c] !== 1) dig(p, k, c); });
     }
     const stuck = range(N).filter(c => !k[c]);
-    if (!stuck.length || N0.every((n, c) => n < 0 || k[c] === 1)) return tier < L.tier[0] ? null : { w, h, first, moles: moles.sort((a, b) => a - b), tier };
+    if (!stuck.length || N0.every((n, c) => n < 0 || k[c] === 1)) return tier < L.tier[0] || deep < (L.deep || 0) ? null : { w, h, first, moles: moles.sort((a, b) => a - b), tier };
     // Stuck: move one mole from the trouble spot somewhere else and try again.
     const edge = stuck.filter(c => N0[c] < 0 && A[c].some(d => k[d] === 1)), from = edge.length ? pick(r, edge) : pick(r, stuck.filter(c => N0[c] < 0));
     const to = range(N).filter(c => N0[c] >= 0 && !clear.has(c) && c !== from);

@@ -35,7 +35,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Belltoll:** play back longer and longer bell tunes, forwards and backwards
 - **Brewswitch:** sort ingredients while the rule keeps changing
 - **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
-- **Crumbguard:** stand toasters, kettles and jelly in the way of marching bugs to save your cake
+- **Crumbguard:** stand toasters, kettles and jelly in the way of marching bugs to save your cake, for one picnic or for as many waves as you can last
 - **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
@@ -50,7 +50,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Honkout:** roll the parked cars aside to get the ice cream van out
 - **Digsplash:** dig through the sand so the water reaches a stranded fish
 - **Snowvolley:** penguins throw snowballs at gates, barrels and snowmen
-- **Dinomerge:** merge matching dinosaurs into bigger ones to hold off the robots
+- **Dinomerge:** merge matching dinosaurs into bigger ones to hold off the robots, for a set number of waves or endlessly
 
 On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
 

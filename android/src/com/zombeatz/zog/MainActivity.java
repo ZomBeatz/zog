@@ -11,6 +11,7 @@ import android.speech.tts.Voice;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -89,6 +90,10 @@ public class MainActivity extends Activity {
   private class Bridge {
     @JavascriptInterface public void color(String css) {
       try { int c = Color.parseColor(css); runOnUiThread(() -> paint(c)); } catch (IllegalArgumentException e) { /* keep the old color */ }
+    }
+    /** Keep the screen on, or let it turn off by itself again. */
+    @JavascriptInterface public void bright(boolean on) {
+      runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
     }
     @JavascriptInterface public void wake() { runOnUiThread(MainActivity.this::findVoice); }
     @JavascriptInterface public int voice() { return speaks; }

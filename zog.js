@@ -26,6 +26,8 @@ const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; return v === undefined
 const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.length - 1) : 0, look = g => g.looks ? g.looks[lookOf(g)].theme : g.theme; // some games come in several colors
 /** Where a half-played board is kept. Daily puzzles have one place for each day. */
 const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : lv;
+/** Levels you play for a best score go on as long as you can, so counting them means nothing. */
+const lone = L => !!(L.solo || L.best && !L.stages);
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 for (const g of ZOG.games) if (g.adopt && db.g[g.id]) try { g.adopt(db.g[g.id]); } catch (e) { /* leave the old save as it is */ }
@@ -138,7 +140,7 @@ function theme(t) {
 const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
   if (!$('hub').hidden) hubY = scrollY;
-  store(); G = null; nav++; $('wait').hidden = true;
+  store(); G = null; nav++; bright(false); $('wait').hidden = true;
   const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
   if (page !== 'play') for (const p of PAGES) $(p).hidden = p !== page;
@@ -162,8 +164,17 @@ const KINDS = {
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All';
+/** The last few games played, and the level each was left on. */
+function lately() {
+  db.last = (db.last || ZOG.games.flatMap(g => Object.keys(g.levels).filter(lv => live(g, lv)).slice(0, 1).map(lv => [g.id, lv]))).filter(([id, lv]) => ZOG.get(id) && ZOG.get(id).levels[lv]).slice(0, 4);
+  const box = $('lately'); box.hidden = !db.last.length; box.innerHTML = '<h2>Keep playing</h2>';
+  for (const [id, lv] of db.last) {
+    const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? 'Stage ' + numOf(g, lv) : lone(L) ? L.name : `${L.name} ${numOf(g, lv)}`}</span>`;
+    b.onclick = () => { history.pushState({ id }, ''); go(L.stages ? { id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id } : { id, lv }); }; box.append(b); // so that Back goes to the game's own page
+  }
+}
 function hub() {
-  todayCard();
+  todayCard(); lately();
   $('kinds').innerHTML = ['All', ...Object.keys(KINDS)].map(k => `<button aria-pressed="${k === kind}">${k}</button>`).join('');
   [...$('kinds').children].forEach(b => { b.onclick = () => { kind = b.textContent; hub(); }; });
   const some = kind !== 'All' && KINDS[kind].split(' '); $('tiles').innerHTML = '';
@@ -195,7 +206,7 @@ function menu(g) {
   const R = rec(g);
   for (const [lv, L] of Object.entries(g.levels).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
     const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
-    b.innerHTML = `<b>${L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : `${on ? 'Continue' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    b.innerHTML = `<b>${L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : `${on ? 'Continue' : lone(L) ? 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`);
     if (L.head) { const h = document.createElement('h3'); h.textContent = L.head; $('levels').append(h); }
     b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
@@ -256,19 +267,24 @@ async function play(g, lv, d, n) {
   if (me !== nav) return; // backed out while waiting
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
-  const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1;
-  $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.name} ${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + ' ' + p.num}`;
+  const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
+  $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.name}\u00a0${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.name) + (lone(L) ? '' : '\u00a0' + p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), look: lookOf(g), commit, snap, live: redraw, draw, check: after, undo: () => $('undo').onclick(), tip: () => $('hint').onclick() };
   const mine = G; G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
-  G.view = g.view(G);
   const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear'; $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
   $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
-  fit(); draw();
+  $('note').textContent = ''; G.tall = shape(); G.view = g.view(G); fit(); draw();
 }
+/** How tall the space for the board is, next to its width. Card tables use it to fill the screen, so they're laid out again when the phone turns. */
+const shape = () => $('stage').clientHeight / $('stage').clientWidth;
+addEventListener('resize', () => requestAnimationFrame(() => {
+  const t = G && G.g.room && shape(); if (!t || Math.abs(t - G.tall) < .05) return;
+  G.tall = t; for (const q of [G.el, G.pad]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } G.view = G.g.view(G); fit(); G.view.draw();
+}));
 function fit() {
   if (!G) return;
   const st = $('stage'), a = G.view.w / G.view.h, w = Math.min(st.clientWidth, st.clientHeight * a);
@@ -290,6 +306,14 @@ function draw() {
     $('do').textContent = hint.label; $('do').hidden = !hint.act; $('do').onclick = () => commit(hint.act);
     $('no').onclick = () => { G.hint = null; draw(); };
   } else note.textContent = g.status(p, s, G);
+}
+/* Thinking shouldn't turn the screen off, so it stays on for four minutes after each touch while a game is open. */
+let lamp = null, dusk = 0;
+function bright(on) {
+  clearTimeout(dusk); if (on) dusk = setTimeout(() => bright(false), 24e4);
+  if (window.ZogApp && window.ZogApp.bright) return window.ZogApp.bright(on);
+  if (!on) { if (lamp && lamp.release) lamp.release().catch(() => {}); lamp = null; return; }
+  if (lamp || !navigator.wakeLock) return; const mine = lamp = {}; navigator.wakeLock.request('screen').then(w => { if (lamp !== mine) return w.release(); lamp = w; w.onrelease = () => { if (lamp === w) lamp = null; }; }).catch(() => { if (lamp === mine) lamp = null; });
 }
 const showClock = () => { $('clock').hidden = !!G.g.options && G.g.options.some(o => o.key === 'time') && !opt(G.g, 'time'); };
 const clock = () => (G.g.clock && G.g.clock(G.p, G.s)) ?? time(G.secs);
@@ -360,7 +384,7 @@ function pause() {
   on.onclick = back; over.onclick = () => { back(); $('clear').onclick(); };
 }
 $('pause').innerHTML = REST; $('pause').onclick = pause;
-for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched = Date.now(); }, true);
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched = Date.now(); if (G) bright(true); }, true);
 
 /* ---------- Touch: tap, hold and drag, in board units ---------- */
 let T = null;

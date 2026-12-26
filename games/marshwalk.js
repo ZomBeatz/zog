@@ -4,8 +4,9 @@ const { int, pick, range } = ZOG;
 const LV = {
   easy:   { w: 6, h: 7, k: 11, tier: [1, 1] },
   medium: { w: 7, h: 9, k: 17, tier: [2, 2] },
-  hard:   { w: 8, h: 10, k: 23, tier: [3, 3] },
-  expert: { w: 9, h: 12, k: 33, tier: [3, 3] }
+  hard:   { w: 8, h: 10, k: 23, tier: [3, 3], full: true },
+  expert: { w: 9, h: 12, k: 33, tier: [3, 3], full: true },
+  master: { w: 9, h: 13, k: 38, tier: [3, 3], full: true, deep: 3 } // deep = how many times you have to try something in your head and follow it through
 };
 const memo = new WeakMap();
 /** Every pair of huts that can see each other, plus which pairs cross. */
@@ -76,12 +77,30 @@ function step(p, L, lo, hi, max) {
   return null;
 }
 function grade(p, max) {
-  const L = layout(p), lo = L.E.map(() => 0), hi = L.E.map(() => 2); let t = 1, s;
-  while ((s = step(p, L, lo, hi, max))) t = Math.max(t, s.tier);
-  return lo.every((v, k) => v === hi[k]) ? { t, sol: lo } : null;
+  const L = layout(p), lo = L.E.map(() => 0), hi = L.E.map(() => 2); let t = 1, deep = 0, s;
+  while ((s = step(p, L, lo, hi, max))) { t = Math.max(t, s.tier); if (s.tier === 3) deep++; }
+  return lo.every((v, k) => v === hi[k]) ? { t, deep, sol: lo } : null;
 }
 
+const touches = (w, h, huts) => { const X = huts.map(q => q[0]), Y = huts.map(q => q[1]); return !Math.min(...X) && !Math.min(...Y) && Math.max(...X) === w - 1 && Math.max(...Y) === h - 1; };
+/** The levels with many huts: every new hut goes on one of all the spots that would do, because guessing hardly ever fits them all in. Then a few ways to join them are tried. */
+function crowded(r, { w, h, k, tier, deep = 0 }) {
+  const grid = Array(w * h).fill(0), huts = [], links = [], D = [[1, 0], [-1, 0], [0, 1], [0, -1]], at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -2 : grid[y * w + x], add = (x, y) => { huts.push([x, y]); grid[y * w + x] = huts.length; };
+  add(int(r, w), int(r, h));
+  while (huts.length < k) {
+    const spots = []; huts.forEach(([x, y], i) => { for (const [dx, dy] of D) for (let n = 1; n < 6 && !at(x + dx * n, y + dy * n); n++) if (n > 1 && !D.some(([a, b]) => at(x + dx * n + a, y + dy * n + b) > 0)) spots.push([i, dx, dy, n]); });
+    if (!spots.length) return null; const [i, dx, dy, n] = pick(r, spots), [x, y] = huts[i]; for (let q = 1; q < n; q++) grid[(y + dy * q) * w + x + dx * q] = -1; add(x + dx * n, y + dy * n); links.push([huts[i], huts[huts.length - 1]]);
+  }
+  if (!touches(w, h, huts)) return null; huts.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (let t = 0; t < 12; t++) {
+    const p = { w, h, huts: huts.map(([x, y]) => [x, y, 0]) }, { E, cross } = layout(p), more = () => r() < .42 ? 2 : 1, b = E.map(e => links.some(l => l.includes(huts[e.i]) && l.includes(huts[e.j])) ? more() : 0);
+    for (const e of ZOG.shuffle(r, range(E.length))) if (!b[e] && r() < .3 && !cross[e].some(c => b[c])) b[e] = more();
+    E.forEach((e, q) => { p.huts[e.i][2] += b[q]; p.huts[e.j][2] += b[q]; }); const g = grade(p, tier[1]); if (g && g.t >= tier[0] && g.deep >= deep) return { w, h, huts: p.huts, sol: g.sol, tier: g.t };
+  }
+  return null;
+}
 function make(r, level) {
+  if (LV[level].full) return crowded(r, LV[level]);
   const { w, h, k, tier } = LV[level], grid = Array(w * h).fill(0), huts = [], D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const add = (x, y) => { huts.push([x, y, 0]); grid[y * w + x] = huts.length; };
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
@@ -100,8 +119,7 @@ function make(r, level) {
     add(a, b); huts[i][2] += n; huts[huts.length - 1][2] += n;
   }
   if (huts.length < k) return null;
-  const X = huts.map(q => q[0]), Yy = huts.map(q => q[1]);
-  if (Math.min(...X) || Math.min(...Yy) || Math.max(...X) < w - 1 || Math.max(...Yy) < h - 1) return null;
+  if (!touches(w, h, huts)) return null;
   huts.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   const p = { w, h, huts }, g = grade(p, tier[1]);
   return g && g.t >= tier[0] ? { w, h, huts, sol: g.sol, tier: g.t } : null;
@@ -117,10 +135,10 @@ const walk = (x0, y0, x1, y1) => { // one lane of planks
 ZOG.add({
   id: 'marshwalk', name: 'Marshwalk', kind: 'Village boardwalks',
   goal: 'Join every hut into one village. Each hut shows how many boardwalks reach it. Walks run straight, never cross, and at most two join the same pair.',
-  theme: { bg: '#0f5f5c', rise: '#1a7670', line: '#31908a', text: '#effbf0', dim: '#b2ddd2', hot: '#ffcf5a', ink: '#0c3b3a' },
+  theme: { bg: '#0f5f5c', rise: '#166d68', line: '#31908a', text: '#effbf0', dim: '#cdeae0', hot: '#ffcf5a', ink: '#0c3b3a' },
   art: `<rect width="120" height="90" fill="#157a74"/><path d="M8 22q5-4 10 0t10 0M70 52q5-4 10 0t10 0M40 82q5-4 10 0t10 0M94 14q5-4 10 0t10 0" fill="none" stroke="#4fb5a8" stroke-width="2" stroke-linecap="round"/><g transform="scale(26)">${walk(.9, 1.2, .9, 2.8)}${walk(.9, 1.05, 3.6, 1.05)}${walk(.9, 1.3, 3.6, 1.3)}${walk(3.6, 1.2, 3.6, 2.8)}</g><g transform="scale(30)">${hut(.78, 1, 3, '#fff3d6', '#0c3b3a')}${hut(3.12, 1, 3, '#ffcf5a', '#0c3b3a')}${hut(.78, 2.45, 1, '#ffcf5a', '#0c3b3a')}${hut(3.12, 2.45, 2, '#fff3d6', '#0c3b3a')}</g><path d="M58 90V64M63 90V58M68 90V67" stroke="#a5cf5f" stroke-width="2"/><path d="M58 66v-9M63 60V50M68 69v-8" stroke="#6b3a1e" stroke-width="4" stroke-linecap="round"/>`,
   rules: ["Join the huts with boardwalks so you can walk between any two of them.", "The number on a hut is how many boardwalks touch it.", "Boardwalks run straight across or straight up and down, and never cross.", "Two huts can share one or two boardwalks, but not more.", "Drag from one hut toward another to build. Do it again for a second boardwalk, and once more to clear them."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.k} huts` }])),
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.k} huts${v.deep ? ', and plenty of what-ifs' : ''}` }])),
   make,
   start: p => ({ b: layout(p).E.map(() => 0) }),
   won(p, s) { const L = layout(p); return p.huts.every((h, i) => count(L, s, i) === h[2]) && groups(p, L, k => s.b[k] > 0).length === 1; },

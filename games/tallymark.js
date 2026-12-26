@@ -120,14 +120,21 @@ function clash(p, s) {
   });
   return { bad, over };
 }
+/** What a group still needs, and every set of numbers that would do, going only by what's been written in it. */
+function ways(p, s, i) {
+  const have = p.cages[i].map(c => s.v[c]).filter(Boolean), k = p.cages[i].length - have.length, sum = p.sums[i] - have.reduce((a, b) => a + b, 0), L = [];
+  (function go(d, left, set) { if (set.length === k) { if (!left) L.push(set.join('+')); return; } for (; d <= Math.min(p.n, left); d++) if (!have.includes(d)) go(d + 1, left - d, [...set, d]); })(1, sum, []);
+  const what = have.length ? k === 1 ? `This group needs ${sum} more.` : `This group needs ${sum} more from ${k} cells` : `This group's ${k} cells add up to ${sum}`;
+  return !L.length ? "This group can't add up anymore." : k === 1 ? have.length ? what : `This cell is ${sum}.` : L.length > 9 ? `${what}. There are ${L.length} ways to do that.` : `${what}: ${L.join(', ')}.`;
+}
 const TINT = ['#fdf6e3', '#bfdcc8', '#f6dfa6', '#9cc7b0', '#e6eed9'];
 
 ZOG.add({
   id: 'tallymark', name: 'Tallymark', kind: 'Killer sudoku', rev: 1,
   goal: 'Killer sudoku: the board starts empty, and all you get is what each shaded group adds up to. Fill every row, column and box with different numbers.',
-  theme: { bg: '#a93424', rise: '#c24c39', line: '#d3705d', text: '#fff4e2', dim: '#ffd6c6', hot: '#ffd35a', ink: '#3a120b' },
+  theme: { bg: '#a93424', rise: '#b84231', line: '#d3705d', text: '#fff4e2', dim: '#ffe4d3', hot: '#ffd35a', ink: '#3a120b' },
   art: `<rect width="120" height="90" fill="#a93424"/><path d="M12 0h34v70l-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4z" fill="#fdf6e3"/><path d="M12 14h34M12 28h34M12 42h34" stroke="#a9cdb6" stroke-width="1"/><g font-family="Roboto,system-ui,sans-serif" font-weight="800" fill="#1d2b26"><g font-size="13" text-anchor="end"><text x="40" y="12">5</text><text x="40" y="26">3</text><text x="40" y="40">7</text><text x="40" y="60" fill="#a93424" font-size="16">15</text></g><path d="M18 45h24" stroke="#1d2b26" stroke-width="2"/><rect x="55" y="9" width="61" height="74" rx="7" fill="#c9513d"/><rect x="61" y="14" width="49" height="14" rx="3" fill="#1d3b30"/><text x="106" y="25" font-size="11" text-anchor="end" fill="#a8f0c0">15</text><g text-anchor="middle"><rect x="62" y="34" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="62" y="34" width="13" height="12" rx="3" fill="#fff4e2"/><text x="68.5" y="43.6" font-size="10">1</text><rect x="79" y="34" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="79" y="34" width="13" height="12" rx="3" fill="#fff4e2"/><text x="85.5" y="43.6" font-size="10">2</text><rect x="96" y="34" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="96" y="34" width="13" height="12" rx="3" fill="#fff4e2"/><text x="102.5" y="43.6" font-size="10">3</text><rect x="62" y="50" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="62" y="50" width="13" height="12" rx="3" fill="#fff4e2"/><text x="68.5" y="59.6" font-size="10">4</text><rect x="79" y="50" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="79" y="50" width="13" height="12" rx="3" fill="#fff4e2"/><text x="85.5" y="59.6" font-size="10">5</text><rect x="96" y="50" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="96" y="50" width="13" height="12" rx="3" fill="#fff4e2"/><text x="102.5" y="59.6" font-size="10">6</text><rect x="62" y="66" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="62" y="66" width="13" height="12" rx="3" fill="#fff4e2"/><text x="68.5" y="75.6" font-size="10">7</text><rect x="79" y="66" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="79" y="66" width="13" height="12" rx="3" fill="#fff4e2"/><text x="85.5" y="75.6" font-size="10">8</text><rect x="96" y="66" width="13" height="14.5" rx="3" fill="#8c2a1c"/><rect x="96" y="66" width="13" height="12" rx="3" fill="#ffd35a"/><text x="102.5" y="75.6" font-size="10">+</text></g></g>`,
-  options: options.map(q => q.key === 'near' ? { ...q, def: false } : q), rest: true, stats: true,
+  options: [{ key: 'sums', label: 'List the ways a group can add up', def: true }, ...options.map(q => q.key === 'near' ? { ...q, def: false } : q)], rest: true, stats: true,
   rules: ["There are no numbers to start with. The totals are all you need.", "Fill every row, column and outlined box with each number once.", "Shaded groups of squares show a small total. The numbers in a group add up to that total, and never repeat inside it.", "Tap a square, then tap a number. To put one number in many squares, hold that number down, or tap it while no square is picked, then tap the squares.", "Turn notes on to pencil in numbers you're still deciding between. Fill notes pencils in everything that's still possible.", "The game pauses when you leave it, or when you haven't touched it for three minutes. You can turn that and the other helpers off in the settings.", "Every puzzle has exactly one answer."],
   levels: { easy: { name: 'Easy', info: '6 × 6, small groups' }, medium: { name: 'Medium', info: '6 × 6, bigger groups' }, hard: { name: 'Hard', info: '9 × 9, small groups' }, expert: { name: 'Expert', info: '9 × 9, bigger groups' } },
   make,
@@ -136,6 +143,7 @@ ZOG.add({
   status(p, s, G) {
     const { bad, over } = clash(p, s);
     return bad.size && (G.opt('clash') || !s.v.includes(0)) ? twice(p.n, s, c => [p.cages.find(a => a.includes(c)), 'that group']) : over.size ? "That group doesn't add up." 
+      : G.at >= 0 && !s.v[G.at] && G.opt('sums') ? ways(p, s, p.cages.findIndex(a => a.includes(G.at)))
       : !s.v.some(Boolean) ? 'It starts empty. Small groups with a very low or very high total are the best place to begin.' : `${s.v.filter(Boolean).length} of ${p.n * p.n} cells filled. Tap a cell, then a number.`;
   },
   hint(p, s) {

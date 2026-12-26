@@ -145,15 +145,16 @@ ZOG.add({
     const m = next(p, s); if (!m) return { text: 'I can\'t find a way to win from here. Undo a few moves and try another way.', label: '' }; const [a, b, n] = m; if (a === DEAL) return { m, text: 'Deal one more card onto every column.', label: 'Deal', act: s => { apply(p, s, m); } };
     const c = a >= CELL ? s.c[a - CELL] : s.t[a][s.t[a].length - n]; return { m, label: 'Move it', act: s => { apply(p, s, m); }, text: b === HOME ? `Pack away ${say(p, c)}.` : b >= CELL ? `Put ${say(p, c)} on a loose spot.` : s.t[b].length ? `Move ${say(p, c)} onto ${say(p, top(s.t[b]))}.` : `Move ${say(p, c)} to the empty column.` };
   },
+  room: true,
   view(G) {
-    const { p, pad } = G, sp = !!p.suits, n = sp ? 10 : 8, X = 1.07, W = n * X + .05, H = sp ? 13.4 : 10.9, TOP = 1.72, x0 = i => .06 + i * X, now = () => performance.now(), CLOSE = sp ? .2 : .24;
+    const { p, pad } = G, sp = !!p.suits, n = sp ? 10 : 8, X = 1.07, W = n * X + .05, H = sp ? ZOG.filled(G, W, 10, 18, 13.4) : ZOG.filled(G, W, 8.4, 14.4, 10.9), SPREAD = Math.max(sp ? .5 : .47, Math.min(.6, H * .044)), TOP = 1.72, x0 = i => .06 + i * X, now = () => performance.now(), CLOSE = sp ? .2 : .24;
     let held = null, spots = new Map(), glide = [], raf = 0, last = '', shaky = null; pad.innerHTML = '<button class="key on">Pack the rest</button>'; pad.style.display = 'none';
     const homeX = i => sp ? W - 1.06 - (7 - i) * .62 : x0(4 + i), auto = s => { if (!sp && G.opt('auto')) tidy(p, s); };
     /** Where every card sits: [card, x, y, face up, place, how many cards from here down]. */
     const layout = s => {
       const out = []; s.st.forEach((c, i) => out.push([c, x0(0) + Math.floor(i / 10) * .2, 0, false, DEAL, 1])); s.c.forEach((c, i) => { if (c >= 0) out.push([c, x0(i), 0, true, CELL + i, 1]); });
       s.f.forEach((v, u) => { if (sp) v.forEach(c => out.push([c, homeX(8 - s.f.length + u), 0, true, HOME, 0])); else for (let r = 0; r < v; r++) out.push([u * 13 + r, homeX(u), 0, true, HOME + u, 0]); });
-      s.t.forEach((A, a) => { const up = A.length - s.d[a], gap = Math.min(sp ? .5 : .47, (H - TOP - 1.45 - s.d[a] * CLOSE) / Math.max(1, up - 1)); let y = TOP; A.forEach((c, i) => { const f = i >= s.d[a]; out.push([c, x0(a), y, f, a, f ? A.length - i : 0]); y += f ? gap : CLOSE; }); }); return out;
+      s.t.forEach((A, a) => { const up = A.length - s.d[a], gap = Math.min(SPREAD, (H - TOP - 1.45 - s.d[a] * CLOSE) / Math.max(1, up - 1)); let y = TOP; A.forEach((c, i) => { const f = i >= s.d[a]; out.push([c, x0(a), y, f, a, f ? A.length - i : 0]); y += f ? gap : CLOSE; }); }); return out;
     };
     const back = ZOG.layer(W, H, c => { const slot = (x, y, u) => { box(c, x + .02, y + .02, .96, 1.36, .1, '#3a1f12', '#8a5a34', .035); c.setLineDash([.09, .07]); box(c, x + .1, y + .1, .8, 1.2, .06, null, '#6b4028', .025); c.setLineDash([]); if (u !== undefined) pip(c, u, '#7d5030', x + .5, y + .7, .62); }; for (let i = 0; i < n; i++) slot(x0(i), TOP); if (sp) { slot(x0(0), 0); for (let i = 0; i < 8; i++) slot(homeX(i), 0); } else { for (let i = 0; i < p.cells; i++) slot(x0(i), 0); for (let u = 0; u < 4; u++) slot(homeX(u), 0, u); } });
     const ring = (c, x, y, h, col) => box(c, x - .02, y - .02, 1.04, h + .04, .12, null, col, .1);

@@ -129,8 +129,9 @@ ZOG.add({
     const text = a === 12 ? s.st.length ? `Turn over ${p.draw > 1 ? 'the next cards' : 'the next card'}.` : 'Turn the deck over and go through it again.' : b > 7 ? `Lay ${say(c)} to rest.` : `Move ${say(c)} ${on === undefined ? 'to the empty column' : 'onto ' + say(on)}.`;
     return { text, m, label: a === 12 ? 'Turn' : 'Move it', act: s => { apply(p, s, m); } };
   },
+  room: true,
   view(G) {
-    const { p, el, pad } = G, X = 1.09, TOP = 1.72, W = 7 * X - .09, H = 9.4;
+    const { p, el, pad } = G, X = 1.09, TOP = 1.72, W = 7 * X - .09, H = ZOG.filled(G, W, 7.8, 12.6, 9.4), SPREAD = Math.max(.47, Math.min(.6, H * .05));
     let held = null, was = {}, first = true;
     el.innerHTML = `<svg viewBox="-.03 -.03 ${W + .06} ${H + .06}"><g></g><g></g><g></g></svg>`;
     const [base, deck, over] = el.querySelectorAll('g'), node = range(52).map(() => document.createElementNS('http://www.w3.org/2000/svg', 'g'));
@@ -143,7 +144,7 @@ ZOG.add({
       s.st.forEach((c, i) => out.push([c, 0, 0, false, 12, 1]));
       const shown = p.draw > 1 ? 3 : 1, from = Math.max(0, s.w.length - shown); s.w.forEach((c, i) => out.push([c, X + Math.max(0, i - from) * .58, 0, true, 7, i === s.w.length - 1 ? 1 : 0]));
       s.f.forEach((n, u) => { for (let i = 0; i < n; i++) out.push([u * 13 + i, (3 + u) * X, 0, true, 8 + u, i === n - 1 ? 1 : 0]); });
-      s.t.forEach((A, a) => { const up = A.length - s.d[a], gap = Math.min(.47, (H - TOP - 1.4 - s.d[a] * .19) / Math.max(1, up - 1)); let y = TOP; A.forEach((c, i) => { const face = i >= s.d[a]; out.push([c, a * X, y, face, a, face ? A.length - i : 0]); y += face ? gap : .19; }); });
+      s.t.forEach((A, a) => { const up = A.length - s.d[a], gap = Math.min(SPREAD, (H - TOP - 1.4 - s.d[a] * .19) / Math.max(1, up - 1)); let y = TOP; A.forEach((c, i) => { const face = i >= s.d[a]; out.push([c, a * X, y, face, a, face ? A.length - i : 0]); y += face ? gap : .19; }); });
       return out;
     }
     const hit = (x, y) => { let r = null; for (const q of layout(G.s)) if (x >= q[1] && x <= q[1] + 1 && y >= q[2] && y <= q[2] + 1.4) r = q; return r; };

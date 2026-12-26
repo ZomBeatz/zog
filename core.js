@@ -57,6 +57,8 @@ var ZOG = (function () {
   /** Pay for a won stage: 5 coins for each new star, 2 for a replay, and a bonus for beating a boss the first time. */
   function reward(R, num, got) { const had = R.stars[num] || 0, pay = got > had ? (got - had) * 5 + (!had && num % 10 === 0 ? 15 : 0) : 2; R.bones = (R.bones || 0) + pay; R.stars[num] = Math.max(had, got); return pay; }
   const many = (n, w) => `${n} ${w}${n === 1 ? '' : /(s|sh|ch)$/.test(w) ? 'es' : 's'}`;
+  /** The height of a board that fills the space it's given, within limits. usual = its height when nobody has measured. */
+  const filled = (G, w, least, most, usual) => G.tall ? Math.max(least, Math.min(most, G.tall * w)) : usual;
   /** Runs a game that moves by itself: calls step(seconds) every frame once begun, and pauses when you leave the app. */
   function live(G, step, paused) {
     const node = G.el.firstChild, o = { going: false, begin() { if (o.going || G.won || !G.alive()) return false; last = 0; return o.going = true; } }; let last = 0;
@@ -234,7 +236,7 @@ var ZOG = (function () {
       return {
         w: n, h: n,
         draw() {
-          const s = G.s, h = G.hint, bad = G.opt('clash') || !s.v.includes(0) ? o.bad(s) : new Set(), box = (c, f, a) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${a}"/>`; let u = '', t = o.top ? o.top(s) : ''; const show = G.won || h ? 0 : held || (sel >= 0 ? s.v[sel] : 0);
+          G.at = sel; const s = G.s, h = G.hint, bad = G.opt('clash') || !s.v.includes(0) ? o.bad(s) : new Set(), box = (c, f, a) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${a}"/>`; let u = '', t = o.top ? o.top(s) : ''; const show = G.won || h ? 0 : held || (sel >= 0 ? s.v[sel] : 0);
           if (h) u += h.look.map(c => box(c, o.look || '#fff', .75)).join('') + box(h.aim, '#f0a500', .8);
           else if (!G.won) u += (sel >= 0 && G.opt('near') ? peers[sel].map(c => box(c, '#f0a500', .13)).join('') : '') + (show && G.opt('same') ? s.v.map((d, c) => d === show && c !== sel ? box(c, '#f0a500', .4) : '').join('') : '') + (sel >= 0 ? box(sel, '#f0a500', .75) : '') + [...bad].filter(c => c !== sel).map(c => box(c, '#ff3b2a', .28)).join('');
           s.v.forEach((d, c) => {
@@ -264,6 +266,6 @@ var ZOG = (function () {
     }
     return { houses, fill, fresh, place, start, repeats, put, twice, options, board };
   })();
-  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { sudoku, girth, fitted, sprite, dot, layer, road, crowd, flow, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add: g => games.push(g), get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

@@ -295,7 +295,7 @@ const often = n => n === 1 ? 'Swallowed once.' : `Swallowed ${n} times.`;
 ZOG.add({
   id: 'gravegulp', name: 'Gulptown', kind: 'Hungry hole', arcade: true, rev: 2, noTime: true, unit: 'town',
   goal: 'Steer a hungry hole around town and swallow everything smaller than you. Win stages of the Tour to earn buttons, upgrades and outfits.',
-  theme: { bg: '#2f6e3d', rise: '#3d8449', line: '#62a866', text: '#f6ffec', dim: '#cdebc6', hot: '#ffd23f', ink: '#23301a' },
+  theme: { bg: '#2f6e3d', rise: '#377b44', line: '#62a866', text: '#f6ffec', dim: '#dff4d7', hot: '#ffd23f', ink: '#23301a' },
   art: `<rect width="120" height="90" fill="#8cc4ec"/><path d="M0 40H120V60H0z" fill="#86b85a"/><path d="M0 58H120V90H0z" fill="#a09a8f"/><g transform="translate(24 50) scale(9)">${svg(THINGS.house.art)}</g><g transform="translate(98 46) scale(11)">${svg(THINGS.tree.art)}</g><ellipse cx="62" cy="64" rx="35" ry="20" fill="#b4e04a"/><ellipse cx="62" cy="65" rx="31" ry="17" fill="#1b0f25"/><circle cx="52" cy="66" r="4.5" fill="#fff"/><circle cx="72" cy="66" r="4.5" fill="#fff"/><circle cx="53" cy="65" r="2" fill="#1b0f25"/><circle cx="73" cy="65" r="2" fill="#1b0f25"/><g transform="rotate(24 64 40) translate(64 48) scale(13)">${svg(THINGS.melon.art)}</g><g transform="rotate(-20 84 40) translate(88 47) scale(13)">${svg(THINGS.gnome.art)}</g>`,
   rules: ["Drag anywhere on the town to steer. Let go to stop.", "You can swallow anything smaller than your hole, and everything you swallow makes you grow. Start with the small stuff and work up to houses and towers.",
     "<b>Lunge</b><br>Tap Lunge, or tap the town, for a sudden dash. It takes 5 seconds to come back.",
