@@ -157,9 +157,9 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 const KINDS = {
-  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide honkout tugpin digsplash knightsum dampduke',
+  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock honkout tugpin digsplash knightsum dampduke',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack cardigan', Brain: 'hauntback batwatch belltoll brewswitch nogginfair',
-  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge', 'Fake ads': 'tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge', 'Fake ads': 'wafflock tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All';
 function hub() {
@@ -264,8 +264,8 @@ async function play(g, lv, d, n) {
     opt: k => opt(g, k), look: lookOf(g), commit, snap, live: redraw, draw, check: after, undo: () => $('undo').onclick(), tip: () => $('hint').onclick() };
   const mine = G; G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
   G.view = g.view(G);
-  $('undo').hidden = !!(g.noUndo || g.arcade); $('clear').hidden = !!g.noUndo; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear'; $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
-  $('undo').parentNode.classList.toggle('one', !!(g.noUndo || g.arcade && !g.fast)); $('undo').parentNode.classList.toggle('two', !!g.fast);
+  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; $('clear').textContent = g.arcade ? 'Start over' : 'Clear'; $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
+  $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
   fit(); draw();
 }
@@ -292,7 +292,7 @@ function draw() {
   } else note.textContent = g.status(p, s, G);
 }
 const showClock = () => { $('clock').hidden = !!G.g.options && G.g.options.some(o => o.key === 'time') && !opt(G.g, 'time'); };
-const clock = () => G.g.clock ? G.g.clock(G.p, G.s) : time(G.secs);
+const clock = () => (G.g.clock && G.g.clock(G.p, G.s)) ?? time(G.secs);
 function store() {
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
   if (G.D) { if (G.D.day === G.day) G.D.games[G.d] = { s: G.s, secs: G.secs }; } else rec(G.g).games[slot(G.g, G.lv, G.p.num)] = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs };
