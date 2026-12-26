@@ -69,6 +69,7 @@ ZOG.add({
   goal: 'Drop planets into the jar. When two of a kind bump, they become the next bigger one. Can you work your way up to the Sun?',
   theme: { bg: '#1a1433', rise: '#2c2356', line: '#5b4aa0', text: '#f4efff', dim: '#bdb0ea', hot: '#ffd23f', ink: '#241a44' },
   art: `<rect width="120" height="90" fill="#241a4a"/>${[[12, 20], [104, 24], [95, 68], [16, 62], [60, 17], [110, 50], [7, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" fill="#fff"/>`).join('')}<circle cx="37" cy="50" r="22" fill="#e0a878"/><path d="M17 40q20 6 40 0M16 58q21 7 42 0" stroke="#c98a58" stroke-width="4.5" fill="none"/><ellipse cx="50" cy="58" rx="5" ry="3" fill="#c2442a"/><circle cx="81" cy="50" r="22" fill="#e0a878"/><path d="M61 40q20 6 40 0M60 58q21 7 42 0" stroke="#c98a58" stroke-width="4.5" fill="none"/><ellipse cx="70" cy="60" rx="5" ry="3" fill="#c2442a"/>${[37, 81].map(x => `<ellipse cx="${x - 7}" cy="48" rx="2.2" ry="3" fill="#241a33"/><ellipse cx="${x + 7}" cy="48" rx="2.2" ry="3" fill="#241a33"/><path d="M${x - 4} 53q4 3.5 8 0" stroke="#241a33" stroke-width="1.5" fill="none"/>`).join('')}<path d="M59 24l2 6 2-6zM59 76l2-6 2 6z" fill="#ffd23f"/>`,
+  keys: 'The mouse aims, and a click drops.',
   rules: ['Slide your finger to aim, and let go to drop the planet. You can also just tap a spot.', 'When <b>two of the same</b> planet touch, they become the next bigger one. The order is shown at the bottom.', 'If anything stays above the dashed line for a moment, the jar is full and it\'s over.', 'Keep big ones together and small ones on top, so nothing gets trapped.', '<b>Space rocks</b> never merge. A bump right beside one cracks it.', 'In Endless, bigger bumps score more. Two Suns make each other vanish, and that\'s worth the most.'],
   tags: ['Limited'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, best: v.best }])),
   make: async (r, level) => { const V = LV[level], p = { seed: ZOG.int(r, 1e9), wide: V.wide }; for (const k of ['goal', 'rocks', 'max']) if (V[k] !== undefined) p[k] = V[k]; return p; }, start, won,
@@ -100,7 +101,7 @@ ZOG.add({
       if (!G.won) { owed += dt; for (let n = 0; owed >= STEP && n < 4 && !G.won; n++) { owed -= STEP; if (asleep > 40 && G.s.w === 0) { owed = 0; break; } step(); asleep = quiet(G.s) && G.s.w === 0 ? asleep + 1 : 0; } if (owed > STEP) owed = 0; } if (asleep < 42 || pops.length || bits.length || shown !== aimX) { shown = aimX; paint(); }
     })(0);
     const let_go = x => { G.hint = null; if (!drop(p, G.s, x)) return; asleep = 0; aimX = null; dirty = true; G.check(); };
-    return { w: W, h: H, draw() { asleep = Math.min(asleep, 38); paint(); }, tap(x) { let_go(x); }, drag(x) { aimX = x; return true; }, drop(x) { const a = x; aimX = null; let_go(a); } };
+    return { w: W, h: H, draw() { asleep = Math.min(asleep, 38); paint(); }, tap(x) { let_go(x); }, hover(x) { aimX = x; }, drag(x) { aimX = x; return true; }, drop(x) { const a = x; aimX = null; let_go(a); } };
   }
 });
 ZOG.get('bumpiter').parts = { LV, start, drop, tick, aim, over, won, spent, calm, quiet, copy, under, SIZE, NAMES, radius };

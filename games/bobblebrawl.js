@@ -159,6 +159,7 @@ ZOG.add({
   goal: 'It\'s after closing time and the bobbleheads are loose on the desk. Every one you knock over gets you the next tool. Be first to knock someone over with the golden plunger.',
   theme: { bg: '#ff9d7a', rise: '#ffb89d', line: '#d96a45', text: '#43150c', dim: '#74301f', hot: '#8c1f3c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#c98a5a"/><path d="M0 18H120M0 45H120M0 72H120" stroke="#b87846" stroke-width="2"/><rect x="38" y="58" width="50" height="34" rx="4" fill="#3b4258"/>${range(8).map(i => `<rect x="${43 + i % 4 * 10.5}" y="${63 + (i >> 2) * 11}" width="8" height="8" rx="2" fill="#eef0f6"/>`).join('')}<g transform="translate(29 36) scale(15)">${svg(BODIES[0])}${svg(HEADS[0])}</g><g transform="translate(94 34) scale(-13 13)">${svg(BODIES[5])}${svg(HEADS[5])}</g><g transform="translate(47 47) scale(19)">${svg(ART.staple)}</g><g transform="translate(76 46) rotate(180) scale(16)">${svg(ART.popper)}</g><path d="M58 34h6v3h-6zM60 27h6v3h-6z" fill="#dfe6ee"/><circle cx="66" cy="38" r="2.500" fill="#e8453c"/><circle cx="61" cy="43" r="2" fill="#3d84e0"/><g transform="translate(61 13) scale(16)">${svg(ART.gold)}</g>`.replace('2.500', '2.5'),
+  keys: 'Arrow keys or WASD move.',
   rules: ['Drag anywhere to move. You aim and throw by yourself whenever someone is in the open and close enough.', 'Everyone starts with the same tool. Each time you knock someone over, you get the next one in the row at the top.', 'Every tool works differently. Some need you up close, some bounce, and the eraser flies over things.', 'Hide behind the things on the desk. If nobody hits you for a while you get better by yourself, and a donut helps right away.', 'If you fall over you\'re back on your feet in a moment, and you keep your tool.', 'The last tool is the golden plunger. It only works up close, and the first to knock someone over with it wins.'],
   levels: LV, make, start, won, lost,
   status(p, s) { const L = LV[p.L], a = s.A[0], T = tool(L, a), best = Math.max(...s.A.slice(1).map(b => b.k)), who = s.A.findIndex((b, i) => i && b.k === best); if (a.out > 0) return 'Down you go! Back up in a moment.'; if (!s.t) return 'Drag to move. You throw by yourself when someone is in the open.'; return a.k === L.kit.length - 1 ? 'The golden plunger! Get right up close to someone.' : `${T.name}, tool ${a.k + 1} of ${L.kit.length}. ${best > a.k ? `${FOES[who - 1]} is ahead.` : best === a.k ? `${FOES[who - 1]} is level with you.` : 'You\'re in the lead!'}`; },
@@ -200,7 +201,7 @@ ZOG.add({
       w: W, h: H, step, draw() { if (G.s !== seen) { seen = G.s; from = at = null; G.s.A[0].mx = G.s.A[0].my = 0; } paint(); },
       drag(x, y, x0, y0, first) { go.begin(); if (first || !from) from = first ? [x0, y0] : [x, y]; at = [x, y]; const X = x - from[0], Y = y - from[1], q = len(X, Y); if (q > 1.25) from = [x - X / q * 1.25, y - Y / q * 1.25]; steer(X, Y); return true; }, // the circle follows a thumb that wanders off
       drop() { from = at = null; steer(0, 0); }, tap() { go.begin(); },
-      key(k) { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ' ': [0, 0] }[k]; if (!d) return false; go.begin(); steer(...d); return true; }
+      steer(x, y) { if (x || y) go.begin(); steer(x, y); }, key(k) { if (k !== ' ') return false; go.begin(); return true; }
     };
   }
 });

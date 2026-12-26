@@ -91,7 +91,7 @@ var ZOG = (function () {
   const MARKS = ['M-.4 0a.4.4 0 1 0 .8 0a.4.4 0 1 0-.8 0z', 'M0-.42L.44.36H-.44z', 'M-.35-.35H.35V.35H-.35z', 'M0-.48L.4 0 0 .48-.4 0z', 'M0-.48L.14-.16.47-.14.21.08.3.42 0 .23-.3.42-.21.08-.47-.14-.14-.16z', 'M-.14-.42H.14V-.14H.42V.14H.14V.42H-.14V.14H-.42V-.14H-.14z',
     'M0 .42L-.4 0A.22.22 0 0 1 0-.24 .22.22 0 0 1 .4 0z', 'M.2-.42A.44.44 0 1 0 .2.42 .36.36 0 0 1 .2-.42z', 'M0-.48Q.36-.02.34.16A.34.32 0 0 1-.34.16Q-.36-.02 0-.48z', 'M-.4-.36H.4V-.12H-.4zM-.4.12H.4V.36H-.4z', 'M-.4-.2L-.2-.4 0-.2.2-.4.4-.2.2 0 .4.2.2.4 0 .2-.2.4-.4.2-.2 0z', 'M-.22-.4H.22L.46 0 .22.4H-.22L-.46 0z'];
   const mark = (c, x, y, z) => `<path transform="translate(${x} ${y}) scale(${z})" d="${MARKS[c]}" fill="${c === 8 || c === 10 || c === 1 || c === 4 ? 'rgba(255,255,255,.62)' : 'rgba(20,10,30,.38)'}"/>`;
-  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches, mouse = () => matchMedia('(hover:hover) and (pointer:fine)').matches; // mouse = a computer, most likely with a keyboard too
   /** Animate one element, unless the player asked for less motion. */
   const move = (el, frames, ms, more) => el && el.animate && !still() ? el.animate(frames, Object.assign({ duration: ms, easing: 'ease-in-out' }, more)) : null;
   /** Hints for games where you can get stuck. solve(p, s) lists moves that win from s, or gives null; play(p, s, move) makes one. Ways already found are remembered. */
@@ -288,7 +288,7 @@ var ZOG = (function () {
           sel = c === sel && !G.hint ? -1 : c; held = 0; G.hint = null; G.draw();
         },
         key(k) {
-          if (/^[0-9]$/.test(k) && +k <= n) press(+k); else if (k === 'Backspace' || k === 'Delete') press(0); else if (k === 'n') press('n');
+          if (/^[0-9]$/.test(k) && +k <= n) press(+k); else if (k === 'Backspace' || k === 'Delete') press(0); else if (/^[nuh]$/i.test(k)) press(k.toLowerCase());
           else if (/^Arrow/.test(k)) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k], c = Math.max(sel, 0); held = 0; sel = (Math.floor(c / n) + dy + n) % n * n + (c % n + dx + n) % n; G.draw(); } else return false;
           return true;
         }
@@ -298,6 +298,6 @@ var ZOG = (function () {
   })();
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
   function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
-  return { sudoku, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { sudoku, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

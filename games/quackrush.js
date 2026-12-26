@@ -47,12 +47,13 @@ ZOG.add({
   goal: 'Finally, someone who picks the right gate. Steer your ducklings through the best numbers, dodge the geese, and take on the Big Goose.',
   theme: { bg: '#bfe8a8', rise: '#a3d888', line: '#6fae52', text: '#1c3312', dim: '#3a5a2b', hot: '#d9480f', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8fd3f2"/><path d="M0 26H120V90H0z" fill="#86c96a"/><path d="M48 26H72L112 90H8z" fill="#f2ddb0"/><path d="M36 22H59V46H36z" fill="#3d84e0" opacity=".9"/><path d="M61 22H84V46H61z" fill="#e8453c" opacity=".9"/><text x="47.5" y="39" font-size="15" font-weight="800" text-anchor="middle" fill="#fff">×2</text><text x="72.5" y="39" font-size="14" font-weight="800" text-anchor="middle" fill="#fff">−9</text>${[[45, 70], [60, 66], [75, 71], [52, 78], [68, 79], [38, 81], [82, 82], [60, 87]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(16)">${svg(DUCK)}</g>`).join('')}`,
+  keys: 'Left and right steer.',
   rules: ['Drag left and right to steer. The ducklings walk on their own.', 'You always go through one of the two gates. <b>+</b> and <b>×</b> bring more ducklings, <b>−</b> and <b>÷</b> send some home.', 'Which gate is better can depend on how many you have. With 10 ducklings +15 beats ×2, but with 40 it doesn\'t.', 'Go around the geese. If you walk into them, you lose as many ducklings as the number they\'re carrying.', 'At the end you need more ducklings than the Big Goose\'s number.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: { easy: 'A short walk', medium: 'Closer numbers', hard: 'Moving gates, faster', expert: 'Hardly any wrong turns' }[k] }])),
   make, start, won, lost, extra: (p, s) => `${many(s.n, 'duckling')} to spare! ${brag(p)}`, clock: (p, s) => `${Math.min(100, Math.floor(s.d / (p.end - 3.2) * 100))}%`,
   status: (p, s) => s.fight ? 'Charge!' : s.d ? `${many(s.n, 'duckling')}. The Big Goose needs more than ${p.boss}.` : `Drag to steer. Reach the Big Goose with more than ${p.boss} ducklings.`,
   view(G) {
-    const { p } = G, W = 10, H = 15.5, at = road(W, 2.6, 12.9, .92, .075), FLOCK = Array.from({ length: 71 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0;
+    const { p } = G, W = 10, H = 15.5, at = road(W, 2.6, 12.9, .92, .075), FLOCK = Array.from({ length: 71 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0, way = 0;
     const quad = (c, a, b, z0, z1, col) => { const [x0, y0] = at(a, z0), [x1] = at(b, z0), [x2, y2] = at(b, z1), [x3] = at(a, z1); c.fillStyle = col; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0); c.lineTo(x2, y2); c.lineTo(x3, y2); c.fill(); };
     const back = layer(W, H, c => {
       c.fillStyle = '#8fd3f2'; c.fillRect(0, 0, W, H); c.fillStyle = '#fff'; c.beginPath(); for (const [x, y, q] of [[1.6, 1.1, .4], [2.2, .95, .5], [2.8, 1.15, .38], [7.6, 1.5, .34], [8.1, 1.35, .42], [8.6, 1.55, .3]]) { c.moveTo(x + q, y); c.arc(x, y, q, 0, 7); } c.fill();
@@ -73,9 +74,9 @@ ZOG.add({
       for (const f of s.fx) { const [x] = at(s.x, 0); c.globalAlpha = 1 - f.a / 45; caption(c, f.t, Math.max(1.4, Math.min(8.6, x + 1.5)), top - .3 - f.a * .045, 1.1, f.good ? '#d9ffb8' : '#ffd0ca', f.good ? '#1c5a12' : '#8a211b'); c.globalAlpha = 1; }
       if (!go.going && !G.won && s.n > 0 && s.hp > 0) { c.fillStyle = 'rgba(28,51,18,.85)'; c.fillRect(0, 5.6, W, 2); caption(c, s.d ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.65, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + (s.fight > 0) + (s.d > 0) + Math.floor(s.d / 6); if (t !== said) { said = t; G.live(); } paint(); }
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; if (way) aim(s.x + way); tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + (s.fight > 0) + (s.d > 0) + Math.floor(s.d / 6); if (t !== said) { said = t; G.live(); } paint(); }
     const go = live(G, step, () => paint()), aim = x => { G.s.to = Math.max(-4.2, Math.min(4.2, x)); };
-    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = G.s.to; aim(base + (x - x0) * 1.25); return true; }, drop() {}, tap(x) { go.begin(); }, key(k) { if (k === 'ArrowLeft' || k === 'ArrowRight') { go.begin(); aim(G.s.to + (k === 'ArrowLeft' ? -1.4 : 1.4)); return true; } } };
+    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = G.s.to; aim(base + (x - x0) * 1.25); return true; }, drop() {}, tap(x) { go.begin(); }, steer(x) { if (x) go.begin(); way = x; if (!x) aim(G.s.x); }, key(k) { if (k !== ' ') return false; go.begin(); return true; } };
   }
 });
 ZOG.get('quackrush').parts = { tick, pass, shift, won, lost };

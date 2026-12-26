@@ -34,12 +34,13 @@ ZOG.add({
   goal: 'In the ad, a fish with a 5 swims straight into a fish with a 90. You can do better. Eat smaller numbers, grow, and swallow the shark.',
   theme: { bg: '#8fd9e8', rise: '#6cc8dc', line: '#3a9db5', text: '#0b2f3d', dim: '#1f5566', hot: '#c2410c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#2b9fc4"/><path d="M0 74Q30 64 60 76T120 72V90H0z" fill="#e8cf95"/><path d="M12 78Q6 60 14 48 20 62 18 78zM104 76Q112 58 104 44 96 60 98 76z" fill="#2a9a6a"/><g transform="translate(80 50) scale(17)">${svg(SHARK)}</g><g transform="translate(28 62) scale(14)">${svg(HERO)}</g><text x="28" y="46" font-size="13" font-weight="800" text-anchor="middle" fill="#fff">12</text><text x="66" y="28" font-size="12" font-weight="800" text-anchor="middle" fill="#ffd9d0">100</text>`,
+  keys: 'Arrow keys or WASD swim.',
   rules: ['Drag anywhere to swim. Your fish moves the way your finger does, so your finger never has to cover it.', 'Eat fish with a <b>smaller</b> number than yours. Part of their number is added to yours.', 'A <b>bigger</b> number bites. You have three hearts.', 'On Easy and Medium, bigger numbers are red. On Hard and Expert you have to read them, and bigger fish come after you.', 'When your number is higher than the shark\'s, swim into it and swallow it whole.', 'Don\'t take forever. After about a minute the shark starts to hunt you.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `A shark with ${v.goal}` }])),
   make, start, won, lost, extra: (p, s) => `You ate ${s.eaten} fish and one shark. ${s.hp === HEARTS ? 'Not a scratch! ' : ''}${brag(p)}`, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
   status: (p, s) => !s.t ? 'Drag to swim. Eat numbers smaller than yours.' : s.n > p.goal ? 'You\'re bigger than the shark. Go and get it!' : s.t > p.hunt * 60 ? `The shark is hunting you! Get past ${p.goal}.` : `You're ${s.n}. Get past ${p.goal} to eat the shark.`,
   view(G) {
-    const { p } = G; let said = '', clock = 0, base = [5, 9]; const weeds = Array.from({ length: 9 }, (_, i) => [(i * 1.27 + p.goal % 7 * .3) % 10, 1.2 + i * 7 % 5 * .35]);
+    const { p } = G; let said = '', clock = 0, way = null, base = [5, 9]; const weeds = Array.from({ length: 9 }, (_, i) => [(i * 1.27 + p.goal % 7 * .3) % 10, 1.2 + i * 7 % 5 * .35]);
     const paint = sketch(G, W, H, c => {
       const s = G.s, g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4dbfe0'); g.addColorStop(1, '#1b6fa3'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,255,255,.07)'; for (const x of [1, 4, 7.5]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 1.1, 0); c.lineTo(x - .6, H); c.lineTo(x - 2.6, H); c.fill(); }
       c.fillStyle = '#e8cf95'; c.beginPath(); c.moveTo(0, H); c.lineTo(0, H - .8); c.quadraticCurveTo(2.5, H - 1.4, 5, H - .8); c.quadraticCurveTo(7.5, H - .3, W, H - 1); c.lineTo(W, H); c.fill(); c.fillStyle = '#2a9a6a'; for (const [x, h] of weeds) { const w = Math.sin(s.t * .03 + x) * .2; c.beginPath(); c.moveTo(x - .16, H - .5); c.quadraticCurveTo(x - .3 + w, H - .5 - h * .5, x + w, H - .5 - h); c.quadraticCurveTo(x + .3 + w, H - .5 - h * .5, x + .16, H - .5); c.fill(); }
@@ -52,9 +53,9 @@ ZOG.add({
       const f = Math.min(1, s.n / p.goal); c.fillStyle = 'rgba(11,47,61,.6)'; c.beginPath(); c.roundRect(.4, .35, W - .8, .5, .25); c.fill(); c.fillStyle = '#ffe27a'; c.beginPath(); c.roundRect(.45, .4, Math.max(.4, (W - .9) * f), .4, .2); c.fill();
       if (!go.going && !G.won && s.hp > 0) { c.fillStyle = 'rgba(11,47,61,.85)'; c.fillRect(0, 5.6, W, 2); caption(c, s.t ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.6, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + s.hp + (s.t > p.hunt * 60) + (s.t > 0); if (t !== said) { said = t; G.live(); } paint(); }
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; if (way) aim(s.x + way[0] * 1.6, s.y + way[1] * 1.6); tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + s.hp + (s.t > p.hunt * 60) + (s.t > 0); if (t !== said) { said = t; G.live(); } paint(); }
     const go = live(G, step, () => paint()), aim = (x, y) => { G.s.tx = Math.max(.6, Math.min(W - .6, x)); G.s.ty = Math.max(1.6, Math.min(H - .8, y)); };
-    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = [G.s.x, G.s.y]; aim(base[0] + (x - x0) * 1.35, base[1] + (y - y0) * 1.35); return true; }, drop() {}, tap() { go.begin(); }, key(k) { const d = { ArrowLeft: [-1.6, 0], ArrowRight: [1.6, 0], ArrowUp: [0, -1.6], ArrowDown: [0, 1.6] }[k]; if (d) { go.begin(); aim(G.s.x + d[0], G.s.y + d[1]); return true; } } };
+    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = [G.s.x, G.s.y]; aim(base[0] + (x - x0) * 1.35, base[1] + (y - y0) * 1.35); return true; }, drop() {}, tap() { go.begin(); }, steer(x, y) { if (x || y) go.begin(); way = x || y ? [x, y] : null; if (!way) aim(G.s.x, G.s.y); }, key(k) { if (k !== ' ') return false; go.begin(); return true; } };
   }
 });
 ZOG.get('finmunch').parts = { tick, won, lost, W, H };

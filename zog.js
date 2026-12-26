@@ -201,7 +201,7 @@ function show(st) {
   if (page === 'daily') dailyPage();
   if (page === 'menu') menu(g);
   if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
-  if (page === 'help') { $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = g.rules.map(r => `<li>${r}</li>`).join(''); }
+  if (page === 'help') { $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
   if (page === 'play') play(g, st.lv, st.d, st.n);
   else scrollTo(0, page === 'hub' ? hubY : 0);
 }
@@ -485,6 +485,7 @@ $('board').onpointerdown = e => {
 };
 $('board').onpointermove = e => {
   if (G && G.view.move) G.view.move(...where(e), e.pointerId);
+  if (e.pointerType === 'mouse' && G && !G.won && G.view.hover) { const at = where(e); if (T) T.at = at; return G.view.hover(...at); } // a mouse can aim without holding a button down
   if (!T || e.pointerId !== T.id || T.held || T.G !== G) return;
   if (!T.far && Math.hypot(e.clientX - T.px, e.clientY - T.py) < 9) return;
   T.far = true; clearTimeout(T.timer);
@@ -498,7 +499,7 @@ const lift = e => {
   if (t.took || t.two) { if (G.view.drop) G.view.drop(...where(e), ...t.at); if (G && !G.won) after(); }
   else if (e.type === 'pointerup' && G.view.tap) G.view.tap(...t.at);
 };
-$('board').onpointerup = lift; $('board').onpointercancel = lift;
+$('board').onpointerup = lift; $('board').onpointercancel = lift; $('board').onpointerleave = e => { if (e.pointerType === 'mouse' && !T && G && !G.won && G.view.hover) G.view.hover(null); };
 $('board').oncontextmenu = e => e.preventDefault();
 /* A quick flick counts as scrolling, and then the next tap on a button only stops the scroll. So stop it here, on the very piece being touched, since that may be redrawn and gone from the board by the time the finger moves. */
 const calm = e => { if (e.cancelable) e.preventDefault(); };
@@ -506,7 +507,28 @@ $('board').addEventListener('touchstart', e => e.target.addEventListener('touchm
 /* Two quick taps make some browsers zoom in, and the board can't be pinched to get back out. So the second one is stopped here, again on the very piece being touched. Buttons keep their quick taps, and the style sheet stops them zooming. */
 let tapped = -1e4; const again = e => { const gap = e.timeStamp - tapped; if (gap > 0 && gap < 500 && e.cancelable && !e.target.closest('button,a,input,label')) e.preventDefault(); tapped = e.timeStamp; };
 document.addEventListener('touchstart', e => e.target.addEventListener('touchend', again, { passive: false }), { passive: true });
-document.onkeydown = e => { if (G && !G.won && !G.rest && G.view.key && !e.ctrlKey && !e.metaKey && G.view.key(e.key)) e.preventDefault(); };
+/* ---------- On a computer: keys and a mouse ---------- */
+const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, LIKE = { a: 'ArrowLeft', d: 'ArrowRight', w: 'ArrowUp', s: 'ArrowDown' }, pressed = new Set();
+const steer = () => { if (G && !G.won && G.view.steer) { let x = 0, y = 0; for (const k of pressed) { x += DIRS[k][0]; y += DIRS[k][1]; } G.view.steer(x, y); } }, click = id => { const b = $(id); if (!b || !b.offsetParent || b.disabled) return false; b.click(); return true; };
+/** What a rules page says about keys, for people on a computer. */
+const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
+/** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
+const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k); };
+const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
+const freeKey = k => { // keys that work in every game
+  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > 600 && click('next');
+  return low === 'h' ? click('hint') : low === 'u' ? click('undo') : low === 'r' ? click('clear') : false;
+};
+document.onkeydown = e => {
+  if (typing() || e.altKey) return; if (e.ctrlKey || e.metaKey) { if (G && !G.rest && e.key.toLowerCase() === 'z' && click('undo')) e.preventDefault(); return; }
+  if (e.key === 'Escape') { if (!$('hub').hidden) return; e.preventDefault(); if (G && G.hint) { G.hint = null; draw(); } else history.back(); return; }
+  if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()];
+  if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
+};
+document.addEventListener('keyup', e => { const like = LIKE[(e.key || '').toLowerCase()]; if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); });
+addEventListener('blur', () => { if (pressed.size) { pressed.clear(); steer(); } });
+/* A button that was clicked would otherwise be pressed again by the space bar. */
+document.addEventListener('click', e => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); });
 
 setInterval(() => {
   if (G && G.g.rest && opt(G.g, 'rest') && Date.now() - touched > IDLE) pause();

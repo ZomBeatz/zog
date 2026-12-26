@@ -53,12 +53,13 @@ ZOG.add({
   goal: 'The ad where the numbers go up when you hit them. Slide your penguins left and right, pelt everything with snowballs, and knock down Big Frosty.',
   theme: { bg: '#d9ecfa', rise: '#bcdcf3', line: '#85b4d8', text: '#14283f', dim: '#3c5876', hot: '#c92a2a', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#7db9e8"/><path d="M0 24H120V90H0z" fill="#eef6fd"/><path d="M0 24L14 6 28 24zM92 24L106 8 120 24z" fill="#2f7d5c"/><g transform="translate(60 48) scale(20)">${svg([...SNOWMAN, ...HAT])}</g><g transform="translate(26 50) scale(17)">${svg(BARREL)}</g><g transform="translate(96 46) scale(13)">${svg(SNOWMAN)}</g>${[[42, 86], [60, 84], [78, 86]].map(([x, y]) => `<g transform="translate(${x} ${y}) scale(17)">${svg(PENGUIN)}</g>`).join('')}<path d="M57 58a3 3 0 1 0 6 0 3 3 0 1 0-6 0M39 56a3 3 0 1 0 6 0 3 3 0 1 0-6 0" fill="#fff" stroke="#85b4d8"/>`,
+  keys: 'Left and right steer.',
   rules: ['Drag left and right to slide your squad. They throw snowballs on their own.', 'Knock down the snowmen before they reach your wall. Each one that gets there takes penguins with it.', '<b>Gates</b> change how many penguins you have. Hit a gate with snowballs and its number goes up. You go through the one you\'re standing in front of.', 'Break a <b>barrel</b> to get what\'s inside: faster throwing, stronger throwing, or more friends.', 'Everything blocks snowballs, so choose what to hit first.', 'At the end comes Big Frosty. Don\'t let him reach the wall.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.n} waves and Big Frosty` }])),
   make, start: fresh, won, lost, extra: (p, s) => `${many(s.n, 'penguin')} still standing. ${brag(p)}`, clock: (p, s) => `${Math.min(100, Math.floor(s.t / p.last * 100))}%`,
   status: (p, s) => !s.t ? 'Drag to slide. Your penguins throw on their own.' : s.t > p.last ? 'Big Frosty is coming. Throw everything!' : `Wave ${Math.min(p.ev.length >> 1, Math.floor(Math.max(0, s.t - 60) / EVERY) + 1)} of ${p.ev.length >> 1}.`,
   view(G) {
-    const { p } = G, W = 10, H = 15.5, at = road(W, 1.7, 13.1, .9, .055), FLOCK = Array.from({ length: 46 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0;
+    const { p } = G, W = 10, H = 15.5, at = road(W, 1.7, 13.1, .9, .055), FLOCK = Array.from({ length: 46 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0, way = 0;
     const big = v => v >= 10000 ? Math.round(v / 1000) + 'k' : Math.ceil(v);
     /* Everything that never moves: the sky, the mountains and the slope. */
     const hill = (c, col, y0, L) => { c.fillStyle = col; c.beginPath(); c.moveTo(0, 3.2); c.lineTo(0, y0); for (const [x, y] of L) c.lineTo(x, y); c.lineTo(W, 3.2); c.fill(); }, puff = (c, x, y, z) => { c.beginPath(); for (const [a, b, r] of [[-.55, .08, .3], [0, -.1, .42], [.55, .06, .32], [0, .16, .3]]) { c.moveTo(x + (a + r) * z, y + b * z); c.arc(x + a * z, y + b * z, r * z, 0, 7); } c.fill(); };
@@ -86,9 +87,9 @@ ZOG.add({
       for (const f of s.fx) if (f.t) { const [x, y, e] = at(f.x, f.z); c.globalAlpha = 1 - f.a / 45; caption(c, f.t, Math.max(1.6, Math.min(8.4, x)), y - 1.6 * e - f.a * .035, Math.max(.7, .95 * e), f.good ? '#d9ffb8' : '#ffd0ca', f.good ? '#1c5a12' : '#8a211b'); } c.globalAlpha = 1;
       if (!go.going && !won(p, s) && s.n > 0) { c.fillStyle = 'rgba(20,40,63,.85)'; c.fillRect(0, 6, W, 2); caption(c, s.t ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 7.05, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + (s.t > p.last) + Math.floor(s.t / 60); if (t !== said) { said = t; G.live(); } paint(); }
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; if (way) aim(s.x + way); tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + (s.t > p.last) + Math.floor(s.t / 60); if (t !== said) { said = t; G.live(); } paint(); }
     const go = live(G, step, () => paint()), aim = x => { G.s.to = Math.max(-4.3, Math.min(4.3, x)); };
-    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = G.s.to; aim(base + (x - x0) * 1.25); return true; }, drop() {}, tap() { go.begin(); }, key(k) { if (k === 'ArrowLeft' || k === 'ArrowRight') { go.begin(); aim(G.s.to + (k === 'ArrowLeft' ? -1.2 : 1.2)); return true; } } };
+    return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = G.s.to; aim(base + (x - x0) * 1.25); return true; }, drop() {}, tap() { go.begin(); }, steer(x) { if (x) go.begin(); way = x; if (!x) aim(G.s.x); }, key(k) { if (k !== ' ') return false; go.begin(); return true; } };
   }
 });
 ZOG.get('snowvolley').parts = { tick, won, lost, coach, force, fresh };
