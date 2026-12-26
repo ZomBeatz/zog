@@ -65,10 +65,10 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
 const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 47, from: 20815, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 51, from: 20815, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -212,11 +212,11 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
-const FRESH = 'pocketopus llamaslam tailspin quillpop'.split(' ');
+const FRESH = 'routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
 const KINDS = {
-  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin',
+  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin breadroll',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
-  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All';
 /** The last few games played, and the level each was left on. */
@@ -470,6 +470,10 @@ for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched 
 let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
+  if (G && G.view.land) { // games where every moment counts hear about a finger as soon as it lands, and when it lifts
+    if (G.won) { if ((G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again
+    if (e.button > 0) return; try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } return G.view.land(...where(e), e.pointerId);
+  }
   if (T && T.G === G && G && !G.won && G.view.second) { T.two = true; return G.view.second(); } // a second finger, while the first is steering or waiting to
   if (!G || G.won || T || e.button > 0 && !G.view.hold) return;
   try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ }
@@ -486,6 +490,7 @@ $('board').onpointermove = e => {
   if (G.view.drag && G.view.drag(...where(e), ...T.at, !T.took)) T.took = true;
 };
 const lift = e => {
+  if (G && G.view.leave) G.view.leave(e.pointerId);
   if (!T || e.pointerId !== T.id) return;
   const t = T; T = null; clearTimeout(t.timer);
   if (!G || t.G !== G || t.held) return;

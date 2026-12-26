@@ -1,0 +1,170 @@
+/* Armadodge: a baby armadillo runs home across the desert, past burrs that roll about in patterns, and picks up every fig on the way. */
+{
+const { rng, int, pick, shuffle, many } = ZOG, near = (v, a, b) => Math.max(a, Math.min(b, v));
+/* A room is 10 wide and 15 high. The first two rows (home) and the last two (where you start) are grass, and safe. Everything repeats every LAP ticks, sixty to a second. */
+const W = 10, H = 15, LAP = 480, RUN = 1 / 12, ME = .27, BURR = .27, HALF = .3, OPEN = 0, WALL = 1, TAU = Math.PI * 2, BUMP = 42, HOME = 60;
+/* What burrs do. line: there and back. loop: round a rectangle. spin: round a point. beat: out from a point and back in. flow: across the room and in again on the other side. d = where in its lap it starts. */
+function spot(f, t) {
+  const u = ((t + f.d) % f.T + f.T) % f.T / f.T; if (f.k === 'line') { const v = u < .5 ? u * 2 : 2 - u * 2; return [f.x + (f.X - f.x) * v, f.y + (f.Y - f.y) * v]; }
+  if (f.k === 'spin') { const a = f.a + u * TAU * f.w; return [f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r]; } if (f.k === 'beat') { const r = f.r + (f.R - f.r) * (.5 - .5 * Math.cos(u * TAU)), a = f.a + (f.w || 0) * u * TAU; return [f.x + Math.cos(a) * r, f.y + Math.sin(a) * r]; }
+  if (f.k === 'flow') { const v = u * 12; return [f.w > 0 ? v - 1 : 11 - v, f.y]; }
+  const a = f.X - f.x, b = f.Y - f.y; let v = (f.w > 0 ? u : 1 - u) * 2 * (a + b); if (v < a) return [f.x + v, f.y]; v -= a; if (v < b) return [f.X, f.y + v]; v -= b; if (v < a) return [f.X - v, f.Y]; return [f.x, f.Y - (v - a)];
+}
+const solid = (m, x, y) => x < 0 || y < 0 || x >= W || y >= H || m.wall[Math.floor(y) * W + Math.floor(x)] === WALL;
+/** Can an armadillo be at x y, as far as the walls go? */
+const fits = (m, x, y) => { const e = HALF - 1e-6; return !solid(m, x - e, y - e) && !solid(m, x + e, y - e) && !solid(m, x - e, y + e) && !solid(m, x + e, y + e); };
+const safe = y => y < 2 || y > H - 2;
+
+/* ---------- Rooms ---------- */
+const line = (x, y, X, Y, T, d) => ({ k: 'line', x, y, X, Y, T, d: Math.round(d) }), at = (x, y) => y * W + x, blank = () => ({ wall: new Array(W * H).fill(OPEN), foes: [], figs: [] }), block = (m, x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) m.wall[at(i, j)] = WALL; };
+/* Each makes a room. g = how hard it is, from 0 to 5. */
+const KINDS = {
+  sweep(r, g) { // rows that roll from side to side
+    const m = blank(), gap = [2, 1.5, 1.5, 1.25, 1.25, 1][g], T = [240, 240, 160, 160, 120, 160][g], n = Math.floor(10 / gap) + 1, y0 = 7.5 - (n - 1) * gap / 2, way = int(r, 3); for (let i = 0; i < n; i++) m.foes.push(line(.5, y0 + i * gap, 9.5, y0 + i * gap, T, way === 0 ? i % 2 * T / 2 : way === 1 ? i * T / n : i * T / 4));
+    for (let i = 0; i < [1, 1, 2, 2, 2, 3][g]; i++) m.figs.push([i % 2 ? 9 : 1, 11 - i * 3.5 - int(r, 3)]); return m;
+  },
+  zigzag(r, g) { // a corridor that turns back and forth, with burrs crossing it
+    const m = blank(), side = int(r, 2), gap = [2, 1.5, 1.5, 1.5, 1.5, 1.5][g], T = [160, 120, 96, 120, 96, 80][g], wave = g < 3 && r() < .5, tall = 3; [2, 6, 10].forEach((y, k) => {
+      if (k) block(m, (side + k) % 2 ? 0 : 1, y - 1, 9, 1); for (let x = 1.6, i = 0; x < 8.6; x += gap, i++) { const d = wave ? i * T / 5 : i % 2 * T / (g > 2 ? 4 : 2); m.foes.push(line(x, y + .5, x, y + tall - .5, T, d)); if (g > 2) m.foes.push(line(x, y + .5, x, y + tall - .5, T, d + T / 2)); } if (g || k === 1) m.figs.push([(side + k) % 2 ? .5 : 9.5, y + (k % 2 ? .5 : tall - .5)]);
+    }); return m;
+  },
+  stream(r, g) { // lanes of traffic, with a strip to stand on here and there
+    const m = blank(), busy = [1, 2, 2, 3, 2, 5][g]; let y = 2.5, w = r() < .5 ? 1 : -1; while (y < 13) { for (let i = 0; i < busy && y < 13; i++) { const t = pick(r, [[240], [240, 160], [160], [160], [160, 120], [160]][g]), off = int(r, 12) * 20, L = pick(r, g < 2 ? [[0, 1, 6], [0, 4, 8]] : g < 5 ? [[0, 1, 6, 7], [0, 1, 2, 7], [0, 3, 6, 9]] : [[0, 1, 2, 6, 7], [0, 1, 4, 5, 8], [0, 2, 5, 7, 9.5]]); for (const e of L) m.foes.push({ k: 'flow', y, w, T: t, d: Math.round(e * t / 12 + off) }); w = -w; y++; } y++; }
+    for (let i = 0; i < [1, 1, 2, 2, 3, 3][g]; i++) m.figs.push([i % 2 ? 9 : 1, 11.5 - i * 3.5 - int(r, 3)]); return m;
+  },
+  loops(r, g) { // blocks with burrs running round them, like cogs
+    const m = blank(), T = [240, 160, 240, 160, 160, 160][g], n = [1, 1, 2, 2, 3, 3][g]; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const x = 1 + i * 3, y = 3 + j * 3 + (j ? 1 : 0), w = (i + j) % 2 ? 1 : -1, d = int(r, 4) * T / 4; block(m, x, y, 2, 2); for (let e = 0; e < n; e++) m.foes.push({ k: 'loop', x: x - .5, y: y - .5, X: x + 2.5, Y: y + 2.5, w, T, d: Math.round(d + e * T / (n === 3 ? 4 : n)) }); }
+    for (const e of shuffle(r, [[.5, 5.5], [9.5, 5.5], [.5, 9.5], [9.5, 9.5], [3.5, 9.5], [6.5, 5.5]]).slice(0, [1, 2, 2, 2, 2, 4][g])) m.figs.push(e); return m;
+  },
+  train(r, g) { // a ring with a long line of burrs going round. Run along in the gap
+    const m = blank(), L = 30, w = r() < .5 ? 1 : -1, n = Math.floor((L - [15, 11, 10, 8, 6.5, 5][g]) / 1.25); for (const y of [2, 12]) { block(m, 0, y, 4, 1); block(m, 6, y, 4, 1); } block(m, 0, 3, 1, 9); block(m, 9, 3, 1, 9); block(m, 2, 4, 6, 7);
+    for (let i = 0; i < n; i++) m.foes.push({ k: 'loop', x: 1.5, y: 3.5, X: 8.5, Y: 11.5, w, T: LAP, d: Math.round(i * 1.25 / L * LAP) }); m.figs = [[1.5, 7.5], [8.5, 7.5], [1.5, 3.5], [8.5, 11.5]].slice(0, g < 2 ? 2 : 4); return m;
+  },
+  beat(r, g) { // rings that breathe in and out
+    const m = blank(), T = [240, 240, 160, 160, 120, 160][g], C = g < 1 ? [[5, 7.5]] : g < 3 ? [[3, 5.3], [7, 9.7]] : [[2.7, 4.9], [7.3, 7.5], [2.7, 10.1]], R = g < 1 ? 4.4 : g < 3 ? 2.7 : 2.3, n = [10, 8, 9, 9, 9, 10][g], w = g > 1 && r() < .6 ? 1 / n : 0; C.forEach(([x, y], j) => { for (let i = 0; i < n; i++) m.foes.push({ k: 'beat', x, y, r: g < 1 ? 1.1 : .95, R, a: i / n * TAU, w: j % 2 ? -w : w, T, d: Math.round(j * T / C.length) }); m.figs.push([x, y]); });
+    if (g > 1) for (const y of [2.5, 12.5]) m.foes.push(line(.5, y, 9.5, y, g > 3 ? 160 : 240, y > 9 ? 0 : 80)); return m;
+  },
+  spin(r, g) { // long arms turning round
+    const m = blank(), two = g > 1, w = r() < .5 ? 1 : -1, arms = [3, 4, 4, 5, 5, 4][g], T = [480, 480, 240, 240, 240, 160][g], C = two ? [[3, 5], [7, 10]] : [[5, 7.5]], len = two ? 2.5 : 4.7; C.forEach(([x, y], j) => { m.foes.push({ k: 'spin', x, y, r: 0, a: 0, w: 1, T, d: 0 }); for (let i = 0; i < arms; i++) for (let e = g > 3 ? 1 : .8; e <= len; e += .75) m.foes.push({ k: 'spin', x, y, r: e, a: i / arms * TAU + j * .4, w: j ? -w : w, T, d: 0 }); });
+    const f = two ? [[3, 6.9], [7, 8.1], [1.2, 5], [8.8, 10]] : [[5, 4.6], [2.4, 7.5], [7.6, 7.5]]; m.figs = f.slice(0, [1, 2, 3, 3, 4, 4][g]); if (two) { const t = [0, 0, 240, 240, 160, 160][g]; m.foes.push(line(6.4, 3, 9.4, 3, t, 0), line(6.4, 6, 9.4, 6, t, t / 2), line(.6, 9, 3.6, 9, t, 0), line(.6, 12, 3.6, 12, t, t / 2)); } return m;
+  }
+};
+const NAMES = { sweep: 'The sweepers', zigzag: 'The zigzag', stream: 'Rush hour', loops: 'Cogs', train: 'The burr train', beat: 'Deep breaths', spin: 'Windmills' };
+
+/* ---------- Checking that a room can be done ---------- */
+/* Squares half a unit apart, and moments six ticks apart: in one moment you run half a unit, or stand still. */
+const NX = 19, NY = 29, LAPS = LAP / 6, px = i => .5 + (i % NX) * .5, py = i => .5 + (i / NX | 0) * .5;
+/** Where it's safe to be. bad[moment][square] when a burr, made `room` bigger, gets there around that moment. */
+function chart(m, room) {
+  const bad = new Uint8Array(LAPS * NX * NY), R = ME + BURR + room, wall = new Uint8Array(NX * NY); for (let i = 0; i < NX * NY; i++) wall[i] = fits(m, px(i), py(i)) ? 0 : 1;
+  for (let k = 0; k < LAPS; k++) for (const f of m.foes) for (const e of [-2, 0, 2]) { const [x, y] = spot(f, k * 6 + e + LAP), i0 = Math.max(0, Math.ceil((x - R - .5) * 2)), i1 = Math.min(NX - 1, Math.floor((x + R - .5) * 2)), j0 = Math.max(0, Math.ceil((y - R - .5) * 2)), j1 = Math.min(NY - 1, Math.floor((y + R - .5) * 2)); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = .5 + i * .5 - x, b = .5 + j * .5 - y; if (a * a + b * b < R * R) bad[k * NX * NY + j * NX + i] = 1; } }
+  return { bad, wall };
+}
+/** How many moments the quickest run takes with burrs that much bigger, or 0 if there's no way. */
+function route(m, room) {
+  const N = NX * NY, F = m.figs.length, full = (1 << F) - 1, { bad, wall } = chart(m, room), fig = new Uint8Array(N), dir = [0, 1, -1, NX, -NX]; for (let i = 0; i < N; i++) m.figs.forEach(([x, y], k) => { if ((px(i) - x) ** 2 + (py(i) - y) ** 2 < .3) fig[i] |= 1 << k; });
+  const seen = new Uint8Array(N * LAPS << F), at0 = (H - 1.5) * 2 * NX + 9; let edge = []; for (let k = 0; k < LAPS; k++) { const id = (k * N + at0) << F; seen[id] = 1; edge.push(id); }
+  for (let n = 1; edge.length && n < 900; n++) { const next = []; for (const id of edge) { const mask = id & full, e = id >> F, k = e / N | 0, i = e % N, K = (k + 1) % LAPS, x = i % NX; for (const d of dir) { if (d === 1 && x === NX - 1 || d === -1 && x === 0) continue; const j = i + d; if (j < 0 || j >= N || wall[j] || bad[K * N + j] || d && bad[K * N + i] && bad[k * N + j]) continue; const M = mask | fig[j], to = (K * N + j) << F | M; if (seen[to]) continue; if (M === full && j < NX * 3) return n; seen[to] = 1; next.push(to); } } edge = next; }
+  return 0;
+}
+/* q = how hard each room is, room = how much bigger the burrs could be and it could still be done, most = how many bumps you can take */
+const LV = {
+  easy: { name: 'Easy', info: '3 gentle rooms', q: [0, 0, 1], room: .16 },
+  medium: { name: 'Medium', info: '4 rooms', q: [1, 1, 2, 2], room: .14 },
+  hard: { name: 'Hard', info: '5 rooms, quicker burrs', q: [2, 2, 3, 3, 3], room: .1 },
+  expert: { name: 'Expert', info: '5 rooms, no time to think', q: [3, 4, 4, 4, 4], room: .08 },
+  master: { name: 'Master', info: '6 rooms, barely possible', q: [4, 4, 5, 5, 5, 5], room: .05 },
+  endless: { name: 'Endless', info: 'Harder and harder, 5 hearts', most: 5, endless: true },
+  h1: { name: 'Medium', info: '4 rooms, 5 hearts', head: 'A set number of hearts', q: [1, 1, 2, 2], room: .14, most: 5 },
+  h2: { name: 'Hard', info: '5 rooms, 5 hearts', q: [2, 2, 3, 3, 3], room: .1, most: 5 },
+  h3: { name: 'Expert', info: '5 rooms, 3 hearts', q: [3, 4, 4, 4, 4], room: .08, most: 3 }
+};
+/* A room is kept as [kind, number, how hard], and built again when it's needed. */
+const built = new Map(), build = ([k, n, g]) => { const id = k + n + '|' + g; let m = built.get(id); if (!m) { if (built.size > 40) built.clear(); m = KINDS[k](rng(n), g); m.kind = k; built.set(id, m); } return m; };
+/** A room of one of those kinds that can be done with that much to spare. */
+function find(r, kinds, g, spare) { for (let i = 0; i < 80; i++) { const e = [kinds[i % kinds.length], int(r, 1e6), g]; if (route(KINDS[e[0]](rng(e[1]), g), spare)) return e; } return ['sweep', 1, 0]; }
+async function make(r, lv, breathe) { const v = LV[lv]; if (v.endless) return { endless: true, most: v.most, seed: int(r, 1e6) }; const L = shuffle(r, Object.keys(KINDS)), rooms = []; for (const g of v.q) { await breathe(); const e = find(r, L, g, v.room); L.splice(L.indexOf(e[0]), 1); rooms.push(e); } return { rooms, most: v.most }; }
+/** Room i. Endless rooms are found when you get there. */
+const plans = new Map(), roomOf = (p, i) => { if (!p.endless) return build(p.rooms[Math.min(i, p.rooms.length - 1)]); const id = p.seed + '|' + i; let e = plans.get(id); if (!e) { const r = rng(p.seed + i * 7919), all = Object.keys(KINDS), k = shuffle(rng(p.seed + (i / 7 | 0)), all)[i % 7], g = Math.min(5, i < 2 ? 0 : i < 5 ? 1 : i < 9 ? 2 : i < 14 ? 3 : i < 20 ? 4 : 5); plans.set(id, e = find(r, [k], g, .16 - g * .02)); } return build(e); };
+
+/* ---------- Playing ---------- */
+const start = () => ({ t: 0, i: 0, x: 5, y: H - 1.2, face: -Math.PI / 2, got: [], n: 0, out: 0, done: 0, back: 0, fx: [] });
+const won = (p, s) => p.endless ? s.n >= p.most + s.back : s.i >= p.rooms.length, lost = (p, s) => !p.endless && p.most > 0 && s.n >= p.most && `That was your last heart. You made it to room ${s.i + 1} of ${p.rooms.length}.`;
+const hearts = (p, s) => Math.max(0, p.most + s.back - s.n), fx = (s, k, x, y) => s.fx.push({ k, x, y, a: 0 });
+/** One step, with help around corners: if you just miss a gap, you slide into it. */
+function run(m, s, ax, ay) {
+  const slip = (dx, dy) => { for (const e of [.12, .24, .36, .45]) for (const w of [1, -1]) if (fits(m, s.x + (dy ? e * w : dx), s.y + (dx ? e * w : dy))) { const v = Math.min(e, RUN * .8) * w; if (dx) { if (fits(m, s.x, s.y + v)) s.y += v; } else if (fits(m, s.x + v, s.y)) s.x += v; return; } };
+  const X = near(s.x + ax, HALF, W - HALF), Y = near(s.y + ay, HALF, H - HALF); if (ax) { if (fits(m, X, s.y)) s.x = X; else { const e = ax > 0 ? Math.floor(s.x + HALF - 1e-6) + 1 - HALF : Math.floor(s.x - HALF + 1e-6) + HALF; if (fits(m, e, s.y) && Math.abs(e - s.x) <= RUN) s.x = e; if (Math.abs(ay) < RUN * .25) slip(Math.sign(ax) * .1, 0); } }
+  if (ay) { if (fits(m, s.x, Y)) s.y = Y; else { const e = ay > 0 ? Math.floor(s.y + HALF - 1e-6) + 1 - HALF : Math.floor(s.y - HALF + 1e-6) + HALF; if (fits(m, s.x, e) && Math.abs(e - s.y) <= RUN) s.y = e; if (Math.abs(ax) < RUN * .25) slip(0, Math.sign(ay) * .1); } }
+}
+const struck = (m, t, x, y) => { const q = (ME + BURR) ** 2; return !safe(y) && m.foes.some(f => { const [a, b] = spot(f, t); return (a - x) ** 2 + (b - y) ** 2 < q; }); };
+/** One sixtieth of a second. hand = { ax, ay } says which way you're running, from -1 to 1. */
+function tick(p, s, hand) {
+  s.t++; if (s.fx.length) s.fx = s.fx.filter(e => ++e.a < 40); const m = roomOf(p, s.i);
+  if (s.done) { if (++s.done > HOME) { s.i++; s.done = 0; s.got = []; if (p.endless && s.i % 3 === 0 && s.back < s.n) s.back++; if (p.endless || s.i < p.rooms.length) { s.x = 5; s.y = H - 1.2; s.face = -Math.PI / 2; s.t = 0; } } return; }
+  if (s.out) { if (!--s.out) { s.x = 5; s.y = H - 1.2; s.face = -Math.PI / 2; s.got = []; } return; }
+  const { ax, ay } = hand, v = Math.hypot(ax, ay); if (v > .05) { const k = Math.min(1, v) / v * RUN; run(m, s, ax * k, ay * k); const a = Math.atan2(ay, ax); let d = ((a - s.face) % TAU + TAU * 1.5) % TAU - Math.PI; s.face += d * .3; }
+  m.figs.forEach(([x, y], i) => { if (!s.got.includes(i) && (x - s.x) ** 2 + (y - s.y) ** 2 < .42) { s.got.push(i); fx(s, 'fig', x, y); if (s.got.length === m.figs.length) fx(s, 'open', 5, 1); } });
+  if (struck(m, s.t, s.x, s.y)) { s.n++; s.out = BUMP; fx(s, 'ow', s.x, s.y); return; }
+  if (s.got.length === m.figs.length && s.y < 1.75) { s.done = 1; fx(s, 'home', 5, 1); }
+}
+
+/* ---------- Looks ---------- */
+const { sketch, layer, stamp, caption, oval, live } = ZOG;
+const thorns = (n, a, b) => { let d = ''; for (let i = 0; i < n * 2; i++) { const u = i / n * Math.PI, q = i % 2 ? b : a; d += (i ? 'L' : 'M') + (Math.cos(u) * q).toFixed(3) + ' ' + (Math.sin(u) * q).toFixed(3); } return d + 'z'; };
+const THORN = [['#2b1c4f', thorns(11, .43, .27)], ['#4b3488', oval(0, 0, .29)], ['#6a4fb3', oval(-.04, -.05, .21)], ['#8b70d2', oval(-.09, -.11, .08, .06)]], GRUMP = [['#ffffff', oval(-.09, -.01, .075, .085) + oval(.1, -.01, .075, .085)], ['#1a1033', oval(-.075, .015, .037, .045) + oval(.085, .015, .037, .045) + 'M-.2-.15L-.02-.07 -.03-.03-.2-.1zM.21-.15L.03-.07 .04-.03.21-.1z']];
+const FEET = [0, 1].map(k => [['#d99a7c', oval(k ? .28 : .2, -.31, .09, .07) + oval(k ? -.24 : -.32, -.29, .09, .07) + oval(k ? .2 : .28, .31, .09, .07) + oval(k ? -.32 : -.24, .29, .09, .07)]]);
+const DILLO = [['#a9694c', 'M-.36-.07Q-.62-.05-.8.03-.6.1-.36.07z'], ['#5f3422', oval(-.03, 0, .43, .36)], ['#5f3422', oval(.42, 0, .2, .18) + 'M.5-.1L.79-.05V.05L.5.1z'], ['#f0b99c', oval(.42, 0, .165, .145) + 'M.5-.075L.75-.025V.025L.5.075z'], ['#f59a9a', oval(.33, -.18, .1, .065) + oval(.33, .18, .1, .065)], ['#c07a58', oval(-.03, 0, .385, .315)], ['#e3a784', 'M-.2-.28Q-.1 0-.2.28L-.12.3Q-.02 0-.12-.3zM-.03-.31Q.07 0-.03.31L.05.31Q.15 0 .05-.31zM.13-.28Q.23 0 .13.28L.2.25Q.29 0 .2-.25z'], ['#d9946f', oval(-.13, -.1, .1, .05)], ['#23120b', oval(.5, -.075, .032) + oval(.5, .075, .032) + oval(.755, 0, .035, .03)]];
+const BALL = [['#5f3422', oval(0, 0, .4)], ['#c07a58', oval(0, 0, .355)], ['#e3a784', 'M-.2-.28Q-.1 0-.2.28L-.12.33Q-.02 0-.12-.33zM-.03-.35Q.07 0-.03.35L.05.35Q.15 0 .05-.35zM.13-.32Q.23 0 .13.32L.2.28Q.29 0 .2-.28z']];
+const FIG = [['#2f6b1f', 'M0-.22Q.33-.1.3.13T0 .37-.3.13 0-.22z' + 'M-.05-.38H.05V-.16H-.05z'], ['#8fd14a', 'M0-.17Q.27-.07.25.13T0 .32-.25.13 0-.17z'], ['#c6f083', oval(-.09, .06, .06, .1)], ['#3f8f2b', 'M.02-.27Q.12-.44.32-.38 .22-.22.02-.27z']];
+const HEART = [['#e0315a', 'M0 .42L-.4 0A.22.22 0 0 1 0-.24 .22.22 0 0 1 .4 0z']];
+const box = (c, col, x, y, w, h, r = 0) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+function view(G) {
+  const { p } = G, wide = G.tall && G.tall < 1, BW = wide ? H : W, BH = (wide ? W : H) + 1, TOP = 1; let clock = 0, said = '', stick = null, seen = null, begun = false; const held = {}, hand = { ax: 0, ay: 0 };
+  const X = (x, y) => wide ? H - y : x, Y = (x, y) => TOP + (wide ? x : y); // sideways, you run from left to right
+  const ground = layer(BW, BH, c => {
+    const m = roomOf(p, G.s.i), cell = (x, y) => [X(x, y) - (wide ? 1 : 0), Y(x, y)]; box(c, '#4a2413', 0, 0, BW, BH); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const [a, b] = cell(x, y), lawn = y < 2 || y >= H - 2, odd = x + y & 1; box(c, lawn ? odd ? '#8ccf6b' : '#9ad97a' : odd ? '#f3d59b' : '#f9e2b4', a, b, 1.02, 1.02); }
+    const r = rng(G.s.i * 31 + 7); for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, lawn = y < 2 || y > H - 2, a = X(x, y), b = Y(x, y); if (lawn) { c.strokeStyle = '#64ab48'; c.lineWidth = .05; c.beginPath(); c.moveTo(a - .1, b); c.lineTo(a - .06, b - .14); c.moveTo(a, b); c.lineTo(a, b - .18); c.moveTo(a + .1, b); c.lineTo(a + .06, b - .14); c.stroke(); } else { c.fillStyle = i % 3 ? '#e6c07f' : '#d8ad68'; c.beginPath(); c.ellipse(a, b, .07 + r() * .05, .05, 0, 0, 7); c.fill(); } }
+    m.wall.forEach((w, i) => { if (w) { const [a, b] = cell(i % W, i / W | 0); box(c, 'rgba(90,45,20,.28)', a + .06, b + .1, 1, 1.05, .1); } }); m.wall.forEach((w, i) => { if (w) { const [a, b] = cell(i % W, i / W | 0); box(c, '#93482a', a - .01, b + .1, 1.02, .92, .06); } }); m.wall.forEach((w, i) => { if (w) { const x = i % W, y = i / W | 0, [a, b] = cell(x, y); box(c, (x * 7 + y * 3) % 4 ? '#c9693f' : '#d27749', a - .01, b - .06, 1.02, 1.02, .06); c.strokeStyle = 'rgba(120,50,25,.35)'; c.lineWidth = .04; c.beginPath(); c.moveTo(a + .2, b + .3 + (x % 3) * .12); c.lineTo(a + .55, b + .3 + (x % 3) * .12); c.stroke(); } });
+  });
+  const burrow = (c, s, m) => { const open = s.got.length === m.figs.length, a = X(5, .95), b = Y(5, .95), f = s.fx.find(e => e.k === 'open'), z = f ? 1 + Math.sin(f.a / 40 * Math.PI) * .12 : 1; c.save(); c.translate(a, b); c.scale(z, z); c.fillStyle = '#7a4a2a'; c.beginPath(); c.ellipse(0, .05, .95, .74, 0, 0, 7); c.fill(); c.fillStyle = '#9c6238'; c.beginPath(); c.ellipse(0, -.02, .88, .66, 0, 0, 7); c.fill(); c.fillStyle = open ? '#2a140a' : '#5f3422'; c.beginPath(); c.ellipse(0, .02, .62, .46, 0, 0, 7); c.fill(); if (open) { c.strokeStyle = `rgba(255,232,120,${.65 + Math.sin(s.t * .12) * .3})`; c.lineWidth = .1; c.beginPath(); c.ellipse(0, .02, .7, .54, 0, 0, 7); c.stroke(); } else { stamp(c, FIG, -.17, .02, .7); caption(c, String(m.figs.length - s.got.length), .24, .03, .55, '#fff', '#3a1d0e'); } c.restore(); };
+  const paint = sketch(G, BW, BH, c => {
+    const s = G.s, i = Math.min(s.i, p.endless ? 1e9 : p.rooms.length - 1), m = roomOf(p, i); ground(c, i + '|' + p.seed); burrow(c, s, m);
+    m.figs.forEach(([x, y], k) => { if (s.got.includes(k)) return; const a = X(x, y), b = Y(x, y), z = 1 + Math.sin(s.t * .08 + k * 2) * .06; c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(a, b, .43, 0, 7); c.fill(); stamp(c, FIG, a, b, .92 * z); });
+    const me = () => { let x = s.x, y = s.y, z = 1; if (s.done) { const u = Math.min(1, s.done / 34); x += (5 - x) * u; y += (1 - y) * u; z = 1 - Math.max(0, u - .5) * 1.7; } if (z <= .16) return; if (s.out) { const u = 1 - s.out / BUMP, e = Math.max(0, u - .3) / .7, w = e * e * (3 - 2 * e); x += (5 - x) * w; y += (H - 1.2 - y) * w; stamp(c, BALL, X(x, y), Y(x, y) - Math.sin(u * Math.PI) * .5, 1, false, u * 14); return; } const a = X(x, y), b = Y(x, y), on = Math.hypot(hand.ax, hand.ay) > .05 || s.done, f = s.face + (wide ? Math.PI / 2 : 0); c.fillStyle = 'rgba(70,35,15,.22)'; c.beginPath(); c.ellipse(a + .04, b + .1, .4 * z, .34 * z, 0, 0, 7); c.fill(); stamp(c, FEET[on ? Math.floor(s.t / 5) % 2 : 0], a, b, z, false, f); stamp(c, DILLO, a, b, z * .98, false, f); };
+    if (!s.out) me(); const moving = m.foes; for (const f of moving) { const [x, y] = spot(f, s.t), a = X(x, y), b = Y(x, y); if (a < -.5 || a > BW + .5 || b < TOP - .5 || b > BH + .5) continue; stamp(c, THORN, a, b, 1, false, s.t * .05 * (f.w < 0 ? -1 : 1) + f.d); stamp(c, GRUMP, a, b, 1); } if (s.out) me();
+    for (const f of s.fx) { const u = f.a / 40, a = X(f.x, f.y), b = Y(f.x, f.y); if (f.k === 'fig') { for (let n = 0; n < 7; n++) ZOG.dot(c, n % 2 ? '#8fd14a' : '#fff6c8', a + Math.cos(n * .9) * u * .9, b + Math.sin(n * .9) * u * .9, .09 * (1 - u)); } else if (f.k === 'ow') { c.globalAlpha = 1 - u; c.strokeStyle = '#fff'; c.lineWidth = .1; c.beginPath(); for (let n = 0; n < 8; n++) { const v = n * Math.PI / 4; c.moveTo(a + Math.cos(v) * (.3 + u * .3), b + Math.sin(v) * (.3 + u * .3)); c.lineTo(a + Math.cos(v) * (.5 + u * .7), b + Math.sin(v) * (.5 + u * .7)); } c.stroke(); caption(c, ['Ouch!', 'Prickly!', 'Oof!', 'Yikes!'][s.n % 4], near(a, 1.2, BW - 1.2), near(b - .7 - u * .4, 1.6, BH), .6, '#fff'); c.globalAlpha = 1; } else if (f.k === 'home') { c.globalAlpha = 1 - u; caption(c, 'Home!', near(a, 1.2, BW - 1.2), b + 1.3, .7, '#fff'); c.globalAlpha = 1; } }
+    // the strip at the top: which room it is, and your hearts or bumps
+    box(c, '#4a2413', 0, 0, BW, TOP); if (p.endless) caption(c, `Room ${s.i + 1}`, .3, .5, .55, '#ffe6bd', null, 'left'); else p.rooms.forEach((_, n) => ZOG.dot(c, n < s.i ? '#8fd14a' : n === i ? '#ffd23f' : '#7d4a2c', .5 + n * .46, .5, n === i ? .17 : .13)); if (p.most) { const n = hearts(p, s); for (let k = 0; k < p.most; k++) { c.globalAlpha = k < n ? 1 : .22; stamp(c, HEART, BW - .5 - k * .62, .48, .62); } c.globalAlpha = 1; } else caption(c, many(s.n, 'bump'), BW - .3 - ZOG.girth(many(s.n, 'bump')) * .52, .5, .52, '#ffe6bd', null, 'left');
+    if (go.going && s.t < 80 && !s.out) { c.globalAlpha = Math.min(1, (80 - s.t) / 25); const t = NAMES[m.kind], z = +ZOG.fitted(t, BW - 1, .95); caption(c, t, BW / 2, BH / 2 + .5, z, '#fff', '#4a2413'); c.globalAlpha = 1; }
+    if (stick && go.going) { c.globalAlpha = .5; c.strokeStyle = '#fff'; c.lineWidth = .07; c.beginPath(); c.arc(stick.x, stick.y, .75, 0, 7); c.stroke(); c.globalAlpha = .7; ZOG.dot(c, '#fff', stick.fx, stick.fy, .24); c.globalAlpha = 1; }
+    if (!go.going && !G.won && !(p.most && hearts(p, s) <= 0)) { const y = BH / 2 - .6; c.fillStyle = 'rgba(74,36,19,.9)'; c.fillRect(0, y, BW, 2.3); caption(c, begun ? 'Paused' : NAMES[m.kind], BW / 2, y + .75, .85, '#fff', null); caption(c, begun ? 'Touch the board to go on' : 'Drag anywhere and hold to run', BW / 2, y + 1.65, Math.min(.6, +ZOG.fitted('Drag anywhere and hold to run', BW - .6, .6)), '#ffe6bd', null); }
+  });
+  const steer = (vx, vy) => { if (wide) { hand.ay = -vx; hand.ax = vy; } else { hand.ax = vx; hand.ay = vy; } }, keys = () => steer((held.ArrowRight ? 1 : 0) - (held.ArrowLeft ? 1 : 0), (held.ArrowDown ? 1 : 0) - (held.ArrowUp ? 1 : 0)), halt = () => { stick = null; for (const k in held) delete held[k]; hand.ax = hand.ay = 0; };
+  function step(dt) {
+    clock += dt; if (G.s !== seen) { if (seen) halt(); seen = G.s; } while (clock > 1 / 60) { clock -= 1 / 60; const s = G.s, i = s.i; tick(p, s, hand); if (p.endless && G.rec && s.i !== i) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (won(p, s) || lost(p, s)) { halt(); if (p.endless && G.rec) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (!p.endless && !p.most && G.rec) { const L = G.rec.top = G.rec.top || {}; L[G.lv] = Math.min(L[G.lv] ?? 1e9, s.n); } paint(); return G.check(); } }
+    const s = G.s, t = [s.i, s.n, s.got.length, s.done > 0, s.out > 0, s.t > 0].join(); if (t !== said) { said = t; G.live(); } paint();
+  }
+  const go = live(G, step, () => { halt(); paint(); }), begin = () => { if (go.begin()) begun = true; }, cv = G.el.firstChild; begun = G.s.t > 0;
+  const up = e => { if (!G.el.contains(cv)) return removeEventListener('keyup', up); if (held[e.key]) { delete held[e.key]; keys(); } }; addEventListener('keyup', up);
+  return {
+    w: BW, h: BH, step, draw: paint, tap() { begin(); },
+    drag(x, y, x0, y0, first) { // a joystick that appears under your thumb, and comes along if you go too far
+      begin(); if (first || !stick) stick = { x: x0, y: y0 }; stick.fx = x; stick.fy = y; let vx = x - stick.x, vy = y - stick.y, d = Math.hypot(vx, vy); if (d > .75) { stick.x = x - vx / d * .75; stick.y = y - vy / d * .75; } if (d < .12) { steer(0, 0); return true; } const k = Math.min(1, d / .42) / d; vx *= k; vy *= k; if (Math.abs(vx) < Math.abs(vy) * .27) vx = 0; else if (Math.abs(vy) < Math.abs(vx) * .27) vy = 0; steer(vx, vy); return true;
+    },
+    drop() { stick = null; hand.ax = hand.ay = 0; }, key(k) { if (!/^Arrow/.test(k)) return false; begin(); held[k] = true; keys(); return true; }
+  };
+}
+ZOG.add({
+  id: 'armadodge', name: 'Armadodge', kind: 'Dodge and dash', arcade: true, noTime: true, room: true, unit: 'journey', tags: ['Limited'],
+  goal: 'A baby armadillo wants to go home. Run past the burrs, pick up every fig, and get to the burrow without being pricked.',
+  theme: { bg: '#fbe6bf', rise: '#f3d59b', line: '#d3a262', text: '#42200f', dim: '#754323', hot: '#a5361a', ink: '#ffffff' },
+  art: '<rect width="120" height="90" fill="#f9e2b4"/><path d="M0 0h20v20H0zM40 0h20v20H40zM80 0h20v20H80zM20 20h20v20H20zM60 20h20v20H60zM100 20h20v20h-20zM0 40h20v20H0zM40 40h20v20H40zM80 40h20v20H80zM20 60h20v20H20zM60 60h20v20H60zM100 60h20v20h-20zM0 80h20v10H0zM40 80h20v10H40zM80 80h20v10H80z" fill="#f3d59b"/><path d="M96 0h24v90H96z" fill="#9ad97a"/><ellipse cx="108" cy="45" rx="13" ry="16" fill="#9c6238"/><ellipse cx="108" cy="46" rx="8" ry="11" fill="#2a140a"/><g transform="translate(30 47) scale(37)"><path d="M-.36-.07Q-.62-.05-.8.03-.6.1-.36.07z" fill="#a9694c"/><path d="' + FEET[0][0][1] + '" fill="#d99a7c"/>' + ZOG.svg(DILLO.slice(1)) + '</g>' + [[62, 16, 0], [70, 71, .3], [86, 42, .6]].map(([x, y, a]) => `<g transform="translate(${x} ${y}) scale(${27})"><g transform="rotate(${a * 57})">${ZOG.svg(THORN)}</g>${ZOG.svg(GRUMP)}</g>`).join('') + '<g transform="translate(60 45) scale(19)">' + ZOG.svg(FIG) + '</g><path d="M50 8q-8 1-12 8M58 78q-8-1-12-7" fill="none" stroke="#c99a5a" stroke-width="2" stroke-linecap="round"/>',
+  rules: ['Put your thumb anywhere on the board, drag the way you want to go, and hold. Let go to stop. On a keyboard, hold the arrow keys.', 'Pick up every <b>fig</b> in the room and the burrow at the end opens.', 'One touch of a <b>burr</b> and you roll all the way back to the start of the room, and the figs go back too.', 'The <b>grass</b> is safe. Wait there and watch: every room moves in a pattern that repeats.', 'Bumps are free in the first five levels, so keep trying. In the levels with hearts, each bump costs one.', 'In Endless you win a heart back every three rooms.'],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, best: v.endless ? n => n ? `best: room ${n}` : '' : v.most ? undefined : (n, R) => R.top && R.top[k] !== undefined ? `fewest bumps: ${R.top[k]}` : '' }])), make, start, won, lost, view, rev: 1,
+  clock: (p, s) => p.most ? '♥ ' + hearts(p, s) : many(s.n, 'bump'),
+  extra: (p, s) => p.endless ? `You made it to room ${s.i + 1}.` : !s.n ? 'All the way home without a single bump!' : p.most ? `Home with ${many(hearts(p, s), 'heart')} left!` : `Home at last, after ${many(s.n, 'bump')}.`,
+  status(p, s) { const m = roomOf(p, p.endless ? s.i : Math.min(s.i, p.rooms.length - 1)), left = m.figs.length - s.got.length; if (s.done) return 'Home, safe and sound!'; if (s.out) return 'Pricked! Back to the start.'; return `${NAMES[m.kind]}. ${left ? `${many(left, 'fig')} to pick up.` : 'The burrow is open. Run home!'}`; }
+});
+ZOG.get('armadodge').parts = { KINDS, NAMES, LV, route, spot, tick, run, roomOf, struck, fits, build, find, make, start, won, lost, W, H, RUN };
+}

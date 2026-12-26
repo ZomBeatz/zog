@@ -29,6 +29,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Benchfeud:** pigeons against squirrels at checkers, four in a row, and dots and boxes, with the computer or a friend
 - **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
 - **Tailspin:** a cube of cheese, crawling with mice. Spin it around and send them home one at a time, long tails and all, without waking the cat
+- **Breadroll:** a loaf, one square wide and two long, tumbles across the kitchen and has to land standing in the toaster. Mind the crackers, the butter buttons, the jam lids, and the bread knife
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Pollyback:** dual n-back memory training with a parrot in a sunny hotel
@@ -41,6 +42,9 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up, and mind the pieces, because every balloon bursts into two smaller ones
 - **Llamaslam:** a llama piñata came alive, and it won't give up its candy without a fight. Swing a big foam hand: the faster the slap, the more falls out
 - **Pocketopus:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
+- **Armadodge:** a baby armadillo running home through seven kinds of rooms full of burrs that sweep, spin, and breathe. One touch and it's back to the start of the room
+- **Flapjackal:** a jackal pup with enormous ears, flapping between towering stacks of flapjacks, with kettles that carry it up on their steam
+- **Routerunner:** the internet is out, so a little router runs across town to find a signal. Jump the floppy disks, duck the pop-ups
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**

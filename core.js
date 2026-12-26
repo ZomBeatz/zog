@@ -132,10 +132,10 @@ var ZOG = (function () {
     for (let s = 0; s < next.length; s++) { if (next[s] < 0) continue; const P = []; for (let e = s; next[e] >= 0;) { P.push(e); const n = next[e]; next[e] = -1; e = n; } const mid = (a, b) => [(px[a] + px[b]) / 2, (py[a] + py[b]) / 2]; q.moveTo(...mid(P[P.length - 1], P[0])); P.forEach((e, i) => q.quadraticCurveTo(px[e], py[e], ...mid(e, P[(i + 1) % P.length]))); q.closePath(); }
     q.drops = drops; return q;
   }
-  /** A canvas that fills the board. paint(c, scale) draws in board units, and runs again whenever the size changes. */
-  function sketch(G, w, h, paint) {
+  /** A canvas that fills the board. paint(c, scale) draws in board units, and runs again whenever the size changes. fine = the most pixels per point: less is quicker when everything moves. */
+  function sketch(G, w, h, paint, fine = 3) {
     G.el.innerHTML = '<canvas style="width:100%;height:100%;display:block;border-radius:12px"></canvas>'; const cv = G.el.firstChild, c = cv.getContext('2d');
-    const go = () => { const d = Math.min(3, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; paint(c, W / w); };
+    const go = () => { const d = Math.min(fine, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; paint(c, W / w); };
     new ResizeObserver(go).observe(cv); return go;
   }
   /* Pictures as lists of [color, path], for both canvas and SVG. */
