@@ -5,6 +5,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 const APK = process.argv[2], APP = 'com.zombeatz.zog.test', wait = ms => new Promise(f => setTimeout(f, ms));
 const adb = (...a) => execFileSync('adb', a, { maxBuffer: 1e8 }), text = (...a) => adb(...a).toString().trim(); const bad = []; mkdirSync('shots', { recursive: true });
 const shot = name => { const png = adb('exec-out', 'screencap', '-p'); writeFileSync(`shots/${name}.png`, png); return png.length; };
+let doing = 'starting up';
 /** Start the app and connect to the page inside it. */
 async function open() {
   adb('shell', 'am', 'start', '-W', '-n', `${APP}/com.zombeatz.zog.MainActivity`); let page;
@@ -12,22 +13,25 @@ async function open() {
   if (!page) throw new Error('the page inside the app never came up');
   const ws = new WebSocket(page.webSocketDebuggerUrl), calls = new Map(); let n = 0; await new Promise((f, r) => { ws.onopen = f; ws.onerror = r; });
   ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id) { calls.get(d.id)(d); calls.delete(d.id); } else if (d.method === 'Runtime.exceptionThrown') bad.push(d.params.exceptionDetails.exception?.description || d.params.exceptionDetails.text); };
+  let done = false; ws.onclose = () => { if (done) return; /* the app went away by itself: say where, and what the phone wrote down about it */ let pid = ''; try { pid = text('shell', 'pidof', APP); } catch (e) { /* gone */ } console.log(`PROBLEMS: lost the app while ${doing}. ${pid ? 'It is still running, so only its page went away.' : 'It is no longer running.'}`); try { console.log(text('logcat', '-d', '-t', '4000').split('\n').filter(l => /FATAL|AndroidRuntime|DEBUG  |chromium|zombeatz|lowmemory|lmkd|ActivityManager.*(died|Kill)|WebView/i.test(l)).slice(-80).join('\n')); } catch (e) { console.log('no log: ' + e.message); } process.exit(1); };
   const send = (method, params = {}) => new Promise(f => { calls.set(++n, f); ws.send(JSON.stringify({ id: n, method, params })); });
   const run = async js => { const r = (await send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true })).result; if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
   await send('Page.enable'); await send('Runtime.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__test = f => { window.GG = f; }' }); await send('Page.reload'); await wait(1500);
   for (let i = 0; i < 60; i++) { try { if (await run('return window.__test && document.readyState === "complete" && document.querySelectorAll("#tiles > *").length > 0')) break; } catch (e) { /* still loading */ } await wait(500); } await wait(1000);
-  return { send, run, close: () => ws.close() };
+  return { send, run, close: () => { done = true; ws.close(); } };
 }
 adb('install', '-r', APK); let a = await open();
 console.log(await a.run('return navigator.userAgent.match(/Chrome.[0-9.]+/)[0] + " at " + location.href')); let size = 0; for (let i = 0; i < 15 && size < 1e5; i++) { size = shot('home'); if (size < 1e5) await wait(1000); } console.log(`the home screen's picture is ${size} bytes`); if (size < 1e5) bad.push('the home screen never drew'); // a mostly empty screen makes a tiny picture
 const games = await a.run('return ZOG.games.map(g => [g.id, Object.keys(g.levels)[0]])'), tiles = await a.run('return document.querySelectorAll("#tiles > *").length');
 let ok = 0; for (const [id, lv] of games) {
+  doing = 'opening ' + id;
   const r = await a.run(`const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 300; i++) { await new Promise(f => setTimeout(f, 100)); if (window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden) { const b = document.getElementById('board').getBoundingClientRect(); return b.width > 50 && b.height > 50 ? 'ok' : 'empty board'; } } return 'never opened';`);
   if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark', 'bobblebrawl', 'fizzbluff', 'wafflock', 'suitcase', 'toadstool', 'bumpiter', 'shellmates', 'bubblyak', 'benchfeud', 'screwloose'].includes(id)) { await wait(500); shot(id); }
 }
 console.log(`opened ${ok} of ${games.length} games, ${tiles} on the home screen`); if (tiles !== games.length) bad.push('home screen and game list differ');
 /* Turn the phone in the middle of a game, and back again. */
 const turn = async (id, lv) => {
+  doing = 'turning ' + id;
   const go = `const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 200 && !(window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden); i++) await new Promise(f => setTimeout(f, 100)); window.was = GG();`;
   const look = `const e = document.getElementById('board').getBoundingClientRect(), W = innerWidth, H = innerHeight; return { W, H, fits: e.width > 100 && e.height > 100 && e.left >= -1 && e.top >= -1 && e.right <= W + 1 && e.bottom <= H + 1, same: GG() === window.was, scroll: document.documentElement.scrollHeight > H + 1 };`;
   await a.run(go); for (const [way, name] of [['1', 'left'], ['0', 'up'], ['3', 'right'], ['0', 'up']]) {
@@ -37,6 +41,7 @@ const turn = async (id, lv) => {
 }; let turned = 0; adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
 for (const [id, lv] of [['tombstack', 'easy'], ['numbskull', 'easy'], ['dinomerge', 'easy'], ['toadstool', 'easy']]) await turn(id, lv); console.log(`turned the phone in the middle of a game ${turned} of 16 times`);
 /* Copy the progress as a code, wipe everything, and load it back. */
+doing = 'moving progress';
 const tapped = async js => (await a.send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true, userGesture: true })).result.result.value, had = await a.run('return [Object.keys(JSON.parse(localStorage.zog1).g).length, document.getElementById("carry").click()][0]');
 await wait(500); const said = await tapped('document.getElementById("copy").click(); await new Promise(f => setTimeout(f, 1500)); return document.getElementById("moved").textContent;'); console.log('copying progress says: ' + said); if (!/^Copied/.test(said)) bad.push('the progress code was not copied');
 const code = await tapped('const no = () => Promise.reject(1), was = document.execCommand; if (navigator.clipboard) navigator.clipboard.writeText = no; document.execCommand = () => false; document.getElementById("copy").click(); await new Promise(f => setTimeout(f, 1500)); document.execCommand = was; return document.getElementById("code").value;');
