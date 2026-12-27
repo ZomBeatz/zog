@@ -140,7 +140,7 @@ const EARS = {
   slothquake: { fx: { crash: 'bonk', hat: 'poof', none: 'dull', word: 'chime' }, up: [[s => s.fl, 'pip'], [s => s.y > 0 ? 1 : 0, 'hop'], [s => s.sl > 0 ? 1 : 0, 'swish'], [s => s.over ? 1 : 0, 'thud']], any: [[s => s.l, ['swish', .6]], [s => s.D, 'whoosh']] },
   snipmunk: { up: [[s => s.k, s => ({ r: 'snip', h: 'snip', b: 'pop', p: 'poof', z: 'clack' })[(s.did || '').trim().split(' ').pop()[0]]], [s => s.u, 'bubble'], [s => s.j || 0, 'whoosh'], [s => sum(s.g), 'coin'], [s => s.w || 0, 'boing'], [s => s.e === 1 ? 1 : 0, 'gulp'], [s => s.e > 1 ? 1 : 0, 'dull']] },
   snowvolley: { fx: e => e.puff ? 'poof' : e.good ? 'chime' : 'ow', up: [[s => s.balls.length, ['shot', .3]]] },
-  souperball: { up: [[s => s.k, 'snip'], [s => count(s.o, v => v > 0), 'splash'], [s => count(s.o, v => v < 0), 'splat'], [s => s.jt || 0, 'boing'], [s => sum(s.r), 'knock']] },
+  souperball: { up: [[s => s.k, 'snip'], [s => count(s.o, v => v > 0), 'splash'], [s => count(s.o, v => v < 0), 'splat'], [s => s.jt || 0, 'boing'], [s => sum(s.r), 'knock'], [s => count(s.g, v => v), 'coin'], [s => s.j, 'pop']] },
   bumpiter: { watch: true, up: [[s => s.n, 'swish'], [s => s.score, (s, by) => ['merge', 1, 1.5 / high(Math.sqrt(by * 2))]]] },
   gravegulp: { watch: true, up: [[s => s.n, s => ['pop', .7, 1.25 / high(Math.min(12, Math.sqrt(s.holes[0].m)))]], [s => s.holes[0].dash, 'whoosh'], [s => count(s.holes, h => h.out), 'gulp2']], down: [[s => s.jar.length, 'chime']] },
   hordeline: { watch: true, up: [[s => count(s.o, o => o === 1), 'chime'], [s => s.l.length, 'swish'], [s => sum(s.did), 'zap']], down: [[s => count(s.o, o => o === 1), 'ow']] }
