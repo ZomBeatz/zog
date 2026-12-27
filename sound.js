@@ -137,7 +137,7 @@ const EARS = {
   quillpop: { fx: { pop: 'pop', ow: 'ow', saved: 'boing', gift: 'coin', open: 'chime', miss: 0, clear: 'yay', dent: 'clang', dark: 0 }, up: [[s => s.shots, ['shot', .7]]] },
   routerunner: { fx: { dust: (e, s) => s.v > 0 ? 'hop' : ['step', .8], none: 'dull', crash: 'crash' }, up: [[s => s.d && !s.over ? 1 : 0, 'swish'], [s => Math.floor(s.x / 100), 'chime']] },
   slothquake: { fx: { crash: 'bonk', hat: 'poof', none: 'dull', word: 'chime' }, up: [[s => s.fl, 'pip'], [s => s.y > 0 ? 1 : 0, 'hop'], [s => s.sl > 0 ? 1 : 0, 'swish'], [s => s.over ? 1 : 0, 'thud']], any: [[s => s.l, ['swish', .6]], [s => s.D, 'whoosh']] },
-  snipmunk: { up: [[s => s.k, s => ({ r: 'snip', h: 'snip', b: 'pop', p: 'poof' })[(s.did || '').trim().split(' ').pop()[0]]], [s => s.u, 'bubble'], [s => sum(s.g), 'coin'], [s => s.w || 0, 'boing'], [s => s.e === 1 ? 1 : 0, 'gulp'], [s => s.e > 1 ? 1 : 0, 'dull']] },
+  snipmunk: { up: [[s => s.k, s => ({ r: 'snip', h: 'snip', b: 'pop', p: 'poof', z: 'clack' })[(s.did || '').trim().split(' ').pop()[0]]], [s => s.u, 'bubble'], [s => s.j || 0, 'whoosh'], [s => sum(s.g), 'coin'], [s => s.w || 0, 'boing'], [s => s.e === 1 ? 1 : 0, 'gulp'], [s => s.e > 1 ? 1 : 0, 'dull']] },
   snowvolley: { fx: e => e.puff ? 'poof' : e.good ? 'chime' : 'ow', up: [[s => s.balls.length, ['shot', .3]]] },
   souperball: { up: [[s => s.k, 'snip'], [s => count(s.o, v => v > 0), 'splash'], [s => count(s.o, v => v < 0), 'splat'], [s => s.jt || 0, 'boing'], [s => sum(s.r), 'knock']] },
   bumpiter: { watch: true, up: [[s => s.n, 'swish'], [s => s.score, (s, by) => ['merge', 1, 1.5 / high(Math.sqrt(by * 2))]]] },

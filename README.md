@@ -30,7 +30,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
 - **Tailspin:** a block of cheese, crawling with mice. Spin it around and send them home one at a time, long tails and all, without waking the cat. Some cheeses are slabs and towers, some have arrows that turn the mice, and some mice are sound asleep
 - **Breadroll:** a loaf, one square wide and two long, tumbles across the kitchen and has to land standing in the toaster. Mind the crackers, the butter buttons, the jam lids, and the bread knife
-- **Snipmunk:** an acorn hangs from ropes, and a hungry chipmunk waits below. Snip the ropes in the right order, and mind the bubbles, bellows, thorns and wasps
+- **Snipmunk:** an acorn hangs from ropes, and a hungry chipmunk waits below. Snip, swing, bounce and float it into those cheeks, with three berries to grab on the way. A hundred levels in ten places, and quick ones that never run out
 - **Souperball:** dinner hangs from strings of sausages. Snip them so every bit of food rolls into the soup of its own color
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades

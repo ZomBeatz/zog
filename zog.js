@@ -47,6 +47,7 @@ const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.leng
 /** Where a half-played board is kept. Daily puzzles have one place for each day, and an earlier board that's played again stays out of the way of the current one. */
 const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : g.levels[lv].stages || num === numOf(g, lv) ? lv : lv + '#';
 /** Levels you play for a best score go on as long as you can, so counting them means nothing. */
+const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; return last && n > last ? 'All done' : 'Stage ' + n; };
 const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
@@ -238,7 +239,7 @@ function lately() {
   db.last = (db.last || ZOG.games.flatMap(g => Object.keys(g.levels).filter(lv => live(g, lv)).slice(0, 1).map(lv => [g.id, lv]))).filter(([id, lv]) => ZOG.get(id) && ZOG.get(id).levels[lv]).slice(0, 4);
   const box = $('lately'); box.hidden = !db.last.length; box.innerHTML = '<h2>Keep playing</h2>';
   for (const [id, lv] of db.last) {
-    const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? 'Stage ' + numOf(g, lv) : lone(L) ? L.full : `${L.full} ${numOf(g, lv)}`}</span>`;
+    const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : `${L.full} ${numOf(g, lv)}`}</span>`;
     b.onclick = () => { history.pushState({ id }, ''); go(L.stages ? { id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id } : { id, lv }); }; box.append(b); // so that Back goes to the game's own page
   }
 }
@@ -337,7 +338,7 @@ function menu(g) {
   const R = rec(g);
   for (const [lv, L] of Object.entries(g.levels).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
     const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
-    b.innerHTML = `<b>${L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : `${on ? 'Continue' : lone(L) ? 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    b.innerHTML = `<b>${L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`); if (won3(g, lv)) b.firstChild.nextSibling.append(` · ${won3(g, lv)} of ${(num - 1) * 3} stars`);
     if (L.head) { const h = document.createElement('h3'); h.textContent = L.head; $('levels').append(h); }
     b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
@@ -381,16 +382,16 @@ function past(g) {
 }
 function map(g, lv, tab) {
   const R = rec(g), at = numOf(g, lv), S = R.stars = R.stars || {}, wallet = () => g.coin + (R.bones || 0);
-  $('mapname').textContent = g.levels[lv].name; $('wallet').innerHTML = wallet(); $('wallet').title = g.coins;
+  const L = g.levels[lv], pages = Object.keys(g.shops || {}); $('mapname').textContent = L.name; $('wallet').innerHTML = pages.length ? wallet() : ''; $('wallet').title = g.coins || '';
   $('tabs').innerHTML = ''; const box = $('stages'), spend = () => { save(); $('wallet').innerHTML = wallet(); };
-  for (const t of ['Stages', ...Object.keys(g.shops)]) { const b = document.createElement('button'); b.textContent = t; b.className = t === tab ? 'on' : ''; b.onclick = () => { history.replaceState({ id: g.id, lv, map: 1, tab: t }, ''); map(g, lv, t); }; $('tabs').append(b); }
-  if (tab !== 'Stages') return g.shops[tab](box, R, spend, golden());
+  if (pages.length) for (const t of ['Stages', ...pages]) { const b = document.createElement('button'); b.textContent = t; b.className = t === tab ? 'on' : ''; b.onclick = () => { history.replaceState({ id: g.id, lv, map: 1, tab: t }, ''); map(g, lv, t); }; $('tabs').append(b); }
+  if (pages.includes(tab)) return g.shops[tab](box, R, spend, golden());
   box.innerHTML = '';
-  for (let c = Math.floor((at - 1) / 10); c >= 0; c--) {
+  const boss = n => !L.last && n % 10 === 0; for (let c = Math.floor((Math.min(at, L.last || at) - 1) / 10); c >= 0; c--) {
     const h = document.createElement('h2'), row = document.createElement('div'); let sum = 0; row.className = 'land';
     for (let n = c * 10 + 1; n <= c * 10 + 10; n++) {
       const b = document.createElement('button'), k = S[n] || 0; sum += k;
-      b.className = (n === at ? 'at' : '') + (n % 10 ? '' : ' boss'); b.disabled = n > at; b.innerHTML = `<b>${n}</b>${n % 10 ? '' : '<small>Boss</small>'}${n < at ? stars(k, 14) : n === at ? '<em>Play</em>' : ''}`; b.setAttribute('aria-label', `Stage ${n}`);
+      b.className = (n === at ? 'at' : '') + (boss(n) ? ' boss' : ''); b.disabled = n > at + (L.ahead || 0); b.innerHTML = `<b>${n}</b>${boss(n) ? '<small>Boss</small>' : ''}${n < at ? stars(k, 14) : n === at ? '<em>Play</em>' : ''}`; b.setAttribute('aria-label', `Stage ${n}`);
       b.onclick = () => go({ id: g.id, lv, n }); row.append(b);
     }
     h.innerHTML = `${g.land(c)} <small>${sum} of 30 stars</small>`; box.append(h, row);
@@ -506,13 +507,13 @@ function finishDaily(good) {
 /** A finished stage: stars, pay, and on to the next. */
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
-  ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = null; delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; let got = 3;
-  if (good) { R.stars = R.stars || {}; got = g.stars(p, s); const pay = ZOG.reward(R, num, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)} ${pay} ${g.coins} earned.</p></div>`; }
+  ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = null; delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; let got = 3; const over = num === g.levels[lv].last;
+  if (good) { R.stars = R.stars || {}; got = g.stars(p, s); const pay = g.shops ? ` ${ZOG.reward(R, num, got)} ${g.coins} earned.` : ''; if (!g.shops) R.stars[num] = Math.max(R.stars[num] || 0, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)}${pay}</p></div>`; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${good ? 'Next stage' : 'Try again'}</button>${good && got < 3 ? AGAIN : ''}<button class="text" id="shop">${Object.keys(g.shops)[0]}</button></div>`;
-  $('next').onclick = () => onto(g, lv, good ? num + 1 : num); redo(g, lv, num);
-  $('shop').onclick = () => { wantTab = Object.keys(g.shops)[0]; history.back(); }; // the map is always the page before
-  board(g, lv);
+  $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${!good ? 'Try again' : over ? 'Back to the map' : 'Next stage'}</button>${good && got < 3 ? AGAIN : ''}${g.shops ? `<button class="text" id="shop">${Object.keys(g.shops)[0]}</button>` : ''}</div>`;
+  $('next').onclick = () => good && over ? history.back() : onto(g, lv, good ? num + 1 : num); redo(g, lv, num);
+  if (g.shops) $('shop').onclick = () => { wantTab = Object.keys(g.shops)[0]; history.back(); }; // the map is always the page before
+  if (!over) board(g, lv);
 }
 const AGAIN = '<button class="text" id="again">Again for 3 stars</button>', redo = (g, lv, num) => { if ($('again')) $('again').onclick = () => onto(g, lv, num); };
 /** Go on to another board of the same level. */
