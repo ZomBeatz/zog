@@ -33,7 +33,7 @@ var ZOG = (function () {
     let t = Date.now();
     // Hand control back regularly so the screen never freezes.
     const nap = ms => new Promise(f => setTimeout(f, ms));
-    const wait = () => later && (later() || performance.now() - lively < 250); // boards nobody is waiting for are left alone while a game is moving, so it stays smooth
+    const wait = () => { const q = later && later(); return q || q === null && performance.now() - lively < 250; }; // boards nobody is waiting for are left alone while a game is moving, so it stays smooth
     const breathe = async () => { if (Date.now() - t > 24 || wait()) { await turn(); while (wait()) await nap(50); t = Date.now(); } };
     for (let tries = 1; ; tries++) {
       const p = await g.make(r, level, breathe, num);
