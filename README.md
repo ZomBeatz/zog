@@ -33,6 +33,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Breadroll:** a loaf, one square wide and two long, tumbles across the kitchen and has to land standing in the toaster. Mind the crackers, the butter buttons, the jam lids, and the bread knife
 - **Snipmunk:** an acorn hangs from ropes, and a hungry chipmunk waits below. Snip, swing, bounce and float it into those cheeks, with three berries to grab on the way. A hundred levels in ten places, and quick ones that never run out
 - **Souperball:** dinner hangs from strings of sausages. Snip them so every bit of food rolls into the soup of its own color, past jelly, belts, trapdoors, and toasters. Seventy picked kitchens in seven places, plus endless new ones from Easy to Master
+- **Congaroo:** a conga line dances straight for the cake. A kangaroo tosses party guests out of its pouch: get three alike together and they go home, and one group can set off the next. Sixty parties in six places, Easy to Master, an endless night, and a line that stands still while you count your tosses
 - **Gulptown:** steer a hungry hole that swallows whole towns and its rivals, on an endless tour with bosses and upgrades
 - **Hordeline:** an endless zombie march, with bosses, towers and upgrades
 - **Pollyback:** dual n-back memory training with a parrot in a sunny hotel
