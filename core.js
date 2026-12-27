@@ -149,7 +149,9 @@ var ZOG = (function () {
   /** A canvas that fills the board. paint(c, scale) draws in board units, and runs again whenever the size changes. fine = the most pixels per point: less is quicker when everything moves. */
   function sketch(G, w, h, paint, fine = 3) {
     G.el.innerHTML = '<canvas style="width:100%;height:100%;display:block;border-radius:12px"></canvas>'; const cv = G.el.firstChild, c = cv.getContext('2d');
-    const go = () => { const d = Math.min(fine, window.devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; paint(c, W / w); };
+    // When a phone can't keep up while things are moving, the picture gets a little less sharp. If that doesn't help (some phones just show fewer pictures to save power), it goes back to sharp and stays there.
+    let sharp = 1, last = 0, n = 0, sum = 0, was = 0, fixed = false; const pace = () => { const t = performance.now(), gap = t - last; last = t; if (fixed || gap < 4 || gap > 150) return; sum += gap; if (++n < 45) return; const usual = sum / n; n = sum = 0; if (was && usual > was * .92) { sharp /= .78; fixed = true; } else if (usual > 23) { was = usual; sharp *= .78; if (sharp < .4) fixed = true; } else fixed = !!was; };
+    const go = () => { pace(); const most = window.devicePixelRatio || 1, d = Math.max(Math.min(1, most), Math.min(fine, most) * sharp), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; paint(c, W / w); };
     new ResizeObserver(go).observe(cv); return go;
   }
   /* Pictures as lists of [color, path], for both canvas and SVG. */
