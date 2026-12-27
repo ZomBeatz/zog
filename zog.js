@@ -176,6 +176,16 @@ async function unpack(code) {
     if (sure !== code && ZOG.games.some(tried)) { sure = code; return say('This replaces the progress you have on this device. Tap Load it again to go ahead.'); }
     db = D; save(); history.replaceState(null, ''); location.reload();
   };
+  /* The website has a new address, and a browser keeps saves apart for each address. So the old one shows the way as soon as the new one answers, and sends the progress along in the link. */
+  const OLD = 'zombeatz.github.io', NEW = 'https://zog.zombeatzmedia.com/', sent = location.hash.match(/^#(ZOG[01]\..+)/);
+  if (location.hostname === OLD) {
+    const look = async () => { if (!$('newhome').hidden || document.hidden) return; try { const r = await fetch(NEW + 'manifest.webmanifest', { cache: 'no-store' }); $('newhome').hidden = !r.ok || (await r.json()).short_name !== 'ZOG'; } catch (e) { /* not there yet, or no connection */ } }; look(); document.addEventListener('visibilitychange', look);
+    $('newhome').onclick = async () => { location.href = NEW + '#' + await pack(); };
+  }
+  ZOG.arrive = async () => { // progress that came along in the link
+    if (!sent) return; let D; history.replaceState(null, '', location.pathname); try { D = await unpack(decodeURIComponent(sent[1])); } catch (e) { return; }
+    if (!ZOG.games.some(tried)) { db = D; save(); return location.reload(); } go({ keep: 1 }); $('code').value = sure = sent[1]; say('This is your progress from the old address. It replaces the progress you have here. Tap Load it to go ahead.');
+  };
 }
 
 /* ---------- Moving between screens ---------- */
@@ -537,6 +547,6 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (G && G.g.rest && opt(G.g, 'rest')) pause(); } else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
 if (window.__test) window.__test(() => G);
 
-history.replaceState(null, '');
-show(null);
+if (!/^#ZOG[01]\./.test(location.hash)) history.replaceState(null, '');
+show(null); ZOG.arrive();
 }
