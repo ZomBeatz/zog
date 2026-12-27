@@ -243,7 +243,9 @@ function lately() {
     b.onclick = () => { history.pushState({ id }, ''); go(L.stages ? { id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id } : { id, lv }); }; box.append(b); // so that Back goes to the game's own page
   }
 }
+let newer = false; // a newer version is on the device and only needs opening
 function hub() {
+  if (newer && !query) return location.reload();
   todayCard(); lately();
   const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...Object.keys(KINDS)].map(k => `<button data-k="${k}" aria-pressed="${k === kind && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
   $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; seek(false); }; }); $('seek').onclick = () => seek($('find').hidden);
@@ -631,6 +633,27 @@ setInterval(() => {
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); if (G && G.g.rest && opt(G.g, 'rest')) pause(); } else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
 if (window.__test) window.__test(() => G);
+
+/* ---------- Newer versions ---------- */
+/* The website saves itself on the device, and a phone may keep it open for days. So it looks for a newer version whenever you come back to it, gets that in the background, and moves over once you're at the home screen. Games are never cut short. */
+{
+  const web = /^http/.test(location.protocol), sw = web && navigator.serviceWorker, line = $('version'), V = line.dataset.v, had = sw && !!sw.controller; let asked = Date.now(); // opening the page already looks once
+  const tell = t => { line.textContent = `ZOG ${V}${t ? ` · ${t}` : ''}`; }, move = () => { if (newer && !$('hub').hidden && !query && (document.hidden || Date.now() - touched > 1200)) location.reload(); };
+  const look = async mine => {
+    if (!sw || !mine && (document.hidden || Date.now() - asked < 3e5)) return; asked = Date.now(); if (mine) tell('Looking...');
+    try {
+      const reg = await sw.getRegistration(); if (!reg) throw 0; await reg.update(); const next = reg.installing || reg.waiting; if (mine) tell(next ? 'Getting the new version...' : 'This is the newest version');
+      if (next) next.addEventListener('statechange', () => { if (next.state === 'redundant') { asked = 0; tell('That didn\'t work. Try again'); } });
+    } catch (e) { asked = 0; if (mine) tell('No connection. Try again'); }
+  };
+  if (sw) {
+    sw.addEventListener('controllerchange', () => { if (!had || newer) return; newer = true; tell('Opening the new version...'); move(); setInterval(move, 500); });
+    sw.addEventListener('message', e => { if (e.data === 'new version' && e.ports[0]) e.ports[0].postMessage('ok'); }); if (sw.startMessages) sw.startMessages();
+    for (const t of ['visibilitychange', 'online']) (t === 'online' ? window : document).addEventListener(t, () => look()); setInterval(look, 6e5);
+  }
+  tell(web ? 'Check for updates' : ''); line.disabled = !web; line.onclick = () => newer || !sw ? location.reload() : look(true);
+  if (db.v !== V) { if (ZOG.games.some(tried)) { const n = $('toast'); n.textContent = `You now have ZOG ${V}`; n.hidden = false; setTimeout(() => { n.hidden = true; }, 5000); } db.v = V; save(); }
+}
 
 if (!/^#ZOG[01]\./.test(location.hash)) history.replaceState(null, '');
 hush(); show(null); ZOG.arrive();

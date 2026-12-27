@@ -18,6 +18,8 @@ jobs:
       signed: ${{ steps.build.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
+      - name: Will phones notice this change?
+        run: python3 android/stamp.py --check
       - name: Build
         id: build
         env:

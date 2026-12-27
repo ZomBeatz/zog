@@ -67,6 +67,6 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Snowvolley:** penguins throw snowballs at gates, barrels and snowmen
 - **Dinomerge:** merge matching dinosaurs into bigger ones to hold off the robots, for a set number of waves or endlessly
 
-On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that.
+On iPhone or iPad, open the demo in Safari, tap Share, then **Add to Home Screen**. Open it once while online and it works offline after that. New versions arrive by themselves whenever you open it with a connection. To look for one right away, tap the version number at the bottom of the home screen.
 
 Inspired by the idea of [Simon Tatham's Portable Puzzle Collection](https://www.chiark.greenend.org.uk/~sgtatham/puzzles/). The code and art here are original. Accepted words come from [SCOWL](http://wordlist.aspell.net/); see WORDS-LICENSE.txt.
