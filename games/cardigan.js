@@ -177,8 +177,8 @@ const front = (word, x = CW, h = LOW) => { const y = head(h), z = fitted(word, x
 /** A topic's name in a box w wide and h high. A long one goes on two lines, split where the longer line is shortest, if that makes it bigger. */
 function titled(name, fill, w, h, most) {
   const W = name.split(' '), wide = L => Math.max(...L.map(ZOG.girth)), one = +fitted(name, w, most), text = (t, y, z) => `<text x="${w / 2}" y="${y.toFixed(3)}" font-size="${z}" fill="${fill}">${t}</text>`;
-  const cut = one < most * .8 && W.length > 1 && range(W.length - 1).map(i => [W.slice(0, i + 1).join(' '), W.slice(i + 1).join(' ')]).sort((a, b) => wide(a) - wide(b))[0], z = cut ? Math.min(h * .47, ...cut.map(l => +fitted(l, w, most))) : 0;
-  return z > one * 1.05 ? text(cut[0], h / 2 - z * .1, z) + text(cut[1], h / 2 + z * .86, z) : text(name, h / 2 + one * .36, one);
+  const cut = one < most * .8 && W.length > 1 && range(W.length - 1).map(i => [W.slice(0, i + 1).join(' '), W.slice(i + 1).join(' ')]).sort((a, b) => wide(a) - wide(b))[0], z = cut ? Math.min(h * .45, ...cut.map(l => +fitted(l, w, most))) : 0;
+  return z > one * 1.05 ? text(cut[0], h / 2 - z * .13, z) + text(cut[1], h / 2 + z * .82, z) : text(name, h / 2 + one * .36, one);
 }
 const label = (name, t, sub, h = LOW) => `<rect width="${CW}" height="${h}" rx=".13" fill="${HUES[t % 12]}" stroke="#4a3a2a" stroke-width=".04"/><g transform="translate(.12 .03)">${titled(name, ink(t), CW - .24, head(h) - .04, h > LOW ? .5 : .44)}</g><path d="M.16 ${head(h)}H${CW - .16}" stroke="${ink(t)}" stroke-width=".04" opacity=".5"/><text x="${CW / 2}" y="${head(h) + (h - head(h)) / 2 + .1}" font-size=".34" font-weight="600" fill="${ink(t)}">${sub}</text>`;
 
