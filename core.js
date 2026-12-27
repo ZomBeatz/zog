@@ -32,7 +32,9 @@ var ZOG = (function () {
     const r = rng(seedFor(g, level, num));
     let t = Date.now();
     // Hand control back regularly so the screen never freezes.
-    const breathe = async () => { if (Date.now() - t > 24) { await turn(); while (later && later()) await new Promise(f => setTimeout(f, 40)); t = Date.now(); } };
+    const nap = ms => new Promise(f => setTimeout(f, ms));
+    const wait = () => later && (later() || performance.now() - lively < 250); // boards nobody is waiting for are left alone while a game is moving, so it stays smooth
+    const breathe = async () => { if (Date.now() - t > 24 || wait()) { await turn(); while (wait()) await nap(50); t = Date.now(); } };
     for (let tries = 1; ; tries++) {
       const p = await g.make(r, level, breathe, num);
       if (p && ('num' in p || 'tries' in p || 'rev' in p)) throw Error(g.id + ' uses a reserved name');
@@ -89,10 +91,11 @@ var ZOG = (function () {
     (function loop(now) {
       if (!G.el.contains(node)) return; requestAnimationFrame(loop); // stops once another screen takes over
       if (!G.alive()) { o.going = false; return; } if (o.going && last && now - last > 1500) { o.going = false; paused(); }
-      const on = o.going && !G.won; let dt = last ? Math.min(.1, (on ? steady(now - last) : now - last) / 1000) : 0; last = now; if (on) { if (first) { first = false; dt = 1 / 120; } o.n = dt * 60; step(dt); o.n = 0; } // begins halfway between two ticks, so a hair more or less never matters
+      const on = o.going && !G.won; let dt = last ? Math.min(.1, (on ? steady(now - last) : now - last) / 1000) : 0; last = now; if (on) { lively = now; if (first) { first = false; dt = 1 / 120; } o.n = dt * 60; step(dt); o.n = 0; ZOG.hear(G); } // begins halfway between two ticks, so a hair more or less never matters
     })(0);
     return o;
   }
+  let lively = -1e4; // when a game last moved
   const RATES = [240, 165, 144, 120, 90, 75, 72, 60, 50, 48, 45, 40, 36, 30, 24, 20];
   /** A band across the board: "Tap to start". */
   const veil = (w, y, title, sub, back, text, dim) => `<rect y="${y}" width="${w}" height="2.6" fill="${back}" opacity=".88"/><text x="${w / 2}" y="${y + 1.22}" font-size=".95" font-weight="800" text-anchor="middle" fill="${text}">${title}</text><text x="${w / 2}" y="${y + 2.05}" font-size=".58" font-weight="600" text-anchor="middle" fill="${dim}">${sub}</text>`;
@@ -158,11 +161,12 @@ var ZOG = (function () {
     q.drops = drops; return q;
   }
   /** A canvas that fills the board. paint(c, scale) draws in board units, and runs again whenever the size changes. fine = the most pixels per point: less is quicker when everything moves. */
+  const SHARP = {}; // how sharp each game was drawn last, so the next board starts out right
   function sketch(G, w, h, paint, fine = 3) {
     G.el.innerHTML = '<canvas style="width:100%;height:100%;display:block;border-radius:12px"></canvas>'; const cv = G.el.firstChild, c = cv.getContext('2d');
     // When a phone can't keep up while things are moving, the picture gets a little less sharp. If that doesn't help (some phones just show fewer pictures to save power), it goes back to sharp and stays there.
-    let sharp = 1, last = 0, n = 0, sum = 0, was = 0, fixed = false; const pace = () => { const t = performance.now(), gap = t - last; last = t; if (fixed || gap < 4 || gap > 150) return; sum += gap; if (++n < 45) return; const usual = sum / n; n = sum = 0; if (was && usual > was * .92) { sharp /= .78; fixed = true; } else if (usual > 23) { was = usual; sharp *= .78; if (sharp < .4) fixed = true; } else fixed = !!was; };
-    const go = () => { pace(); const most = window.devicePixelRatio || 1, d = Math.max(Math.min(1, most), Math.min(fine, most) * sharp), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; forget(); } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; c.dense = d >= 2; beat++; paint(c, W / w); };
+    const K = SHARP[G.g.id] = SHARP[G.g.id] && Date.now() - SHARP[G.g.id].at < 6e5 ? SHARP[G.g.id] : { sharp: 1, was: 0, fixed: false }; let last = 0, n = 0, sum = 0; const pace = () => { const t = performance.now(), gap = t - last; last = t; if (K.fixed || gap < 4 || gap > 150) return; sum += gap; if (++n < 30) return; const usual = sum / n; n = sum = 0; K.at = Date.now(); if (K.was && usual > K.was * .92) { K.sharp /= .78; K.fixed = true; } else if (usual > 23) { K.was = usual; K.sharp *= .78; if (K.sharp < .4) K.fixed = true; } else K.fixed = !!K.was; };
+    const go = () => { pace(); const most = window.devicePixelRatio || 1, d = Math.max(Math.min(1, most), Math.min(fine, most) * K.sharp), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; forget(); } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; c.dense = d >= 2; beat++; lively = performance.now(); paint(c, W / w); };
     new ResizeObserver(go).observe(cv); return go;
   }
   /* Pictures as lists of [color, path], for both canvas and SVG. */
@@ -316,6 +320,6 @@ var ZOG = (function () {
   })();
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
   function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
-  return { sudoku, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { sudoku, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

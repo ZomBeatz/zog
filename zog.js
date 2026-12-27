@@ -47,7 +47,7 @@ const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.leng
 /** Where a half-played board is kept. Daily puzzles have one place for each day. */
 const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : lv;
 /** Levels you play for a best score go on as long as you can, so counting them means nothing. */
-const lone = L => !!(L.solo || L.best && !L.stages);
+const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 for (const g of ZOG.games) if (g.adopt && db.g[g.id]) try { g.adopt(db.g[g.id]); } catch (e) { /* leave the old save as it is */ }
@@ -192,7 +192,7 @@ async function unpack(code) {
 /* ---------- Moving between screens ---------- */
 let nav = 0, G = null, wantTab = null, hubY = 0;
 history.scrollRestoration = 'manual';
-const PAGES = ['hub', 'daily', 'keep', 'menu', 'map', 'help', 'play'];
+const PAGES = ['hub', 'daily', 'keep', 'stats', 'menu', 'map', 'help', 'play'];
 const ROOT = { bg: '#17151f', rise: '#25212f', line: '#3b3548', text: '#f1ede2', dim: '#aca4bd', hot: '#b4e04a', ink: '#17151f' };
 function theme(t) {
   for (const k in t) document.documentElement.style.setProperty('--' + k, t[k]);
@@ -204,12 +204,13 @@ function theme(t) {
 const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
   if (!$('hub').hidden) hubY = scrollY;
-  store(); G = null; nav++; bright(false); $('wait').hidden = true;
-  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
+  leave(); G = null; nav++; bright(false); $('wait').hidden = true;
+  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.stats ? 'stats' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
   if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') hub();
   if (page === 'daily') dailyPage();
+  if (page === 'stats') statsPage();
   if (page === 'menu') menu(g);
   if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
   if (page === 'help') { $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
@@ -229,7 +230,7 @@ const KINDS = {
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
-let kind = 'All';
+let kind = 'All', query = '';
 /** The last few games played, and the level each was left on. */
 function lately() {
   db.last = (db.last || ZOG.games.flatMap(g => Object.keys(g.levels).filter(lv => live(g, lv)).slice(0, 1).map(lv => [g.id, lv]))).filter(([id, lv]) => ZOG.get(id) && ZOG.get(id).levels[lv]).slice(0, 4);
@@ -241,17 +242,79 @@ function lately() {
 }
 function hub() {
   todayCard(); lately();
-  const unseen = FRESH.filter(id => !tried(ZOG.get(id))); $('kinds').innerHTML = ['All', 'New', ...Object.keys(KINDS)].map(k => `<button data-k="${k}" aria-pressed="${k === kind}">${k}${k === 'New' && unseen.length ? `<i aria-label="${unseen.length} not played yet">${unseen.length}</i>` : ''}</button>`).join('');
-  [...$('kinds').children].forEach(b => { b.onclick = () => { kind = b.dataset.k; hub(); }; });
-  const some = kind !== 'All' && kind !== 'New' && KINDS[kind].split(' '); $('tiles').innerHTML = '';
-  for (const g of kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games) {
+  const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...Object.keys(KINDS)].map(k => `<button data-k="${k}" aria-pressed="${k === kind && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
+  $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; seek(false); }; }); $('seek').onclick = () => seek($('find').hidden);
+  tiles();
+}
+const unseen = () => FRESH.filter(id => !tried(ZOG.get(id)));
+/** The games on the home screen: one kind of them, or whatever fits the words in the search box. Favorites come first. */
+function tiles() {
+  const fresh = unseen(), some = kind !== 'All' && kind !== 'New' && KINDS[kind].split(' '), L = query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games, top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
+  $('tiles').innerHTML = ''; $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
+  for (const g of [...top, ...L.filter(g => !top.includes(g))]) {
     const b = document.createElement('button');
     b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
-    b.innerHTML = `${unseen.includes(g.id) ? '<em>New</em>' : ''}${art(g)}<span>${g.name}<small>${Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
+    b.innerHTML = `${fresh.includes(g.id) ? '<em>New</em>' : ''}${liked().includes(g.id) ? `<svg class="liked" viewBox="0 0 20 20" role="img" aria-label="Favorite"><path d="${STAR}"/></svg>` : ''}${art(g)}<span>${g.name}<small>${Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
     b.onclick = () => go({ id: g.id });
     $('tiles').append(b);
   }
 }
+/* ---------- Favorites, and the search box ---------- */
+const liked = () => (Array.isArray(db.fav) ? db.fav : []).filter(id => ZOG.get(id));
+const STARRED = on => `<svg viewBox="0 0 20 20"><path d="${STAR}" class="${on ? 'on' : ''}"/></svg>`;
+function like(g) {
+  const b = $('like'), put = () => { const on = liked().includes(g.id); b.innerHTML = STARRED(on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Favorite. Tap to take it off the top' : 'Make it a favorite, so it stays at the top'); }; put();
+  b.onclick = () => { const L = liked(), on = !L.includes(g.id); db.fav = on ? [...L, g.id] : L.filter(id => id !== g.id); save(); put(); if (on) ZOG.noise('pip'); };
+}
+const GLASS = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>';
+/* What else people might call these games. Their names, kinds and level names are looked through too. */
+const ALSO = {
+  emberlot: 'fire star', numbskull: 'numbers', tallymark: 'numbers sums', marshwalk: 'bridges islands', foglight: 'light bulbs', rootwork: 'pipes plumbing water flowers', molehush: 'mines minesweeper bombs', vaultword: 'letters five', alphabroth: 'letters crossword anagram', skyspell: 'letters', stitchery: 'nonogram embroidery sewing', tombstack: 'klondike patience', suitcase: 'patience solitaire', wordkin: 'categories connect', cardigan: 'word cards patience',
+  slimeslide: 'numbers double tiles', gravegulp: 'black hole city', hordeline: 'zombies war strategy', hauntback: 'memory parrot', batwatch: 'memory fish', belltoll: 'memory music repeat', brewswitch: 'sorting reaction', nogginfair: 'brain tests memory reaction iq', crumbguard: 'tower defense plants zombies bugs', bobblebrawl: 'gun fight shooting', fizzbluff: 'roulette soda dare', wafflock: 'blocks shapes', toadstool: 'frogs sort water bottles', bumpiter: 'planets space jar', shellmates: 'mahjong pairs', bubblyak: 'bubbles balls', benchfeud: 'checkers four in a row dots and boxes board', screwloose: 'nuts bolts screws',
+  tugpin: 'pins lava gold', knightsum: 'tower dragon', quackrush: 'ducks gates math', dampduke: 'match three king emperor water', fixflop: 'tools house', finmunch: 'fish shark', honkout: 'cars parking', digsplash: 'sand water', snowvolley: 'penguins snow', dinomerge: 'dinosaurs robots', quillpop: 'bubbles balloons hedgehog', tailspin: 'cube arrows mice cat 3d', llamaslam: 'pinata punch hit', pocketopus: 'billiards snooker eight ball nine ball cue', breadroll: 'block bridge toast', armadodge: 'maze armadillo', flapjackal: 'bird flying flappy wings pancakes',
+  routerunner: 'dino offline endless running', javalanche: 'bricks paddle coffee', snipmunk: 'rope cut acorn physics', souperball: 'balls chains soup physics', hippocopter: 'flying launch', flingdom: 'castle crabs throw', slothquake: 'temple running', cabbage: 'taxi driving car', tumbledye: 'dice cube paint'
+}, plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f']/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+/** How many slips of the finger set two words apart: a letter too many, one missing, one wrong, or two the wrong way around. */
+const slips = (a, b) => { let up = [], row = b.split('').reduce((L, c, i) => [...L, i + 1], [0]); for (let i = 1; i <= a.length; i++) { const now = [i]; for (let k = 1; k <= b.length; k++) now[k] = Math.min(row[k] + 1, now[k - 1] + 1, row[k - 1] + (a[i - 1] !== b[k - 1]), i > 1 && k > 1 && a[i - 1] === b[k - 2] && a[i - 2] === b[k - 1] ? up[k - 2] + 1 : 99); up = row; row = now; } return row[b.length]; };
+/** The games that fit what was typed, the closest first. A slip of the finger is only looked past when nothing fits as it's spelled. */
+function find(q) {
+  const Q = plain(q); if (!Q.length) return ZOG.games; const rows = ZOG.games.map(g => ({ g, name: plain(g.name + ' ' + g.name.replace(/ /g, '')), kind: plain([g.kind, ALSO[g.id] || '', ...Object.keys(KINDS).filter(k => KINDS[k].split(' ').includes(g.id))].join(' ')), rest: plain([g.goal, ...Object.values(g.levels).map(L => `${L.full} ${L.head || ''}`)].join(' ')) }));
+  for (const fits of [(w, t) => w.startsWith(t), (w, t) => t.length > 2 && w.includes(t), (w, t) => t.length > 3 && Math.min(slips(w, t), w.length > t.length ? slips(w.slice(0, t.length), t) : 9) <= (t.length > 6 ? 2 : 1)]) {
+    const S = rows.map(r => [r.g, Q.reduce((n, t) => { const v = r.name.some(w => fits(w, t)) ? 9 : r.kind.some(w => fits(w, t)) ? 3 : r.rest.some(w => fits(w, t)) ? 1 : 0; return n && v ? n + v : 0; }, 1)]).filter(e => e[1]); if (S.length) return S.sort((a, b) => b[1] - a[1]).map(e => e[0]);
+  }
+  return [];
+}
+/** Open or close the search box. */
+function seek(open) { $('find').hidden = !open; $('hub').classList.toggle('seeking', open); if (!open) query = $('word').value = ''; hub(); if (open) { scrollTo(0, 0); $('word').focus(); } }
+$('wipe').innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; $('wipe').onclick = () => seek(false);
+$('word').oninput = () => { const was = !query; query = $('word').value.trim(); if (was !== !query) $('kinds').querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', !query && b.dataset.k === kind)); tiles(); };
+$('word').onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); seek(false); } };
+$('find').onsubmit = e => { e.preventDefault(); const L = query ? find(query) : []; $('word').blur(); if (L.length === 1 || L.length && ZOG.mouse()) go({ id: L[0].id }); };
+
+/* ---------- Sounds on or off, from the home screen or a game's own page ---------- */
+const HUSH = on => `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12.500 19V5l-5 4.500z" fill="currentColor"/>${on ? '<path d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/>' : '<path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>'}</svg>`;
+function hush(flip) { if (flip) { db.mute = !db.mute; save(); } ZOG.sounds(!db.mute, flip); document.querySelectorAll('.hush').forEach(b => { b.innerHTML = HUSH(!db.mute); b.setAttribute('aria-pressed', !db.mute); b.setAttribute('aria-label', 'Sounds'); b.onclick = () => { hush(true); setTimeout(() => ZOG.noise('chime'), 60); }; }); }
+
+/* ---------- Your stats: everything that's been won, in one place ---------- */
+const spent = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 36e3 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 3600).toLocaleString('en-US')} h`;
+/** How many boards of a level have been finished. Endless ones don't count, since they only end when you lose. */
+const doneOf = (g, R, lv) => { const L = g.levels[lv]; return L.daily ? Object.keys(R.days || {}).length : lone(L) ? 0 : Math.max(0, (R.num[lv] || 1) - 1); };
+const record = (g, R, lv) => { const L = g.levels[lv], t = L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R); return t ? t.replace(/^best:? */, '').replace(/^./, c => c.toUpperCase()) : L.stages && starSum(g) ? starSum(g) + ' stars' : R.best[lv] !== undefined && !g.noTime ? time(R.best[lv]) : ''; };
+function statsPage() {
+  const D = daily(), wins = Object.values(D.log).map(solved), n = streak(D), long = Math.max(D.best, n), GS = ZOG.games.filter(tried).map(g => { const R = rec(g), L = Object.keys(g.levels).map(lv => [lv, doneOf(g, R, lv), record(g, R, lv)]).filter(e => e[1] || e[2]); return { g, R, L, n: L.reduce((s, e) => s + e[1], 0) }; }).sort((a, b) => b.n - a.n || (b.R.t || 0) - (a.R.t || 0));
+  const all = GS.reduce((s, e) => s + e.n, 0) + wins.reduce((a, b) => a + b, 0), secs = ZOG.games.reduce((s, g) => s + (rec(g).t || 0), 0), big = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
+  $('sums').innerHTML = big(all.toLocaleString('en-US'), all === 1 ? 'game finished' : 'games finished') + big(`${GS.length}<small> of ${ZOG.games.length}</small>`, 'games tried') + big(secs < 60 ? '0 min' : spent(secs), db.since ? `played since ${DATE(db.since, { month: 'short', day: 'numeric' }).replace(' ', '\u00a0')}` : 'played');
+  $('crowns').innerHTML = `<h2>Daily crowns</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 48)}<b>${wins.filter(v => v === k).length}</b><small>${['', 'Rusty', 'Silver', 'Golden'][k]}</small></span>`).join('')}</div><p>${n ? `You're on a ${days(n)}.` : 'Win a daily trial to start a streak.'}${long > n ? ` Your longest was ${long} ${long === 1 ? 'day' : 'days'}.` : n > 1 ? ' That\'s your longest yet!' : ''}</p>`;
+  $('each').innerHTML = `<h2>Your games</h2>${GS.length ? '' : '<p>Every game you play shows up here, with what you finished and your best times.</p>'}`;
+  for (const { g, R, L, n } of GS) {
+    const d = document.createElement('details'), lead = [n ? `${n.toLocaleString('en-US')} finished` : L.length ? '' : 'Nothing finished yet', R.t >= 60 ? spent(R.t) : ''].filter(Boolean).join(' · ') || L[0][2];
+    const heads = g.levels[L.length ? L[0][0] : Object.keys(g.levels)[0]].solo ? '' : '<th>Finished</th>', solo = !heads;
+    d.innerHTML = `<summary>${art(g)}<span><b>${g.name}</b><small>${lead}</small></span></summary>${L.length ? `<table><tr><th>${solo ? 'Test' : 'Level'}</th>${heads}<th>Best</th></tr>${L.map(([lv, k, best]) => `<tr><td>${g.levels[lv].full}</td>${solo ? '' : `<td>${k || ''}</td>`}<td>${best}</td></tr>`).join('')}</table>` : ''}<button class="text">${n || L.length ? 'Play again' : 'Give it another go'}</button>`;
+    d.querySelector('button').onclick = () => go({ id: g.id }); $('each').append(d);
+  }
+}
+$('tostats').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10" stroke-width="3.500"/></svg>'; $('tostats').onclick = () => go({ stats: 1 });
+
 /** A game's settings, as a list of boxes to tick. */
 function settings(g, box, changed) {
   if (g.looks) {
@@ -267,7 +330,7 @@ function settings(g, box, changed) {
   }
 }
 function menu(g) {
-  $('art').innerHTML = art(g); $('name').textContent = g.name; $('goal').textContent = g.goal;
+  like(g); $('art').innerHTML = art(g); $('name').textContent = g.name; $('goal').textContent = g.goal;
   $('levels').innerHTML = ''; $('opts').innerHTML = ''; $('more').innerHTML = '';
   const R = rec(g);
   for (const [lv, L] of Object.entries(g.levels).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
@@ -362,7 +425,7 @@ function fit() {
 new ResizeObserver(fit).observe($('stage'));
 
 function draw() {
-  const { g, p, s, hint } = G, note = $('note');
+  const { g, p, s, hint } = G, note = $('note'); ZOG.hear(G);
   G.view.draw();
   $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
@@ -406,19 +469,22 @@ function store() {
   if (!G.D) rec(G.g).games[slot(G.g, G.lv, G.p.num)] = now; else if (G.D.day === G.day) G.D.games[G.d] = now;
   save();
 }
+const leave = () => { store(); if (G) save(); }; // the time spent on a game is kept even when its board isn't
 /** Remember this position for Undo. */
-function snap() { G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.hist.shift(); G.hint = null; }
-function commit(fn) { if (G.won) return; snap(); fn(G.s); after(); }
+let moved = false; // for the sound of a move
+function snap() { moved = true; G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.hist.shift(); G.hint = null; }
+function commit(fn) { if (G.won) return; snap(); const s = G.s; fn(s); if (G.s !== s) moved = false; after(); }
 function after() {
-  if (G.hist.length && G.hist[G.hist.length - 1] === JSON.stringify(G.s)) G.hist.pop();
+  if (G.hist.length && G.hist[G.hist.length - 1] === JSON.stringify(G.s)) { G.hist.pop(); moved = false; } ZOG.hear(G, moved); moved = false;
   if (G.g.won(G.p, G.s)) return finish(true);
   if (G.g.lost && G.g.lost(G.p, G.s)) return finish(false);
   store(); draw();
 }
 function redraw() { draw(); }
+const got3 = (L, d) => L.every((v, i) => i === d || v !== null && v >= 0); // the last of three
 function finishDaily(good) {
   const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && (g.arcade || g.retry || g.trial); // battles and games of chance can be tried again until they're won
-  ended = Date.now(); G.won = true; G.hint = null; if (L[d] === null && !again) L[d] = good ? G.secs : -1;
+  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = null; if (L[d] === null && !again) L[d] = good ? G.secs : -1;
   if (D.day === day) delete D.games[d];
   const n = streak(D), got = solved(L); D.best = Math.max(D.best, n); save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
@@ -428,7 +494,7 @@ function finishDaily(good) {
 /** A finished stage: stars, pay, and on to the next. */
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
-  ended = Date.now(); G.won = true; G.hint = null; delete R.games[slot(g, lv, G.p.num)];
+  ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = null; delete R.games[slot(g, lv, G.p.num)];
   if (good) { R.stars = R.stars || {}; const got = g.stars(p, s), pay = ZOG.reward(R, num, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)} ${pay} ${g.coins} earned.</p></div>`; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${good ? 'Next stage' : 'Try again'}</button><button class="text" id="shop">${Object.keys(g.shops)[0]}</button></div>`;
@@ -441,7 +507,7 @@ function finish(good) {
   if (G.D) return finishDaily(good);
   if (G.stage) return finishStage(good);
   const { g, lv } = G, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old);
-  ended = Date.now(); G.won = true; G.hint = null;
+  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = null;
   if (best) R.best[lv] = G.secs;
   if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily) R.num[lv] = G.p.num + 1; // retry: a lost puzzle can be tried again
   if (good && g.levels[lv].daily) (R.days = R.days || {})[G.p.num] = Math.max(1, G.secs);
@@ -516,23 +582,24 @@ $('board').oncontextmenu = e => e.preventDefault();
 const calm = e => { if (e.cancelable) e.preventDefault(); };
 $('board').addEventListener('touchstart', e => e.target.addEventListener('touchmove', calm, { passive: false }), { passive: true }); $('board').addEventListener('touchmove', calm, { passive: false });
 /* Two quick taps make some browsers zoom in, and the board can't be pinched to get back out. So the second one is stopped here, again on the very piece being touched. Buttons keep their quick taps, and the style sheet stops them zooming. */
-let tapped = -1e4; const again = e => { const gap = e.timeStamp - tapped; if (gap > 0 && gap < 500 && e.cancelable && !e.target.closest('button,a,input,label')) e.preventDefault(); tapped = e.timeStamp; };
+let tapped = -1e4; const again = e => { const gap = e.timeStamp - tapped; if (gap > 0 && gap < 500 && e.cancelable && !e.target.closest('button,a,input,label,summary')) e.preventDefault(); tapped = e.timeStamp; };
 document.addEventListener('touchstart', e => e.target.addEventListener('touchend', again, { passive: false }), { passive: true });
 /* ---------- On a computer: keys and a mouse ---------- */
 const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, LIKE = { a: 'ArrowLeft', d: 'ArrowRight', w: 'ArrowUp', s: 'ArrowDown' }, pressed = new Set();
 const steer = () => { if (G && !G.won && G.view.steer) { let x = 0, y = 0; for (const k of pressed) { x += DIRS[k][0]; y += DIRS[k][1]; } G.view.steer(x, y); } }, click = id => { const b = $(id); if (!b || !b.offsetParent || b.disabled) return false; b.click(); return true; };
 /** What a rules page says about keys, for people on a computer. */
-const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
+const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>M</b> turns the sounds on or off', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
 /** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
 const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k); };
 const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
 const freeKey = k => { // keys that work in every game
   const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > 600 && click('next');
-  return low === 'h' ? click('hint') : low === 'u' ? click('undo') : low === 'r' ? click('clear') : false;
+  return low === 'h' ? click('hint') : low === 'u' ? click('undo') : low === 'r' ? click('clear') : low === 'm' ? (hush(true), true) : false;
 };
 document.onkeydown = e => {
   if (typing() || e.altKey) return; if (e.ctrlKey || e.metaKey) { if (G && !G.rest && e.key.toLowerCase() === 'z' && click('undo')) e.preventDefault(); return; }
   if (e.key === 'Escape') { if (!$('hub').hidden) return; e.preventDefault(); if (G && G.hint) { G.hint = null; draw(); } else history.back(); return; }
+  if (e.key === '/' && !$('hub').hidden) { e.preventDefault(); return seek(true); }
   if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()];
   if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
 };
@@ -543,11 +610,12 @@ document.addEventListener('click', e => { const b = e.detail && e.target.closest
 
 setInterval(() => {
   if (G && G.g.rest && opt(G.g, 'rest') && Date.now() - touched > IDLE) pause();
+  if (G && !G.rest && !document.hidden && Date.now() - touched < IDLE) { G.rec.t = (G.rec.t || 0) + 1; if (!db.since) db.since = today(); }
   if (G && !G.won && !G.rest && !document.hidden && !G.g.arcade) { G.secs++; $('clock').textContent = clock(); if (G.secs % 5 === 0) store(); }
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { store(); if (G && G.g.rest && opt(G.g, 'rest')) pause(); } else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); if (G && G.g.rest && opt(G.g, 'rest')) pause(); } else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });
 if (window.__test) window.__test(() => G);
 
 if (!/^#ZOG[01]\./.test(location.hash)) history.replaceState(null, '');
-show(null); ZOG.arrive();
+hush(); show(null); ZOG.arrive();
 }

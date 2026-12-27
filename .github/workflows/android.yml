@@ -27,7 +27,11 @@ jobs:
           SIGNER: 44719c96cd740f06afbe89c2de83cf4ce938825a3ec5a6fae99893b5bb13e77d
         run: |
           if [ "$KEY" ]; then
-            export ZOG_KEYSTORE="$RUNNER_TEMP/zog.jks"; base64 -d <<< "$KEY" > "$ZOG_KEYSTORE"
+            # Windows adds a line before and after, and copying can add spaces or line breaks
+            export ZOG_KEYSTORE="$RUNNER_TEMP/zog.jks" ZOG_KEYSTORE_PASSWORD="$(printf %s "$ZOG_KEYSTORE_PASSWORD" | tr -d '\r\n')"
+            { grep -v -e '-----' <<< "$KEY" || true; } | tr -d ' \t\r\n' | base64 -d > "$ZOG_KEYSTORE" || { echo "::error::ZOG_KEYSTORE isn't a key file in base64."; exit 1; }
+            [ "$ZOG_KEYSTORE_PASSWORD" ] || { echo "::error::ZOG_KEYSTORE is saved, but ZOG_KEYSTORE_PASSWORD isn't."; exit 1; }
+            keytool -list -keystore "$ZOG_KEYSTORE" -storepass:env ZOG_KEYSTORE_PASSWORD > /dev/null 2>&1 || { echo "::error::ZOG_KEYSTORE_PASSWORD doesn't open the key in ZOG_KEYSTORE."; exit 1; }
             android/build.sh ZOG.apk | tee built.txt; rm "$ZOG_KEYSTORE"
             grep -q "$SIGNER" built.txt || { echo "::error::This isn't the key ZOG was signed with, so phones would refuse the update."; exit 1; }
             echo signed=yes >> "$GITHUB_OUTPUT"

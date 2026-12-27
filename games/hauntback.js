@@ -103,13 +103,14 @@ const Sound = {
   /** An English voice that's stored on this device, or null. */
   voice() { try { const V = window.speechSynthesis && speechSynthesis.getVoices() || []; return V.find(v => v.localService && v.default && /^en/i.test(v.lang)) || V.find(v => v.localService && /^en[-_]US/i.test(v.lang)) || V.find(v => v.localService && /^en/i.test(v.lang)) || null; } catch (e) { return null; } },
   app: () => window.ZogApp && window.ZogApp.voice ? window.ZogApp.voice() : -1, // 1 ready, 0 still waking up, -1 none
-  talks() { return this.app() === 1 || !!this.voice(); },
+  talks() { return !ZOG.quiet() && (this.app() === 1 || !!this.voice()); },
   /** Phones only allow sound after a tap, so this runs when you start a round. */
   wake() {
     try { const C = window.AudioContext || window.webkitAudioContext; if (C && !this.ctx) this.ctx = new C(); if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); } catch (e) { /* no sound here */ }
     if (this.app() < 0 && this.voice() && !this.ready) { this.ready = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); }
   },
   say(k, talk) {
+    if (ZOG.quiet()) return;
     if (talk && this.app() === 1) return window.ZogApp.say(LETTERS[k]); const v = talk && this.voice();
     if (v) { const u = new SpeechSynthesisUtterance(LETTERS[k]); u.voice = v; u.lang = v.lang; u.rate = .95; this.last = u; if (speechSynthesis.speaking) speechSynthesis.cancel(); return speechSynthesis.speak(u); } // kept in `last`, or some browsers drop it half-said
     if (!this.ctx) return; if (!this.bank[k]) { const a = spooky(k); this.bank[k] = this.ctx.createBuffer(1, a.length, RATE); this.bank[k].getChannelData(0).set(a); }
@@ -167,10 +168,10 @@ ZOG.add({
       const q = Math.max(0, Math.min(1, (i + Math.min(1, s.t / gapOf(p, s))) / total(s))); moon.setAttribute('transform', `translate(${(.7 + q * 8.6).toFixed(2)} ${(2.6 - Math.sin(q * Math.PI) * 1.9).toFixed(2)})`);
       if (k === shown) return; shown = k;
       if (who !== up) { if (up >= 0) { panes[up].setAttribute('fill', '#2b4a66'); whos[up].innerHTML = ''; } up = who; if (up >= 0) { panes[up].setAttribute('fill', '#fff6c9'); whos[up].innerHTML = `<g transform="translate(0 .2) scale(1.1)">${parrot(wear, p.boss)}</g>`; if (!still && whos[up].animate) whos[up].animate([{ transform: 'translate(0,.5px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' }); } }
-      const heard = lit && p.use[1]; sign.setAttribute('fill', heard ? '#ffb52e' : '#2b4a66'); const word = heard && (G.opt('show') || !Sound.ctx && !talk()) ? name(s.seq[1][i]) : '';
+      const heard = lit && p.use[1]; sign.setAttribute('fill', heard ? '#ffb52e' : '#2b4a66'); const word = heard && (G.opt('show') || !talk() && (!Sound.ctx || ZOG.quiet())) ? name(s.seq[1][i]) : '';
       call.innerHTML = word ? `<text x="5" y="${word.length > 1 ? 2.6 : 2.87}" font-size="${word.length > 1 ? 2.1 / Math.max(4, word.length) : 1.2}" font-weight="800" text-anchor="middle" fill="#123238">${word}</text>` : `<g fill="none" stroke="${heard ? '#123238' : '#4aaab6'}" stroke-width=".12" stroke-linecap="round"><path d="M4.72 2.25v.4M5 2.05v.8M5.28 2.25v.4"/></g>`;
       const n = p.train ? 0 : p.candles + s.kit[0]; wax.innerHTML = p.train ? `<text x="5" y="11.9" font-size=".75" font-weight="800" text-anchor="middle" fill="#f2fffb">${s.n} back</text>` : range(n).map(c => `<g transform="translate(${5 + (c - (n - 1) / 2) * Math.min(.95, 9 / n)} 12.15)">${CRACKER(c < s.lit)}</g>`).join('');
-      veil.innerHTML = going || G.won ? '' : `<rect y="5.5" width="${W}" height="2.6" fill="#123238" opacity=".82"/><text x="5" y="6.7" font-size="${i < 0 ? .95 : .8}" font-weight="800" text-anchor="middle" fill="#f2fffb">${i < 0 ? 'Tap to start' : 'Paused. Tap to go on'}</text><text x="5" y="7.55" font-size=".58" font-weight="600" text-anchor="middle" fill="#c4ecec">${s.n} back${p.use[1] ? ' · turn your sound up' : ''}</text>`; buttons();
+      veil.innerHTML = going || G.won ? '' : `<rect y="5.5" width="${W}" height="2.6" fill="#123238" opacity=".82"/><text x="5" y="6.7" font-size="${i < 0 ? .95 : .8}" font-weight="800" text-anchor="middle" fill="#f2fffb">${i < 0 ? 'Tap to start' : 'Paused. Tap to go on'}</text><text x="5" y="7.55" font-size=".58" font-weight="600" text-anchor="middle" fill="#c4ecec">${s.n} back${p.use[1] ? ZOG.quiet() ? ' · read the sign, sounds are off' : ' · turn your sound up' : ''}</text>`; buttons();
     }
     function buttons() {
       const s = G.s; if (G.won) { G.pad.innerHTML = ''; return; }
@@ -181,7 +182,7 @@ ZOG.add({
     function mark(k, t) { tone[k] = t; flash[k] = t === 'good' ? .7 : 1; }
     function begin(e) {
       if (going || G.won || !G.alive()) return; Sound.wake();
-      if (G.opt('talk') && p.use[1] && Sound.app() === 0 && waiting < 15) { if (!waiting || e === 'again') { waiting++; setTimeout(begin, 200, 'again'); } return; } // give the phone's voice up to 3 seconds to wake up
+      if (G.opt('talk') && !ZOG.quiet() && p.use[1] && Sound.app() === 0 && waiting < 15) { if (!waiting || e === 'again') { waiting++; setTimeout(begin, 200, 'again'); } return; } // give the phone's voice up to 3 seconds to wake up
       waiting = 0; talking = !!(G.opt('talk') && Sound.talks()); recap(p, G.s); going = true; last = 0; tone = ['', '']; G.live();
     }
     function hit(k) { if (!going) return begin(); const v = press(p, G.s, k); if (!v) return; mark(k, v > 0 ? 'good' : 'bad'); if (v < 0 && !still && el.animate) el.animate([{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200); end() || G.live(); }

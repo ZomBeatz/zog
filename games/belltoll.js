@@ -40,7 +40,7 @@ async function make(r, level) {
 const TONES = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66], Bell = {
   ctx: null, wake() { try { const C = window.AudioContext || window.webkitAudioContext; if (C && !this.ctx) this.ctx = new C(); if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); } catch (e) { /* no sound here */ } },
   ring(f, long = 1.3, parts = [[1, .2], [2, .11], [2.76, .06], [5.4, .025]]) {
-    const c = this.ctx; if (!c) return; const now = c.currentTime;
+    const c = this.ctx; if (!c || ZOG.quiet()) return; const now = c.currentTime;
     parts.forEach(([m, v], i) => { const o = c.createOscillator(), g = c.createGain(), end = now + long / (1 + i * .7); o.frequency.value = f * m; g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(v, now + .006); g.gain.exponentialRampToValueAtTime(.0004, end); o.connect(g); g.connect(c.destination); o.start(now); o.stop(end); });
   }, thud() { this.ring(98, .35, [[1, .3], [1.5, .15]]); }
 };

@@ -22,7 +22,7 @@ function tick(p, o) {
   return busy || hit;
 }
 const tug = (o, i) => { for (let q = 0; q < o.g.length; q++) if (o.g[q] === 8 + i) o.g[q] = AIR; }, copy = o => ({ g: o.g.slice(), t: 0, gold: o.gold, burnt: o.burnt, wet: o.wet });
-const rest = (p, o, quick) => { for (let n = 0, calm = 0; n < 900 && calm < 3 && !(quick && o.burnt); n++) calm = tick(p, o) ? 0 : calm + 1; return o; };
+const rest = (p, o, quick) => { for (let n = 0, calm = 0; n < 900 && calm < 3 && !(quick && (o.burnt || quick > 1 && o.gold + o.wet)); n++) calm = tick(p, o) ? 0 : calm + 1; return o; };
 const memo = new WeakMap();
 /** How things stand after pulling these pins, one at a time, letting everything settle in between. */
 function after(p, out) {
@@ -30,25 +30,28 @@ function after(p, out) {
   let o; if (!out.length) o = rest(p, { g: cave(p), t: 0, gold: 0, burnt: 0, wet: 0 }); else { o = copy(after(p, out.slice(0, -1))); tug(o, out[out.length - 1]); rest(p, o); } M.set(k, o); return o;
 }
 const good = (p, o) => o.gold >= p.need && !o.burnt, start = () => ({ out: [] }), left = (p, s) => range(p.pins.length).filter(i => !s.out.includes(i));
-/** Shortest way to win from here, and how likely random pulls are to get there. Gives up with null as soon as it finds a win in fewer than `least` pulls. */
-function study(p, out, least = 0) {
-  const seen = new Map(), node = (out, o) => { const k = out.slice().sort().join() + '|' + o.gold + '|' + o.g.join(''); let q = seen.get(k); if (!q) seen.set(k, q = { out, o, end: o.burnt ? { luck: 0, way: null } : good(p, o) ? { luck: 1, way: [] } : null }); return q; };
-  const kids = q => q.kids || (q.kids = left(p, q).map(i => { const z = copy(q.o); tug(z, i); return [i, node([...q.out, i], rest(p, z, true))]; })), root = node(out, after(p, out));
-  let row = new Set([root]); for (let n = 0; n < least; n++) { const more = new Set(); for (const q of row) { if (q.end) { if (q.end.way) return null; continue; } for (const [, z] of kids(q)) more.add(z); } row = more; }
-  const go = q => {
-    if (q.end) return q.end; const L = kids(q); let sum = 0, way = null; for (const [i, z] of L) { const e = go(z); sum += e.luck; if (e.way && (!way || e.way.length + 1 < way.length)) way = [i, ...e.way]; }
+/** Shortest way to win from here, and how likely random pulls are to get there. Gives up with null as soon as it finds a win in fewer than `least` pulls, or when winning turns out likelier than `most`. */
+function study(p, out, least = 0, most = 2, first = after(p, out)) {
+  const seen = new Map(), glitter = o => { let n = o.gold; for (let i = 0; i < o.g.length; i++) if (o.g[i] === GOLD) n++; return n; };
+  const node = (out, o) => { const k = out.slice().sort().join() + '|' + o.gold + '|' + String.fromCharCode.apply(null, o.g); let q = seen.get(k); if (!q) seen.set(k, q = { out, o, end: o.burnt ? { luck: 0, way: null } : good(p, o) ? { luck: 1, way: [] } : glitter(o) < p.need ? { luck: 0, way: null } : null }); return q; }; // too little gold left to win counts as lost
+  const kid = (q, i) => { const z = copy(q.o); tug(z, i); return node([...q.out, i], rest(p, z, 1)); }, root = node(out, first);
+  const early = (q, n) => { if (q.end) return !!q.end.way; if (n < 2) return false; const L = left(p, q); q.kids = q.kids || []; for (let a = 0; a < L.length; a++) { const z = q.kids[a] = q.kids[a] || [L[a], kid(q, L[a])]; if (z[1].end ? z[1].end.way : !z[1].dull && early(z[1], n - 1)) return true; } q.dull = true; return false; }; // is there a win in fewer than n pulls?
+  if (least && early(root, least)) return null;
+  const go = (q, most) => { // most = as much luck as there may be from here
+    if (q.end) return q.end.luck > most ? null : q.end; const L = q.kids && q.dull ? q.kids : left(p, q).map(i => [i]); let sum = 0, way = null;
+    for (const z of L) { const e = go(z[1] = z[1] || kid(q, z[0]), most * L.length - sum + 1e-9); if (!e) return null; sum += e.luck; if (e.way && (!way || e.way.length + 1 < way.length)) way = [z[0], ...e.way]; }
     return q.end = { luck: L.length ? sum / L.length : 0, way };
   };
-  return go(root);
+  return go(root, most);
 }
 const pull = (p, s, i) => { s.out.push(i); }, help = guide((p, s) => study(p, s.out).way, pull, start);
 function make(r, level) {
   const V = LV[level], c = V.c, mid = range(c).map(() => pick(r, [GOLD, WATER, LAVA, WATER, LAVA, GOLD, ICE, AIR])), spots = ZOG.shuffle(r, range(c * 2)).slice(0, V.side[0] + int(r, V.side[1] - V.side[0] + 1));
   const side = spots.map(q => [q >> 1, q & 1, pick(r, [GOLD, WATER, LAVA, WATER, LAVA])]); const [gold, lava, water] = [GOLD, LAVA, WATER].map(k => [...mid, ...side.map(q => q[2])].filter(q => q === k).length); if (!gold || !lava || V.mix && !V.mix(gold, lava, water)) return null;
   const pins = []; for (let j = 0; j < c; j++) if (mid[j] !== ICE && (mid[j] || r() < .6)) pins.push([0, L, 6 + 6 * j, R - L + 1, side.some(q => q[0] === j && q[1]) ? 0 : 1]); side.forEach(([j, right]) => pins.push([1, right ? R + 1 : L - 1, 3 + 6 * j, 3, 0]));
-  if (pins.length > 7 || pins.length < V.long) return null; const p = { c, mid, side, pins, need: 1 }, o = after(p, []); if (o.gold || o.burnt || o.wet) return null;
-  const all = o.g.filter(k => k === GOLD).length; if (all < 8) return null; p.need = Math.ceil(all * (level === 'easy' ? .5 : .6)); p.all = all; memo.delete(p);
-  const v = study(p, [], V.long); memo.delete(p); return v && v.way && v.luck >= V.luck[0] && v.luck <= V.luck[1] ? p : null;
+  if (pins.length > 7 || pins.length < V.long) return null; const p = { c, mid, side, pins, need: 1 }, o = rest(p, { g: cave(p), t: 0, gold: 0, burnt: 0, wet: 0 }, 2); if (o.gold || o.burnt || o.wet) return null;
+  const all = o.g.filter(k => k === GOLD).length; if (all < 8) return null; p.need = Math.ceil(all * (level === 'easy' ? .5 : .6)); p.all = all;
+  const v = study(p, [], V.long, V.luck[1], o); return v && v.way && v.luck >= V.luck[0] && v.luck <= V.luck[1] ? p : null;
 }
 
 /* ---------- Looks ---------- */

@@ -6,14 +6,14 @@ HERE="$(git rev-parse --show-toplevel)"; MANIFEST=android/AndroidManifest.xml; V
 W="$(mktemp -d)"; APK="ZOG-$V.apk"; cp "$1" "$W/$APK"; ALONE="can't update an older ZOG"
 {
   echo "Tap **$APK** below to download the Android app."; echo
-  if [ "${SIGNED:-}" ]; then echo "It installs over the ZOG you have and keeps your progress."
+  if [ "${SIGNED:-}" ]; then echo "It installs over the ZOG you have and keeps your progress. The one exception is a ZOG from this page that $ALONE: the new one goes next to it. So first tap **Move your progress** at the bottom of the old one's home screen, load that code in the new one, and then uninstall the old one."
   else echo "This one $ALONE by itself. If you got yours from this page, first tap **Move your progress** at the bottom of its home screen and keep the code (new in 2.9), then uninstall it. A ZOG from before this page stays as it is, next to the new one."; fi
   printf '\n### New in this version\n\n'
   LAST="$(git -C "$HERE" describe --tags --abbrev=0 --match 'v*' --exclude "v$V" 2> /dev/null || true)" # what changed since the version posted before this one
   git -C "$HERE" log ${LAST:+"$LAST..HEAD"} $([ "$LAST" ] || echo -1) --format=%b -G'versionName' -- "$MANIFEST" | sed '/^$/d' | grep -vE '^(Co-Authored-By|Claude-Session):' || true
 } > "$W/notes.md"
 if gh release view "v$V" --json body --jq .body > "$W/old.md" 2> /dev/null; then
-  if [ -z "${SIGNED:-}" ] || ! grep -q "$ALONE" "$W/old.md"; then echo "ZOG $V is already up"; exit 0; fi
+  if [ -z "${SIGNED:-}" ] || ! grep -q "This one $ALONE" "$W/old.md"; then echo "ZOG $V is already up"; exit 0; fi
   gh release upload "v$V" "$W/$APK" --clobber; gh release edit "v$V" --notes-file "$W/notes.md"; echo "ZOG $V now has the real key"; exit 0
 fi
 gh release create "v$V" "$W/$APK" --target "$GITHUB_SHA" --title "ZOG $V" --notes-file "$W/notes.md" --latest; echo "posted ZOG $V"

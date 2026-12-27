@@ -1,0 +1,164 @@
+'use strict';
+/* ZOG's sound effects. Every one is made on the spot out of plain tones and hiss, so there's nothing to download and nothing borrowed.
+   Belltoll and Pollyback aren't in here: their sounds are the game itself, and they make their own. */
+{
+let ctx = null, out = null, air = null, on = true, rest = 0, called = -1e4; const last = {};
+/** Phones only allow sound after a tap, so this runs on every tap. */
+function wake() {
+  if (!on) return; const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  try {
+    if (!ctx) {
+      ctx = new C({ latencyHint: 'interactive' }); if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // so it doesn't stop somebody's music
+      const press = ctx.createDynamicsCompressor(); press.threshold.value = -14; press.ratio.value = 6; press.attack.value = .002; press.release.value = .12; out = ctx.createGain(); out.gain.value = .55; out.connect(press); press.connect(ctx.destination);
+      air = hush(ctx);
+    }
+    if (ctx.state !== 'running') { called = Date.now(); ctx.resume().catch(() => {}); } idle();
+  } catch (e) { ctx = null; /* no sound here */ }
+}
+/** A second of plain hiss, to cut other sounds from */
+function hush(c) { const b = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); let s = 7; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s / 1073741823.5 - 1; } return b; }
+/** After a while without sounds the whole thing goes to sleep, which saves the battery. */
+function idle() { clearTimeout(rest); rest = setTimeout(() => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }, 12000); }
+
+/* ---------- The two things everything is made of ---------- */
+/** A tone that slides from one pitch to another. at = seconds from now, v = how loud. */
+function tone(k, at, from, to, long, v, type = 'sine') {
+  const { c, t, p } = k, o = c.createOscillator(), g = c.createGain(), T = t + at; o.type = type; o.frequency.setValueAtTime(from * p, T); if (to !== from) o.frequency.exponentialRampToValueAtTime(to * p, T + long * .85);
+  g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v * k.v, T + Math.min(.006, long / 4)); g.gain.exponentialRampToValueAtTime(.0004, T + long); o.connect(g); g.connect(k.out); o.start(T); o.stop(T + long + .01);
+}
+/** A bit of hiss, from bright (from) to dull (to) or the other way around. q = how narrow. */
+function hiss(k, at, from, to, long, v, q = .8, type = 'bandpass') {
+  const { c, t, p } = k, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), T = t + at; s.buffer = k.air; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from * p, T); if (to !== from) f.frequency.exponentialRampToValueAtTime(to * p, T + long);
+  g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(v * k.v, T + Math.min(.008, long / 4)); g.gain.exponentialRampToValueAtTime(.0004, T + long); s.connect(f); f.connect(g); g.connect(k.out); s.start(T, (from % 97) / 100); s.stop(T + long + .01);
+}
+const tune = (k, notes, each, long, v, type) => notes.forEach((n, i) => { tone(k, i * each, n, n, long, v, type); tone(k, i * each, n * 2, n * 2, long * .6, v * .25); });
+
+/* ---------- The sounds ---------- */
+const VOICES = {
+  // small things
+  tap: k => { tone(k, 0, 520, 380, .05, .3, 'triangle'); hiss(k, 0, 2200, 1500, .02, .12); },
+  key: k => tone(k, 0, 740, 680, .045, .22, 'triangle'),
+  step: k => { tone(k, 0, 280, 190, .05, .3, 'triangle'); hiss(k, 0, 1000, 600, .035, .3); },
+  place: k => { tone(k, 0, 330, 220, .07, .4, 'triangle'); hiss(k, 0, 1500, 900, .035, .45); },
+  knock: k => { tone(k, 0, 420, 300, .06, .42, 'triangle'); tone(k, 0, 830, 700, .03, .14); },
+  card: k => { hiss(k, 0, 3400, 1700, .07, .48, .7); tone(k, .02, 210, 160, .04, .14, 'triangle'); },
+  thread: k => hiss(k, 0, 2600, 4200, .07, .55, 1.4),
+  dig: k => { hiss(k, 0, 1100, 520, .11, 1, .9); hiss(k, .03, 2300, 1300, .06, .3); },
+  screw: k => { for (let i = 0; i < 3; i++) tone(k, i * .045, 900 + i * 110, 1000 + i * 110, .035, .11, 'square'); tone(k, .15, 330, 260, .06, .28, 'triangle'); },
+  pin: k => { hiss(k, 0, 3000, 5200, .09, .16, 2); tone(k, .05, 1250, 1180, .16, .16); tone(k, .05, 1870, 1800, .1, .07); },
+  dull: k => { tone(k, 0, 262, 230, .09, .34, 'triangle'); tone(k, 0, 524, 460, .05, .08); tone(k, .1, 220, 185, .1, .34, 'triangle'); tone(k, .1, 440, 370, .06, .08); },
+  // the air
+  swish: k => hiss(k, 0, 900, 2600, .13, .75, 1.1),
+  whoosh: k => hiss(k, 0, 480, 1700, .3, 1.1, 1),
+  poof: k => { hiss(k, 0, 1500, 420, .16, .42, .6); tone(k, 0, 210, 120, .08, .2); },
+  flap: k => { hiss(k, 0, 700, 1300, .08, .7, 1.3); tone(k, 0, 300, 480, .08, .26, 'triangle'); },
+  hop: k => tone(k, 0, 300, 640, .13, .3, 'triangle'),
+  // hits
+  bop: k => { tone(k, 0, 300, 210, .07, .42); hiss(k, 0, 1200, 800, .02, .1); },
+  thud: k => { tone(k, 0, 135, 58, .17, .45); tone(k, 0, 330, 130, .11, .42, 'triangle'); hiss(k, 0, 900, 420, .07, .6); },
+  bonk: k => { tone(k, 0, 240, 95, .2, .45, 'triangle'); tone(k, 0, 560, 300, .1, .34); },
+  clack: k => { tone(k, 0, 2050, 1750, .035, .5); tone(k, 0, 1180, 1080, .045, .3); hiss(k, 0, 4200, 3000, .012, .3); },
+  cushion: k => { tone(k, 0, 260, 170, .07, .38, 'triangle'); hiss(k, 0, 800, 480, .05, .45); },
+  pocket: k => { tone(k, 0, 380, 150, .14, .45, 'triangle'); hiss(k, .03, 820, 420, .2, .6); tone(k, .12, 300, 170, .1, .34, 'triangle'); },
+  slap: k => { hiss(k, 0, 1700, 900, .07, .95, .6); tone(k, 0, 260, 110, .09, .5); hiss(k, .02, 3600, 2200, .04, .3); },
+  clang: k => { for (const [f, l, v] of [[520, .4, .2], [1235, .3, .13], [1930, .22, .09], [2790, .15, .06]]) tone(k, 0, f, f * .995, l, v); },
+  clonk: k => { tone(k, 0, 390, 370, .16, .42, 'triangle'); tone(k, 0, 910, 890, .1, .18); },
+  crash: k => { hiss(k, 0, 1500, 320, .36, .75, .5); tone(k, 0, 300, 70, .2, .4, 'triangle'); hiss(k, .05, 3800, 1500, .14, .26, 1); },
+  boom: k => { hiss(k, 0, 760, 90, .55, .7, .5, 'lowpass'); hiss(k, 0, 1400, 350, .35, .8, .6); tone(k, 0, 120, 34, .5, .5); },
+  crunch: k => { for (let i = 0; i < 3; i++) hiss(k, i * .045, 1900 - i * 420, 1000 - i * 150, .05, 1.2 - i * .2, 1); },
+  crack: k => { hiss(k, 0, 3300, 2200, .025, .5, 1); hiss(k, .05, 2500, 1500, .035, .42, 1); tone(k, .09, 620, 940, .09, .2); },
+  boing: k => { tone(k, 0, 170, 430, .1, .4, 'triangle'); tone(k, .09, 430, 250, .09, .3, 'triangle'); tone(k, .17, 250, 380, .12, .2, 'triangle'); },
+  splat: k => { hiss(k, 0, 1100, 300, .2, .8, .7); tone(k, 0, 300, 80, .16, .45); tone(k, .09, 190, 330, .07, .16); },
+  ow: k => { tone(k, 0, 470, 200, .22, .32, 'triangle'); tone(k, 0, 236, 101, .24, .26, 'square'); },
+  // shooting and popping
+  shot: k => { tone(k, 0, 720, 260, .06, .2, 'triangle'); hiss(k, 0, 2400, 1200, .025, .1); },
+  zap: k => tone(k, 0, 1500, 300, .12, .16, 'sawtooth'),
+  pop: k => { tone(k, 0, 420, 1050, .06, .42); hiss(k, 0, 2600, 1800, .02, .3); },
+  snip: k => { hiss(k, 0, 4300, 5200, .03, .8, 1.6); hiss(k, .055, 5600, 4600, .035, .9, 1.6); tone(k, .055, 2350, 2300, .05, .1); },
+  // wet things
+  drip: k => tone(k, 0, 620, 1250, .06, .26),
+  splash: k => { hiss(k, 0, 2300, 700, .3, .55, .6); tone(k, .02, 420, 900, .1, .24); tone(k, .11, 360, 720, .09, .16); },
+  gulp: k => { tone(k, 0, 360, 170, .09, .5); tone(k, .09, 210, 460, .09, .38); },
+  gulp2: k => { tone(k, 0, 420, 100, .24, .5, 'triangle'); tone(k, .22, 160, 420, .16, .45, 'triangle'); hiss(k, 0, 800, 300, .3, .5, .7); },
+  bubble: k => { tone(k, 0, 340, 760, .1, .32); tone(k, .08, 520, 1050, .09, .2); },
+  sizzle: k => hiss(k, 0, 5200, 3400, .3, .26, .8),
+  // animals
+  squeak: k => { tone(k, 0, 1150, 1750, .06, .18, 'triangle'); tone(k, .06, 1750, 1300, .08, .15, 'triangle'); },
+  quack: k => { tone(k, 0, 430, 300, .1, .24, 'sawtooth'); hiss(k, 0, 1250, 850, .1, .9, 3); },
+  giggle: k => { for (let i = 0; i < 4; i++) tone(k, i * .085, 720 - i * 30, 560 - i * 30, .06, .2, 'triangle'); },
+  honk: k => { tone(k, 0, 392, 388, .16, .12, 'sawtooth'); tone(k, 0, 494, 490, .16, .1, 'sawtooth'); },
+  sword: k => { hiss(k, 0, 1800, 4200, .1, .24, 1.4); tone(k, .07, 1640, 1610, .22, .16); tone(k, .07, 2460, 2440, .15, .09); },
+  // good news
+  pip: k => { tone(k, 0, 880, 880, .07, .25); tone(k, 0, 1760, 1760, .05, .07); },
+  coin: k => { tone(k, 0, 988, 988, .07, .24, 'triangle'); tone(k, .065, 1319, 1319, .24, .28, 'triangle'); tone(k, .065, 2637, 2637, .12, .05); },
+  buy: k => { tone(k, 0, 660, 660, .07, .26, 'triangle'); tone(k, .07, 990, 990, .07, .26, 'triangle'); tone(k, .14, 1320, 1320, .2, .26, 'triangle'); },
+  merge: k => { tone(k, 0, 390, 780, .11, .34, 'triangle'); tone(k, .08, 780, 790, .16, .26); },
+  ding: k => { tone(k, 0, 1175, 1175, .4, .3); tone(k, 0, 2360, 2350, .2, .09); },
+  chime: k => tune(k, [784, 1047], .08, .24, .26),
+  yay: k => tune(k, [659, 784, 1047], .075, .22, .28, 'triangle'),
+  win: k => tune(k, [523, 659, 784, 1047], .1, .34, .32, 'triangle'),
+  best: k => tune(k, [523, 659, 784, 1047, 1319, 1568], .09, .38, .32, 'triangle'),
+  lose: k => { tone(k, 0, 392, 385, .2, .3, 'triangle'); tone(k, .17, 330, 322, .2, .3, 'triangle'); tone(k, .34, 262, 240, .42, .32, 'triangle'); }
+};
+/** Make a sound. v = how loud next to usual, p = how high next to usual. The same sound twice within a blink counts as one. */
+function noise(name, v = 1, p = 1) {
+  if (!on || !ctx || document.hidden || ctx.state !== 'running' && Date.now() - called > 500) return; const t = ctx.currentTime; // still waking up: its clock stands still until then, so the sound comes right after if (t - (last[name] || -1) < .045) return; last[name] = t; idle();
+  VOICES[name]({ c: ctx, t: t + .002, out, air, v, p });
+}
+
+/* ---------- What to listen for in each game ---------- */
+/* touch = the sound of a move, in the games where you take turns with the clock.
+   fx = what the little bits of news a game shows on its board sound like, by kind, or worked out by a function (e, s).
+   up, down, any = [number(s, p), sound], for whenever a number about the game goes up, goes down or changes.
+   A sound is a name, or [name, loudness, pitch], or nothing. watch = this game moves by itself without the shell's help, so it has to be looked at all the time. */
+const num = v => typeof v === 'number' ? v : 0, sum = L => { let n = 0; for (const v of L) n += v; return n; }, count = (L, f) => { let n = 0; for (const v of L) if (f(v)) n++; return n; }, high = n => 2 ** (Math.min(n, 14) / 12);
+const EARS = {
+  pocketopus: {}, belltoll: {}, hauntback: {}, // these see to it themselves
+  numbskull: { touch: 'key' }, tallymark: { touch: 'key' }, vaultword: { touch: 'key' }, alphabroth: { touch: 'drip' }, skyspell: { touch: 'chime' }, foglight: { touch: 'key' }, marshwalk: { touch: 'place' }, rootwork: { touch: 'place' }, molehush: { touch: 'dig' }, stitchery: { touch: 'thread' }, tumbledye: { touch: 'place' },
+  tombstack: { touch: 'card' }, suitcase: { touch: 'card' }, wordkin: { touch: 'card' }, cardigan: { touch: 'card' }, shellmates: { touch: 'clack' }, benchfeud: { touch: 'knock' }, slimeslide: { touch: 'bubble' }, toadstool: { touch: 'hop' }, screwloose: { touch: 'screw' }, wafflock: { touch: 'place', up: [[s => s.eaten, 'crunch']] },
+  tugpin: { touch: 'pin' }, knightsum: { touch: 'sword' }, honkout: { touch: 'whoosh' }, breadroll: { touch: 'place' }, tailspin: { touch: 'squeak', up: [[s => s.b, 'bonk']] }, fixflop: { up: [[s => s.d.length, 'chime'], [s => s.x.length, 'clang']], touch: 'tap' }, bubblyak: { touch: 'shot', up: [[s => s.score, 'pop']] },
+  fizzbluff: { touch: 'gulp', down: [[s => s.v[0], 'ow'], [s => s.v[1], 'splash']] },
+  nogginfair: { up: [[s => num(s.right) + num(s.hooked) + num(s.len) + num(s.n) + num(s.k), 'pip'], [s => num(s.wrong) + num(s.slips) + num(s.missed) + num(s.miss) + num(s.early) + num(s.off) + num(s.bad), 'dull']], down: [[s => num(s.lit), 'dull']] },
+  batwatch: { up: [[s => s.hit.length, 'ding'], [s => s.miss.length, 'dull']] }, brewswitch: { up: [[s => s.got, 'bubble']], down: [[s => s.lit, 'dull']] },
+  armadodge: { fx: { fig: 'pip', open: 'chime', ow: 'bonk', home: 'yay' } },
+  bobblebrawl: { fx: { yum: 'gulp', tick: 'tap', swing: 'swish', hit: ['bop', .8], down: 'poof', boom: 'boom' }, up: [[s => s.S.length, ['shot', .5]], [s => s.A[0].k, 'chime'], [s => s.A[0].out > 0 ? 1 : 0, 'ow']] },
+  cabbage: { fx: { bump: 'crash', coin: e => e.n ? 'coin' : 'swish', time: 0, say: e => e.bad ? 'dull' : 'ding' } },
+  crumbguard: { fx: e => e.boom ? 'boom' : e.gone ? 'poof' : e.bad ? 'ow' : e.t === 'Crunch!' ? 'crunch' : 'pip', up: [[s => s.shots.length, ['shot', .4]], [s => count(s.g, o => o), 'place']] },
+  dampduke: { up: [[s => s.pop ? 1 : 0, s => ['pop', 1, high(s.chain * 2 - 2)]], [s => s.swap ? 1 : 0, 'swish'], [s => s.stirred ? 1 : 0, 'whoosh'], [s => s.water > .8 ? 1 : 0, 'bubble']] },
+  digsplash: { up: [[s => s.in, ['drip', .7]], [s => s.end ? 1 : 0, 'dull']], down: [[s => s.dig, 'dig']] },
+  dinomerge: { fx: e => e.pop ? e.t ? 'merge' : 'crack' : e.bad ? 'ow' : 'clang', up: [[s => s.shots.length, ['shot', .35]]] },
+  finmunch: { fx: e => e.good ? 'gulp' : 'ow' },
+  flapjackal: { fx: { puff: 'flap', past: 'pip', splat: 'splat', none: 'dull' } },
+  flingdom: { fx: { cap: 'clack', dust: 'thud', hit: ['crunch', .7], house: 'crunch', shell: 'coin', word: e => e.bad ? 'dull' : 0 }, up: [[s => count(s.e, e => e.w === 1), 'hop'], [s => s.b.length, 'shot'], [s => s.in, 'splash'], [s => sum(s.u), 'buy']] },
+  hippocopter: { fx: { dust: ['boing', .9, .8], bite: 'coin', word: e => e.bad ? 'dull' : 'chime' }, up: [[s => s.ph === 'fly' ? 1 : 0, 'whoosh'], [s => s.spin, 'flap'], [s => s.wet === 1 ? 1 : 0, 'splash'], [s => s.wet === 2 ? 1 : 0, 'zap'], [s => sum(s.u), 'buy']] },
+  javalanche: { fx: { bits: 'crunch', boom: 'boom', chip: 'knock', yum: 'pip', hop: 'bop', slide: 'step', word: e => /left|Last/.test(e.t) ? 'ow' : e.bad ? 'dull' : 'chime' } },
+  llamaslam: { fx: { slap: e => ['slap', .45 + Math.min(1, e.m[0] / 150) * .75], clang: 'clang', clonk: 'clonk', potoff: 'clang', boing: 'boing', pop: 'pop', tickle: 'giggle', sting: 'ow', took: 'dull', fled: 'whoosh' }, up: [[s => s.got, 'pip']] },
+  quackrush: { fx: e => e.good ? 'quack' : 'ow', up: [[s => s.fight >> 3, ['bop', .7]]] },
+  quillpop: { fx: { pop: 'pop', ow: 'ow', saved: 'boing', gift: 'coin', open: 'chime', miss: 0, clear: 'yay', dent: 'clang', dark: 0 }, up: [[s => s.shots, ['shot', .7]]] },
+  routerunner: { fx: { dust: (e, s) => s.v > 0 ? 'hop' : ['step', .8], none: 'dull', crash: 'crash' }, up: [[s => s.d && !s.over ? 1 : 0, 'swish'], [s => Math.floor(s.x / 100), 'chime']] },
+  slothquake: { fx: { crash: 'bonk', hat: 'poof', none: 'dull', word: 'chime' }, up: [[s => s.fl, 'pip'], [s => s.y > 0 ? 1 : 0, 'hop'], [s => s.sl > 0 ? 1 : 0, 'swish'], [s => s.over ? 1 : 0, 'thud']], any: [[s => s.l, ['swish', .6]], [s => s.D, 'whoosh']] },
+  snipmunk: { up: [[s => s.k, s => ({ r: 'snip', h: 'snip', b: 'pop', p: 'poof' })[(s.did || '').trim().split(' ').pop()[0]]], [s => s.u, 'bubble'], [s => sum(s.g), 'coin'], [s => s.w || 0, 'boing'], [s => s.e === 1 ? 1 : 0, 'gulp'], [s => s.e > 1 ? 1 : 0, 'dull']] },
+  snowvolley: { fx: e => e.puff ? 'poof' : e.good ? 'chime' : 'ow', up: [[s => s.balls.length, ['shot', .3]]] },
+  souperball: { up: [[s => s.k, 'snip'], [s => count(s.o, v => v > 0), 'splash'], [s => count(s.o, v => v < 0), 'splat'], [s => s.jt || 0, 'boing'], [s => sum(s.r), 'knock']] },
+  bumpiter: { watch: true, up: [[s => s.n, 'swish'], [s => s.score, (s, by) => ['merge', 1, 1.5 / high(Math.sqrt(by * 2))]]] },
+  gravegulp: { watch: true, up: [[s => s.n, s => ['pop', .7, 1.25 / high(Math.min(12, Math.sqrt(s.holes[0].m)))]], [s => s.holes[0].dash, 'whoosh'], [s => count(s.holes, h => h.out), 'gulp2']], down: [[s => s.jar.length, 'chime']] },
+  hordeline: { watch: true, up: [[s => count(s.o, o => o === 1), 'chime'], [s => s.l.length, 'swish'], [s => sum(s.did), 'zap']], down: [[s => count(s.o, o => o === 1), 'ow']] }
+};
+let G = null, S = null, was = null, heard = new WeakSet(), loop = 0;
+const play = (q, s, by) => { if (typeof q === 'function') q = q(s, by); if (!q) return 0; if (typeof q === 'string') noise(q); else noise(...q); return 1; };
+const numbers = (E, s, p) => ['up', 'down', 'any'].map(k => (E[k] || []).map(r => r[0](s, p)));
+/** Compare the game with how it was a moment ago, and sound out what happened. moved = the player just made a move. */
+function hear(g, moved) {
+  if (!on || !g) return; const E = EARS[g.g.id], s = g.s; if (!E) { if (moved) noise('tap'); return; }
+  if (g !== G || s !== S) { G = g; S = s; was = numbers(E, s, g.p); heard = new WeakSet(Array.isArray(s.fx) ? s.fx.filter(e => typeof e === 'object') : []); if (E.watch && !loop) loop = requestAnimationFrame(look); return; } // another game, or another moment in this one
+  let n = 0; if (E.fx && Array.isArray(s.fx)) for (const e of s.fx) if (!heard.has(e)) { heard.add(e); const q = typeof E.fx === 'function' ? E.fx(e, s) : E.fx[e.k]; n += play(typeof q === 'function' ? q(e, s) : q, s); }
+  const now = numbers(E, s, g.p); ['up', 'down', 'any'].forEach((k, a) => (E[k] || []).forEach((r, i) => { const d = now[a][i] - was[a][i]; if (k === 'up' ? d > 0 : k === 'down' ? d < 0 : d) n += play(r[1], s, d); })); was = now;
+  if (moved && !n && E.touch) noise(E.touch);
+}
+function look() { loop = 0; if (!on || !G || !G.alive()) { G = null; return; } hear(G); loop = requestAnimationFrame(look); }
+/** Turn sounds on or off. tapped = by hand just now, so they may start right away. */
+function sounds(yes, tapped) { on = yes; G = null; if (!yes && ctx) ctx.suspend().catch(() => {}); if (yes && tapped) wake(); }
+addEventListener('pointerup', wake, true); addEventListener('click', wake, true); addEventListener('keydown', wake, true); addEventListener('pointerdown', () => { if (ctx) wake(); }, true); // once it's been allowed, it can start a moment sooner
+document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else wake(); });
+Object.assign(ZOG, { noise, hear, sounds, quiet: () => !on, VOICES, EARS, hush });
+}

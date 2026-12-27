@@ -14,11 +14,13 @@
 <link rel="stylesheet" href="zog.css">
 </head><body>
 <main id="hub" class="screen">
-  <header><svg id="mark" viewBox="0 0 200 72" role="img" aria-label="ZOG"></svg><p>Zom's Offline Games</p></header>
+  <header><svg id="mark" viewBox="0 0 200 72" role="img" aria-label="ZOG"></svg><p>Zom's Offline Games</p><div class="corner"><button id="tostats" aria-label="Your stats"></button><button class="hush"></button></div></header>
   <button id="newhome" hidden><b>ZOG has a new address</b><span>zog.zombeatzmedia.com. Tap here to go there and take your progress along.</span></button>
   <button id="today"></button>
   <div id="lately" hidden></div>
   <div id="kinds" role="group" aria-label="Kinds of games"></div>
+  <form id="find" role="search" hidden><input id="word" type="search" enterkeyhint="search" placeholder="Find a game" aria-label="Find a game" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="wipe" aria-label="Close the search"></button></form>
+  <p id="none" aria-live="polite" hidden></p>
   <div id="tiles"></div>
   <button id="carry">Move your progress</button>
 </main>
@@ -26,8 +28,12 @@
   <div class="bar"><button class="back" aria-label="All games"></button><h2>Daily trials</h2></div>
   <div id="streak"></div><div id="three"></div><p id="dailynote"></p><div id="month"></div><div id="hoard"></div>
 </main>
+<main id="stats" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="All games"></button><h2>Your stats</h2></div>
+  <div id="sums"></div><div id="crowns"></div><div id="each"></div>
+</main>
 <main id="menu" class="screen" hidden>
-  <div class="bar"><button class="back" aria-label="All games"></button></div>
+  <div class="bar"><button class="back" aria-label="All games"></button><span class="gap"></span><button class="hush"></button><button id="like"></button></div>
   <div id="art"></div><h1 id="name"></h1><p id="goal"></p>
   <div id="levels"></div><div id="opts"></div><div id="more"></div>
 </main>
@@ -118,6 +124,7 @@
 <script src="games/flingdom.js"></script>
 <script src="games/slothquake.js"></script>
 <script src="games/cabbage.js"></script>
+<script src="sound.js"></script>
 <script src="zog.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body></html>
