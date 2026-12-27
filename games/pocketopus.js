@@ -390,6 +390,7 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }])),
   make, start, won: (p, s) => p.k === 's' || p.wit ? s.over === 0 : s.over !== undefined, lost, status, hint, view, rev: 1,
   clock: () => '',
+  rate: (p, s) => { if (p.k !== 's' || !p.way) return 0; const most = p.left - p.way.length; return [s.left >= most ? 3 : s.left * 2 >= most ? 2 : 1, `Have ${many(most, 'shot')} to spare for all three stars.`]; },
   extra: (p, s) => p.k === 's' ? s.left ? `All clear, with ${many(s.left, 'shot')} to spare!` : 'All clear, with your very last shot!' : p.wit ? `You beat the ${who(p)}!${tally(p)}` : `${Cap(team(p, s.over))} wins the frame!`
 });
 ZOG.get('pocketopus').parts = { LV, RIVALS, FACES, STAR, table, roll, shoot, judge, pots, think, run, legal, solve, rest, free, rack, make, start, push, speed, hint };

@@ -80,6 +80,7 @@ ZOG.add({
   make,
   start: p => ({ at: p.at, m: p.floor, rolls: 0 }),
   won: (p, s) => s.m >> p.cells.length === 63,
+  rate: (p, s) => [s.rolls <= p.par ? 3 : s.rolls <= p.par * 1.3 + 1 ? 2 : 1, 'Do it in the fewest rolls for all three stars.'],
   extra: (p, s) => s.rolls === p.par ? `${s.rolls} rolls, the fewest possible!` : `${s.rolls} rolls. It can be done in ${p.par}.`,
   status: (p, s) => `${bits(s.m >> p.cells.length)} of 6 sides dyed · ${s.rolls} ${s.rolls === 1 ? 'roll' : 'rolls'} (fewest possible: ${p.par}). Swipe to roll.`,
   hint(p, s) {

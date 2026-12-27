@@ -75,6 +75,7 @@ ZOG.add({
   levels: { easy: { name: 'Easy', info: '2 or 3 slow fish' }, medium: { name: 'Medium', info: '3 or 4 fish' }, hard: { name: 'Hard', info: '4 fish and lily pads' }, expert: { name: 'Expert', info: 'Up to 5 fast fish' }, [ENDLESS]: { name: 'Endless', info: '5 lanterns', best: n => `best: round ${n}` } },
   make, start, won: (p, s) => p.endless ? s.lit <= 0 : s.lit > 0 && s.i >= p.rounds.length, clock: (p, s) => p.endless ? `Round ${s.i + 1}` : `${Math.min(p.rounds.length, s.i + 1)} of ${p.rounds.length}`,
   lost: (p, s) => !p.endless && s.lit <= 0 && `The last lantern went out in round ${s.i + 1} of ${p.rounds.length}. The glowing fish are the ones you were after.`,
+  rate: (p, s) => p.endless ? 0 : [s.lit === p.lives ? 3 : p.lives - s.lit < 2 ? 2 : 1, 'Not one wrong tap gets you all three stars.'],
   extra: (p, s) => p.endless ? `You made it to round ${s.i + 1} and found ${s.got} fish.` : s.lit === p.lives ? 'You never lost sight of them. Not one wrong tap!' : `You found ${s.got} fish, with ${many(p.lives - s.lit, 'wrong tap')}.`,
   status(p, s) {
     const k = (p.endless ? climb(s.i) : p.rounds[Math.min(s.i, p.rounds.length - 1)]).k, left = k - s.hit.length - s.miss.length;

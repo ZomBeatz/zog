@@ -44,6 +44,7 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.info }])),
   make, start: p => ({ o: p.o.slice(), sel: [], found: [], past: [], bad: 0, msg: '', help: 0 }),
   won: (p, s) => s.found.length === 4, lost: (p, s) => s.bad >= p.max && s.found.length < 4 && 'Too many mix-ups, so everyone went home. Here\'s who was related.',
+  rate: (p, s) => [s.bad || s.help ? s.bad + (s.help || 0) < 3 ? 2 : 1 : 3, 'No mix-ups and no hints gets you all three stars.'],
   extra: (p, s) => `${s.bad ? `All seated with ${many(s.bad, 'mix-up')}${s.help ? ` and ${many(s.help, 'hint')}` : ''}` : `All seated without a single mix-up${s.help ? `, and with ${many(s.help, 'hint')}` : ''}`}.`,
   status: (p, s) => s.msg || (s.sel.length === 4 ? 'Are those four a family?' : 'Tap four words that belong together.'),
   hint(p, s) {

@@ -37,7 +37,8 @@ ZOG.add({
   keys: 'Arrow keys or WASD swim.',
   rules: ['Drag anywhere to swim. Your fish moves the way your finger does, so your finger never has to cover it.', 'Eat fish with a <b>smaller</b> number than yours. Part of their number is added to yours.', 'A <b>bigger</b> number bites. You have three hearts.', 'On Easy and Medium, bigger numbers are red. On Hard and Expert you have to read them, and bigger fish come after you.', 'When your number is higher than the shark\'s, swim into it and swallow it whole.', 'Don\'t take forever. After about a minute the shark starts to hunt you.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `A shark with ${v.goal}` }])),
-  make, start, won, lost, extra: (p, s) => `You ate ${s.eaten} fish and one shark. ${s.hp === HEARTS ? 'Not a scratch! ' : ''}${brag(p)}`, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
+  make, start, won, lost, rate: (p, s) => [Math.max(1, Math.min(3, s.hp - HEARTS + 3)), 'Keep all your hearts for all three stars.'],
+  extra: (p, s) => `You ate ${s.eaten} fish and one shark. ${s.hp === HEARTS ? 'Not a scratch! ' : ''}${brag(p)}`, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
   status: (p, s) => !s.t ? 'Drag to swim. Eat numbers smaller than yours.' : s.n > p.goal ? 'You\'re bigger than the shark. Go and get it!' : s.t > p.hunt * 60 ? `The shark is hunting you! Get past ${p.goal}.` : `You're ${s.n}. Get past ${p.goal} to eat the shark.`,
   view(G) {
     const { p } = G; let said = '', clock = 0, way = null, base = [5, 9]; const weeds = Array.from({ length: 9 }, (_, i) => [(i * 1.27 + p.goal % 7 * .3) % 10, 1.2 + i * 7 % 5 * .35]);

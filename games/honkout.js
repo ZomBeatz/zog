@@ -77,6 +77,7 @@ ZOG.add({
   rules: ['Drag a car to roll it. Cars only go forward and back, never sideways.', 'You can also tap a car to roll it as far as it goes.', 'Clear the way until the ice cream van reaches the gap on the right.', 'Every jam can be solved. The game knows the fewest moves it takes, and tells you when you win.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.best[1] > 60 ? `${v.best[0]} moves or more` : `${v.best[0]} to ${v.best[1]} moves` }])),
   make, start, won: (p, s) => out(s.o),
+  rate: (p, s) => [s.n <= p.best ? 3 : s.n <= p.best * 1.3 + 1 ? 2 : 1, 'Get out in the fewest moves for all three stars.'],
   extra: (p, s) => s.n <= p.best ? `Out in ${s.n} moves, and nobody can beat that!` : `Out in ${s.n} moves. It can be done in ${p.best}. ${brag(p)}`,
   status: (p, s) => s.n ? `${s.n} ${s.n === 1 ? 'move' : 'moves'} so far.` : `Get the van to the gap. It can be done in ${p.best} moves.`,
   hint(p, s, G) {

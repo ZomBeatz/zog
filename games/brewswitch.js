@@ -56,6 +56,7 @@ ZOG.add({
   levels: { easy: { name: 'Easy', info: 'Color and shape, 3 jars' }, medium: { name: 'Medium', info: '3 rules, 4 jars' }, hard: { name: 'Hard', info: 'Faster, and the rule jumps around' }, expert: { name: 'Expert', info: 'Work out the secret rule' }, endless: { name: 'Rush', info: 'Endless, 3 potions', best: n => `best: ${n} sorted` } },
   make, start, won: (p, s) => p.endless ? done(p, s) : s.lit > 0 && s.i >= p.cards.length, clock: (p, s) => p.endless ? `${s.got} sorted` : `${Math.min(p.cards.length, s.i + 1)}/${p.cards.length}`,
   lost: (p, s) => !p.endless && s.lit <= 0 && `${s.res === -2 ? 'Out of time' : 'Wrong jar'}, and that was the last potion. You sorted ${s.got} of ${p.cards.length}.`,
+  rate: (p, s) => p.endless ? 0 : [s.lit === p.lives ? 3 : p.lives - s.lit < 2 ? 2 : 1, 'Save every potion for all three stars.'],
   extra: (p, s) => p.endless ? `You sorted ${many(s.got, 'ingredient')}.` : s.lit === p.lives ? 'A perfect brew! Every potion saved.' : `Brew finished, with ${many(p.lives - s.lit, 'slip')}.`,
   status(p, s) {
     const c = p.cards[Math.min(s.i, p.cards.length - 1)], by = NAMES[c[3]].toLowerCase();

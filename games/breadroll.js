@@ -157,6 +157,7 @@ ZOG.add({
   keys: 'Arrow keys or WASD tumble the loaf, and space switches between two halves.',
   rules: ['Swipe to tumble the loaf over its edge. It\'s one square wide and two long, so sometimes it stands and sometimes it lies down.', 'It has to land <b>standing</b> in the glowing toaster. It never falls off the edge: it just won\'t go there.', '<b>Crackers</b> hold a loaf that\'s lying down, but not one that\'s standing.', '<b>Butter buttons</b> move the bridge of the same color, whichever way the loaf touches them. <b>Jam lids</b> only work when the loaf stands on them. Press again and the bridge goes back.', 'The <b>bread knife</b> cuts a standing loaf in two. Tap the other half, or use the button, to change which one moves. Put them side by side and they\'re whole again.', 'In the set-moves kitchens you only get a few spare moves, or none at all.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }])), make, start, won, status, hint, view, rev: 1,
+  rate: (p, s) => [s.n <= p.par ? 3 : s.n <= p.par * 1.25 + 1 ? 2 : 1, 'Find the shortest way for all three stars.'],
   extra: (p, s) => `${TOAST[(p.par + p.w) % 5]} ${s.n <= p.par ? `${many(s.n, 'move')}, the shortest way there is!` : `${many(s.n, 'move')}. The shortest way takes ${p.par}.`}`
 });
 ZOG.get('breadroll').parts = { LV, make, solve, go, swap, done, first, steps, forks, cells };

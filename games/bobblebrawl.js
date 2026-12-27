@@ -164,6 +164,7 @@ ZOG.add({
   levels: LV, make, start, won, lost,
   status(p, s) { const L = LV[p.L], a = s.A[0], T = tool(L, a), best = Math.max(...s.A.slice(1).map(b => b.k)), who = s.A.findIndex((b, i) => i && b.k === best); if (a.out > 0) return 'Down you go! Back up in a moment.'; if (!s.t) return 'Drag to move. You throw by yourself when someone is in the open.'; return a.k === L.kit.length - 1 ? 'The golden plunger! Get right up close to someone.' : `${T.name}, tool ${a.k + 1} of ${L.kit.length}. ${best > a.k ? `${FOES[who - 1]} is ahead.` : best === a.k ? `${FOES[who - 1]} is level with you.` : 'You\'re in the lead!'}`; },
   clock: (p, s) => `${Math.min(s.A[0].k + 1, LV[p.L].kit.length)}/${LV[p.L].kit.length}`,
+  rate: (p, s) => [s.A[0].n ? s.A[0].n < 2 ? 2 : 1 : 3, 'Stay on your feet the whole time for all three stars.'],
   extra: (p, s) => s.A[0].n ? `You're the boss of this desk, and you only fell over ${s.A[0].n === 1 ? 'once' : s.A[0].n + ' times'}.` : 'You\'re the boss of this desk, and you never fell over!',
   view(G) {
     const { p } = G, L = LV[p.L], H = TOP + D, N = L.kit.length, slot = i => .75 + (W - 1.5) * i / (N - 1); let said = '', clock = 0, from = null, at = null, seen = null;

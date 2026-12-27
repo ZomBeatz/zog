@@ -50,7 +50,8 @@ ZOG.add({
   keys: 'Left and right steer.',
   rules: ['Drag left and right to steer. The ducklings walk on their own.', 'You always go through one of the two gates. <b>+</b> and <b>×</b> bring more ducklings, <b>−</b> and <b>÷</b> send some home.', 'Which gate is better can depend on how many you have. With 10 ducklings +15 beats ×2, but with 40 it doesn\'t.', 'Go around the geese. If you walk into them, you lose as many ducklings as the number they\'re carrying.', 'At the end you need more ducklings than the Big Goose\'s number.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: { easy: 'A short walk', medium: 'Closer numbers', hard: 'Moving gates, faster', expert: 'Hardly any wrong turns' }[k] }])),
-  make, start, won, lost, extra: (p, s) => `${many(s.n, 'duckling')} to spare! ${brag(p)}`, clock: (p, s) => `${Math.min(100, Math.floor(s.d / (p.end - 3.2) * 100))}%`,
+  make, start, won, lost, rate: (p, s) => { const k = (s.n + p.boss) / p.best, two = (p.boss / p.best + .9) / 2; return [k >= .9 ? 3 : k >= two ? 2 : 1, `Bring at least ${Math.ceil(p.best * .9)} ducklings to the Big Goose for all three stars.`]; },
+  extra: (p, s) => `${many(s.n, 'duckling')} to spare! ${brag(p)}`, clock: (p, s) => `${Math.min(100, Math.floor(s.d / (p.end - 3.2) * 100))}%`,
   status: (p, s) => s.fight ? 'Charge!' : s.d ? `${many(s.n, 'duckling')}. The Big Goose needs more than ${p.boss}.` : `Drag to steer. Reach the Big Goose with more than ${p.boss} ducklings.`,
   view(G) {
     const { p } = G, W = 10, H = 15.5, at = road(W, 2.6, 12.9, .92, .075), FLOCK = Array.from({ length: 71 }, (_, i) => crowd(i)); let said = '', clock = 0, base = 0, way = 0;

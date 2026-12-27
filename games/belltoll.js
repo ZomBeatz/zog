@@ -59,6 +59,7 @@ ZOG.add({
   levels: { easy: { name: 'Easy', info: '4 bells, up to 5 in a tune' }, medium: { name: 'Medium', info: '6 bells, one tune backwards' }, hard: { name: 'Hard', info: '7 bells, half backwards' }, expert: { name: 'Expert', info: '9 bells, long tunes' }, [ENDLESS]: { name: 'Long Toll', info: 'Endless, 3 mistakes', best: n => `best: ${n} bells` } },
   make, start, won: (p, s) => p.endless ? s.lit <= 0 : s.lit > 0 && s.i >= p.rounds.length, clock: (p, s) => p.endless ? `Tune ${s.i + 1}` : `${Math.min(p.rounds.length, s.i + 1)} of ${p.rounds.length}`,
   lost: (p, s) => !p.endless && s.lit <= 0 && `That was your last small bell, on tune ${s.i + 1} of ${p.rounds.length}. The next one was the bell that's lit.`,
+  rate: (p, s) => p.endless ? 0 : [s.lit === p.lives ? 3 : p.lives - s.lit < 2 ? 2 : 1, 'Not one wrong bell gets you all three stars.'],
   extra: (p, s) => p.endless ? s.got ? `You finished ${many(s.got, 'tune')}.` : 'That one got away. Try again!' : s.lit === p.lives ? 'Perfect! Not one wrong bell.' : `You played every tune, with ${many(p.lives - s.lit, 'wrong bell')}.`,
   status(p, s) {
     const q = roundOf(p, s.i), n = q.seq.length;

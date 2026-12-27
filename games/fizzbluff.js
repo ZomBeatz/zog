@@ -125,6 +125,7 @@ ZOG.add({
     const know = s.know[0] ? `You know this can is ${s.know[0] === 1 ? 'shaken' : 'calm'}.` : w === 0 || w === n ? `This can has to be ${w ? 'shaken' : 'calm'}.` : s.flip ? `There's a ${w} in ${n} chance that this can is shaken.` : `${w} of the ${n} cans left ${w === 1 ? 'is' : 'are'} shaken.`;
     return { text: `${know} ${m === 'foe' ? 'Open it at Clunk.' : m === 'self' ? 'Open it at yourself, so you get another go if it\'s calm.' : `Now's a good time for the ${KIT[m].name.toLowerCase()}.`}`, label: m === 'foe' ? 'Open it' : m === 'self' ? 'Open it' : 'Use it', act: s => play(p, s, m) };
   },
+  rate: (p, s) => [s.v[0] === cap(p, 0) ? 3 : s.v[0] * 2 >= cap(p, 0) ? 2 : 1, 'Stay completely dry for all three stars.'],
   extra: (p, s) => s.v[0] === cap(p, 0) ? 'Clunk is out of fuses, and you\'re completely dry!' : `Clunk is out of fuses, and you still have ${s.v[0] === 1 ? 'one dry shirt' : s.v[0] + ' dry shirts'}.`,
   view(G) {
     const { p, el } = G, L = LV[p.L], W = 10, H = 13.1, Y = { can: 6.62, go: 8.95, line: 10.9, kit: 11.78 }, slot = i => .2 + i * 1.94; let busy = false, sel = -1, seen = -1, crates = -1, held = null;
