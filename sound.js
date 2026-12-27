@@ -115,6 +115,7 @@ function noise(name, v = 1, p = 1) {
 const num = v => typeof v === 'number' ? v : 0, sum = L => { let n = 0; for (const v of L) n += v; return n; }, count = (L, f) => { let n = 0; for (const v of L) if (f(v)) n++; return n; }, high = n => 2 ** (Math.min(n, 14) / 12);
 const EARS = {
   pocketopus: {}, belltoll: {}, hauntback: {}, // these see to it themselves
+  pigpenny: { touch: 'key' },
   numbskull: { touch: 'key' }, tallymark: { touch: 'key' }, vaultword: { touch: 'key' }, alphabroth: { touch: 'drip' }, skyspell: { touch: 'chime' }, foglight: { touch: 'key' }, marshwalk: { touch: 'place' }, rootwork: { touch: 'place' }, molehush: { touch: ['dig', .65] }, stitchery: { touch: 'thread' }, tumbledye: { touch: 'place' },
   tombstack: { touch: 'card' }, suitcase: { touch: 'card' }, spider: { touch: 'card', up: [[s => s.f.length, 'chime']], down: [[s => s.st.length, 'swish']] }, wordkin: { touch: 'card' }, cardigan: { touch: 'card', up: [[s => s.n, 'chime']] }, shellmates: { touch: ['clack', .5] }, benchfeud: { touch: 'knock' }, slimeslide: { touch: 'bubble' }, toadstool: { touch: 'hop' }, screwloose: { touch: 'screw' }, wafflock: { touch: 'place', up: [[s => s.eaten, 'crunch']] },
   tugpin: { touch: 'pin' }, knightsum: { touch: 'sword' }, honkout: { touch: 'whoosh' }, breadroll: { touch: 'place' }, tailspin: { touch: 'squeak', up: [[s => s.b, 'bonk']] }, fixflop: { up: [[s => s.d.length, 'chime'], [s => s.x.length, 'clang']], touch: 'tap' }, bubblyak: { touch: 'shot', up: [[s => s.score, 'pop']] },

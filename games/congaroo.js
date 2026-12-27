@@ -84,7 +84,7 @@ function walk(q, s, l, E, F) {
     const met = joined(L, i); if (L.c[i] !== L.c[i + 1] || L.g[i] < 1 || L.g[i + 1] < 1 || met && !L.w[i] || x[i + 1] < 0) { L.w[i] = 0; continue; } L.w[i] = Math.min(.26, L.w[i] + .012); let j = i; while (j > 0 && joined(L, j - 1)) j--; const gap = Math.max(0, x[i] - x[i + 1] - D), by = Math.min(gap, L.w[i]); for (let k = j; k <= i; k++) x[k] -= by;
     if (met || by === gap) { const chain = L.b[i] + 1; L.w[i] = L.b[i] = 0; L.h = 8; s.clicks++; if (burst(q, s, l, i, chain, E, F)) break; }
   }
-  if (s.fit) { const i = L.d.indexOf(s.fit); if (i >= 0) { s.fit = 0; burst(q, s, l, i, 1, E, F); if (L.o[i] && L.d[i]) L.o[i] = 0; } }
+  if (s.fit) { const i = L.d.indexOf(s.fit); if (i >= 0) { s.fit = 0; const [x, y] = spot(F.ways[l], L.x[i]); if (burst(q, s, l, i, 1, E, F)) { s.row = (s.row || 0) + 1; if (s.row > 2) { const pts = Math.min(100, (s.row - 2) * 20); s.score += pts; E.push(['row', x, y, s.row, pts]); } } else s.row = 0; if (L.o[i] && L.d[i]) L.o[i] = 0; } }
   while (L.n < Q.length) { const m = x.length, last = m ? x[m - 1] : 99; if (last < D - 1e-9) break; join(s, L, m, { c: +Q[L.n], x: last < D + .2 ? last - D : 0, k: q.hats && +q.hats[l][L.n] || 0 }); L.n++; }
 }
 /** What would something flying through [x, y] bump into? [line, critter, in front of it?] */
@@ -95,6 +95,8 @@ function toss(q, s, a) {
   const F = floorOf(q), [x, y] = F.k[s.a]; s.f.push({ x, y, u: Math.cos(a) * FLY, v: Math.sin(a) * FLY, c: s.k, h: 0, d: s.id = s.id % 9999 + 1 }); s.shots++; s.cool = COOL; s.want = null;
   if (q.few) { s.u++; s.k = +q.toss[s.u] || 0; s.q = +q.toss[s.u + 1] || 0; } else { s.k = s.q; s.q = next(q, s); }
 }
+/** What the cake has to say at the end: up to 300 points, for keeping the line far away from it all along. */
+const safety = s => Math.max(0, Math.round((.95 - (s.far || 0)) * 40)) * 10;
 const busy = s => s.f.length > 0 || s.L.some(L => L.g.some(g => g < 1) || L.x.some((x, i) => i + 1 < L.x.length && !joined(L, i)));
 function tick(q, s) {
   const E = [], F = floorOf(q); s.t++; if (s.e || s.rest) { s.l++; if (s.e === 2) s.L.forEach((L, l) => { for (let i = L.x.length - 1; i >= 0; i--) { L.x[i] += .3; if (L.x[i] > F.len[l]) { for (const k of LISTS) L[k].splice(i, 1); L.v++; s.eat++; } } }); if (s.rest) s.rest--; return E; }
@@ -105,7 +107,7 @@ function tick(q, s) {
       if (!o.h && !q.few && through(s, F, o.x, o.y)) o.h = 1; if (o.x < -.6 || o.x > W + .6 || o.y < -.6 || o.y > H + .6) { s.f.splice(n, 1); break; } } }
   if (!q.few) { const on = around(q, s); if (on.length) { if (!on.includes(s.k)) s.k = next(q, s); if (!on.includes(s.q)) s.q = next(q, s); }
     const total = q.q.reduce((n, L) => n + L.length, 0); if (s.cup) { if (!--s.cup[1]) s.cup = null; } else if (s.nc < q.cups.length && s.went >= total * (s.nc ? .55 : .2)) { s.cup = [q.cups[s.nc++], CUPT]; E.push(['new', ...F.cups[s.cup[0]]]); } }
-  if (s.L.some((L, l) => L.x.length && L.x[0] >= F.len[l] - .1)) { s.e = 2; s.l = 0; s.f = []; E.push(['end']); } else if (s.L.every((L, l) => !L.x.length && (q.few || L.n >= q.q[l].length))) { s.e = 1; s.l = 0; E.push(['win']); } else if (q.few && !s.k && !busy(s)) { s.e = 3; s.l = 0; }
+  s.L.forEach((L, l) => { if (L.x.length) s.far = Math.max(s.far || 0, L.x[0] / F.len[l]); }); if (s.L.some((L, l) => L.x.length && L.x[0] >= F.len[l] - .1)) { s.e = 2; s.l = 0; s.f = []; E.push(['end']); } else if (s.L.every((L, l) => !L.x.length && (q.few || L.n >= q.q[l].length))) { s.e = 1; s.l = 0; if (!q.few) { s.safe = safety(s); s.score += s.safe; } E.push(['win']); } else if (q.few && !s.k && !busy(s)) { s.e = 3; s.l = 0; }
   return E;
 }
 /* ---------- Who dances in the line, and in what order ---------- */
@@ -268,8 +270,9 @@ function view(G) {
     if (hushed && !go.going && !G.won && !s.e) { c.fillStyle = 'rgba(42,23,38,.86)'; c.fillRect(0, 5.9, W, 2.1); caption(c, 'Paused', W / 2, 6.55, .8, '#fff', null); caption(c, 'Tap to go on', W / 2, 7.45, .52, '#ffd7c2', null); }
   }, 2);
   function news(E) {
-    for (const [k, x, y, a, b, pts, gap] of E) if (k === 'pop') fx.push({ k, x, y, c: a, t: 0, wait: b * 2, n: 22 }); else if (k === 'burst') { const say = a > 1 ? `${CHEERS[Math.min(6, a)]} ×${a}` : gap ? 'Through the gap!' : b > 5 ? 'Big one!' : ''; if (say) words.push({ text: say, x, y, z: Math.min(1.05, .62 + a * .1), t: 0, n: 62, col: a > 1 ? '#ffe08a' : '#fff' }); if (p.endless) words.push({ text: '+' + pts, x, y: y + (say ? .8 : 0), z: .5, t: 0, n: 44 }); }
-      else if (k === 'gift') { fx.push({ k: 'cup', x, y, t: 0, n: 30 }); words.push({ text: HATS[a] + '!', x, y: y - .7, z: .66, t: 0, n: 80, col: '#ffe08a' }); } else if (k === 'cup') { fx.push({ k, x, y, t: 0, n: 34 }); words.push({ text: 'Cupcake!', x, y: y - .3, z: .8, t: 0, n: 70, col: '#ffb3d1' }); } else if (k === 'new') fx.push({ k, x, y, t: 0, n: 26 });
+    for (const [k, x, y, a, b, pts, gap] of E) if (k === 'pop') fx.push({ k, x, y, c: a, t: 0, wait: b * 2, n: 22 }); else if (k === 'burst') { const say = a > 1 ? `${CHEERS[Math.min(6, a)]} ×${a}` : gap ? 'Through the gap!' : b > 5 ? 'Big one!' : ''; if (say) words.push({ text: say, x, y, z: Math.min(1.05, .62 + a * .1), t: 0, n: 62, col: a > 1 ? '#ffe08a' : '#fff' }); if (!p.few) words.push({ text: '+' + pts, x, y: y + (say ? .8 : 0), z: .5, t: 0, n: 44 }); }
+      else if (k === 'row') { if (!p.few) words.push({ text: `${a} in a row! +${b}`, x: Math.max(2.2, Math.min(W - 2.2, x)), y: y - 1, z: .5, t: 0, n: 60, col: '#a6f0c0' }); }
+      else if (k === 'gift') { fx.push({ k: 'cup', x, y, t: 0, n: 30 }); words.push({ text: HATS[a] + '!', x, y: y - .7, z: .66, t: 0, n: 80, col: '#ffe08a' }); } else if (k === 'cup') { fx.push({ k, x, y, t: 0, n: 34 }); words.push({ text: 'Cupcake! +100', x: Math.max(2.4, Math.min(W - 2.4, x)), y: y - .3, z: .8, t: 0, n: 70, col: '#ffb3d1' }); } else if (k === 'new') fx.push({ k, x, y, t: 0, n: 26 });
   }
   function step(dt) {
     const s0 = G.s; if (halt = !!mark && !s0.e) { t += 1; return paint(); } if (turning) { keyed = true; aim = (aim === null ? -Math.PI / 2 : aim) + turning * dt * 1.9; }
@@ -305,17 +308,19 @@ function hint(p, s) {
   const b = best(q, s); if (!b || !b.l) return { text: 'Wait until they\'re on the dance floor.' }; const who = WHO[b.swap ? s.q : s.k];
   return { a: b.a, swap: b.swap, hop: b.hop, label: 'Toss', text: b.l[0] < 0 ? 'Get the cupcake while it\'s there.' : `${b.hop ? 'Hop over, then toss' : b.swap ? 'Swap first, then toss' : 'Toss'} the ${who} here.`, act: s => { if (b.hop) s.a ^= 1; if (b.swap) [s.k, s.q] = [s.q, s.k]; toss(q, s, b.a); } };
 }
+/** The points it takes for two stars, and for three. They go by how many guests there are. */
+const marks = p => { const n = p.q.reduce((n, L) => n + L.length, 0) * 10; return [2.2, 3].map(k => Math.round(n * k / 50) * 50); }, rated = (p, s) => p.few ? 3 : 1 + marks(p).filter(m => s.score >= m).length;
 ZOG.add({
   id: 'congaroo', name: 'Congaroo', kind: 'Match and toss', noTime: true, noBack: true, retry: true, unit: 'party', tags: ['Limited'],
   goal: 'A conga line is dancing straight for the cake. Toss guests out of your pouch, get three alike together, and send them home before they get there.',
   theme: { bg: '#fff1dc', rise: '#ffdcae', line: '#dba45e', text: '#3a1b2a', dim: '#6d4a50', hot: '#b3204d', ink: '#ffffff' }, art: '',
   keys: 'The mouse aims, a click tosses, and a click on the kangaroo swaps. Or use the left and right arrows to aim, up or space to toss, down to swap, and X to hop.',
-  rules: ['Tap where you want to toss. Or slide your finger to aim, and let go.', 'Get <b>three or more</b> alike next to each other, and they go home.', 'When the guests on both sides of a gap are alike, they call each other back together. That can set off one group after another.', 'Tap the kangaroo to <b>swap</b> with the guest waiting next. Slide back onto the kangaroo if you change your mind.', 'Some guests wear a badge. Send them home for a <b>slow song</b>, a <b>moonwalk</b> that takes everyone backwards, a <b>party popper</b> that clears everyone nearby, or a <b>spotlight</b> that shows exactly where you\'re aiming.', 'Two <b>cupcakes</b> show up in every party, but not for long. Hit both for all three stars.', 'On some floors there are two mats. Tap the empty one to <b>hop</b> over.'],
+  rules: ['Tap where you want to toss. Or slide your finger to aim, and let go.', 'Get <b>three or more</b> alike next to each other, and they go home.', 'When the guests on both sides of a gap are alike, they call each other back together. That can set off one group after another.', 'Tap the kangaroo to <b>swap</b> with the guest waiting next. Slide back onto the kangaroo if you change your mind.', 'Some guests wear a badge. Send them home for a <b>slow song</b>, a <b>moonwalk</b> that takes everyone backwards, a <b>party popper</b> that clears everyone nearby, or a <b>spotlight</b> that shows exactly where you\'re aiming.', 'Two <b>cupcakes</b> show up in every party, but not for long. Each is worth 100 points.', 'Every guest is worth 10 points. The second group in a chain counts double, the third one triple, and so on. There\'s more for tossing through a gap, for getting one group after another without a miss, and for keeping the line far from the cake. Good scores earn two or three stars.', 'On some floors there are two mats. Tap the empty one to <b>hop</b> over.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, ...(v.endless ? { best: n => n ? `best: ${n}` : '' } : {}), ...(v.stages ? { stages: true, last: v.stages, ahead: 2 } : {}) }])),
-  make, start, won, lost, view, hint, rev: 1, land: c => PLACES[c].name, stars: (p, s) => 1 + s.got, clock: (p, s) => p.endless ? String(s.score) : p.few ? '' : `${left(p, s)} to go`,
-  rate: (p, s) => p.endless ? 0 : p.few ? [3, ''] : [1 + s.got, 'Hit both cupcakes for all three stars.'],
-  extra: (p, s) => `${many(s.pops, 'guest')} sent home with ${many(s.shots, 'toss', 'tosses')}.${s.top > 2 ? ` Longest chain: ${s.top}.` : ''}`,
-  status: (p, s, G) => s.e === 1 ? 'Everyone went home happy!' : s.e === 2 ? 'Oh no, they found the cake!' : p.few ? `${many(p.toss.length - s.u, 'toss', 'tosses')} left, ${many(left(p, s), 'guest')} to go.` : s.cup ? 'A cupcake! Hit it before it\'s gone.' : close(p, s) ? 'They can smell the cake!' : s.back ? 'Everybody\'s moonwalking!' : s.slow ? 'A slow song is playing.' : s.aim ? 'The spotlight shows where you\'re aiming.' : !s.shots ? p.tip || 'Tap where you want to toss.' : p.endless ? `Floor ${s.i + 1}. Best score: ${G ? G.rec.peak || 0 : 0}.` : `${s.got} of 2 cupcakes.`
+  make, start, won, lost, view, hint, rev: 1, land: c => PLACES[c].name, stars: (p, s) => rated(p, s), clock: (p, s) => p.few ? '' : `${s.score} pts`,
+  rate: (p, s) => p.endless ? 0 : p.few ? [3, ''] : [rated(p, s), `It takes ${marks(p)[1]} points for all three stars.`],
+  extra: (p, s) => `${p.few ? '' : `${s.score} points${s.safe ? `, ${s.safe} for the safe cake` : ''}. `}${many(s.pops, 'guest')} home in ${many(s.shots, 'toss', 'tosses')}${s.top > 2 ? `, longest chain ${s.top}` : ''}.`,
+  status: (p, s, G) => s.e === 1 ? 'Everyone went home happy!' : s.e === 2 ? 'Oh no, they found the cake!' : p.few ? `${many(p.toss.length - s.u, 'toss', 'tosses')} left, ${many(left(p, s), 'guest')} to go.` : s.cup ? 'A cupcake! Hit it before it\'s gone.' : close(p, s) ? 'They can smell the cake!' : s.back ? 'Everybody\'s moonwalking!' : s.slow ? 'A slow song is playing.' : s.aim ? 'The spotlight shows where you\'re aiming.' : !s.shots ? p.tip || 'Tap where you want to toss.' : p.endless ? `Floor ${s.i + 1}. Best score: ${G ? G.rec.peak || 0 : 0}.` : `${left(p, s)} to go. ${s.score < marks(p)[0] ? `Two stars from ${marks(p)[0]} points.` : s.score < marks(p)[1] ? `Three stars from ${marks(p)[1]} points.` : 'Three stars, if the cake makes it!'}`
 });
 ZOG.get('congaroo').parts = { LV, FLOORS, ONE, TWO, floorOf, spot, open, tick, toss, best, party, blank, part, make, start, bump };
 { const put = (a, x, y, z, t = 0) => `<g transform="translate(${x} ${y}) rotate(${t}) scale(${z})">${ZOG.svg(a)}</g>`, G_ = (k, x, y, t) => put(GUESTS[k], x, y, 8.6, t), eye = (x, y) => ZOG.svg([['#fff', oval(x, y, .145)], [INK, oval(x + .03, y + .02, .09)], ['#fff', oval(x, y - .02, .03)]]);

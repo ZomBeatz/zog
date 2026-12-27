@@ -41,6 +41,13 @@ const turn = async (id, lv) => {
   }
 }; let turned = 0; adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');
 for (const [id, lv] of [['tombstack', 'easy'], ['numbskull', 'easy'], ['dinomerge', 'easy'], ['toadstool', 'easy'], ['tailspin', 'easy']]) await turn(id, lv); console.log(`turned the phone in the middle of a game ${turned} of 20 times`);
+/* Lean the phone to the right and to the left, and see if a game that's steered that way feels it. */
+doing = 'tilting the phone';
+await a.run(`const q = { id: 'slothquake', lv: 'easy' }; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); await new Promise(f => setTimeout(f, 2500));`);
+const leans = []; for (const [g, want] of [['0:8.5:4.9', 0], ['-4.5:7.4:4.5', 1], ['4.5:7.4:4.5', -1]]) { // the pull the phone feels: across, up along it, and out of the screen
+  let v = null; try { adb('emu', 'sensor', 'set', 'acceleration', g); } catch (e) { console.log('this phone can\'t be tilted from here: ' + e.message.split('\n')[0]); break; }
+  for (let i = 0; i < 24; i++) { await wait(500); v = await a.run('return ZOG.tilt.now()'); if (v !== null && (want ? v * want > 12 : Math.abs(v) < 5)) break; } leans.push(v === null ? 'nothing' : v.toFixed(0)); if (v === null || (want ? v * want < 7.5 : Math.abs(v) > 7)) bad.push(`tilting: leaning ${want > 0 ? 'right' : want < 0 ? 'left' : 'nowhere'} was felt as ${v}`);
+} console.log('leaned nowhere, right and left, and the game felt: ' + leans.join(', '));
 /* Copy the progress as a code, wipe everything, and load it back. */
 doing = 'moving progress';
 const tapped = async js => (await a.send('Runtime.evaluate', { expression: `(async () => { ${js} })()`, awaitPromise: true, returnByValue: true, userGesture: true })).result.result.value, had = await a.run('return [Object.keys(JSON.parse(localStorage.zog1).g).length, document.getElementById("carry").click()][0]');

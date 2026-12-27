@@ -106,6 +106,22 @@ var ZOG = (function () {
     'M0 .42L-.4 0A.22.22 0 0 1 0-.24 .22.22 0 0 1 .4 0z', 'M.2-.42A.44.44 0 1 0 .2.42 .36.36 0 0 1 .2-.42z', 'M0-.48Q.36-.02.34.16A.34.32 0 0 1-.34.16Q-.36-.02 0-.48z', 'M-.4-.36H.4V-.12H-.4zM-.4.12H.4V.36H-.4z', 'M-.4-.2L-.2-.4 0-.2.2-.4.4-.2.2 0 .4.2.2.4 0 .2-.2.4-.4.2-.2 0z', 'M-.22-.4H.22L.46 0 .22.4H-.22L-.46 0z'];
   const mark = (c, x, y, z) => `<path transform="translate(${x} ${y}) scale(${z})" d="${MARKS[c]}" fill="${c === 8 || c === 10 || c === 1 || c === 4 ? 'rgba(255,255,255,.62)' : 'rgba(20,10,30,.38)'}"/>`;
   const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches, mouse = () => matchMedia('(hover:hover) and (pointer:fine)').matches; // mouse = a computer, most likely with a keyboard too
+  /** Tilting the phone. now() = how many degrees it leans to the right, or to the left when it's less than 0, whichever way up it's held. It's null when there's no telling: on a computer, or before an iPhone has said yes.
+      ask(then) has to come from a tap. iPhones show a question of their own the first time, and everything else goes right ahead. */
+  const tilt = (() => {
+    let on = false, v = null, asked = false, told = null; const D = () => window.DeviceOrientationEvent;
+    const feel = e => {
+      if (typeof e.beta !== 'number' || typeof e.gamma !== 'number') asked = true; // nothing in here that feels it, so there's no use in asking
+      else { const k = Math.PI / 180, x = Math.cos(e.beta * k) * Math.sin(e.gamma * k), y = Math.sin(e.beta * k), a = ((screen.orientation && screen.orientation.angle !== undefined ? screen.orientation.angle : window.orientation || 0) + 360) % 360, q = a === 90 ? y : a === 270 ? -y : a === 180 ? -x : x; v = Math.asin(Math.max(-1, Math.min(1, q))) / k; }
+      if (told) { const f = told; told = null; f(); }
+    };
+    return {
+      now: () => v, shy: () => !asked && v === null && !!D() && !!D().requestPermission,
+      /** Begin to feel for it. first() is called once it's clear if this phone can tell. */
+      start(first) { told = first; if (D() && !on) { on = true; addEventListener('deviceorientation', feel); } }, stop() { on = false; v = told = null; removeEventListener('deviceorientation', feel); },
+      ask(then) { const done = () => { asked = true; then(); }; if (!this.shy()) return done(); D().requestPermission().then(done, done); }
+    };
+  })();
   /** Animate one element, unless the player asked for less motion. */
   const move = (el, frames, ms, more) => el && el.animate && !still() ? el.animate(frames, Object.assign({ duration: ms, easing: 'ease-in-out' }, more)) : null;
   /** Hints for games where you can get stuck. solve(p, s) lists moves that win from s, or gives null; play(p, s, move) makes one. Ways already found are remembered. */
@@ -217,16 +233,16 @@ var ZOG = (function () {
   const road = (w, top, base, near, deep) => (x, z) => { const k = 1 / (1 + Math.max(-4, z) * deep); return [w / 2 + x * near * k, top + (base - top) * k, k * near]; };
   /** A crowd standing in a loose spiral, back row first: [across, ahead]. */
   const crowd = n => Array.from({ length: n }, (_, i) => { const a = i * 2.39996, q = Math.sqrt(i) * .42; return [Math.cos(a) * q, Math.sin(a) * q]; }).sort((a, b) => b[1] - a[1]);
-  /* Shared by the sudoku games: the rows, columns and boxes, a filled grid to start from, and a board with a number pad.
+  /* Shared by the number grids: the rows, columns and boxes, a filled grid to start from, and a board with a number pad.
      Cells are numbered row by row. In a game's state, v holds the numbers written in and m the pencil marks, one bit for each number. */
-  const sudoku = (() => {
+  const grids = boxes => {
     const memo = {};
     function houses(n) {
       if (memo[n]) return memo[n];
       const bh = n === 6 ? 2 : 3, bw = 3, h = [];
       for (let i = 0; i < n; i++) h.push({ name: 'row ' + (i + 1), c: range(n).map(x => i * n + x) });
       for (let i = 0; i < n; i++) h.push({ name: 'column ' + (i + 1), c: range(n).map(y => y * n + i) });
-      for (let i = 0; i < n; i++) {
+      if (boxes) for (let i = 0; i < n; i++) {
         const per = n / bw, by = Math.floor(i / per) * bh, bx = (i % per) * bw;
         h.push({ name: 'this box', c: range(n).map(k => (by + Math.floor(k / bw)) * n + bx + k % bw) });
       }
@@ -261,7 +277,7 @@ var ZOG = (function () {
     }
     /** Things a player can switch off. */
     const options = [
-      { key: 'clash', label: 'Point out numbers that repeat', def: true }, { key: 'same', label: 'Shade the same number everywhere', def: true }, { key: 'near', label: 'Shade the row, column and box', def: true },
+      { key: 'clash', label: 'Point out numbers that repeat', def: true }, { key: 'same', label: 'Shade the same number everywhere', def: true }, { key: 'near', label: boxes ? 'Shade the row, column and box' : 'Shade the row and column', def: true },
       { key: 'rub', label: 'Rub out notes that stop being possible', def: true }, { key: 'left', label: 'Show how many of each number are left', def: true }, { key: 'rest', label: 'Pause by itself', def: true }, { key: 'time', label: 'Show the timer', def: true }
     ];
     const PEN = 'M4 20l1.2-4.6L15.8 4.8a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.6 18.8z', PENS = { u: '<path d="M9 5L3.5 10.5 9 16v-3.7c5-.3 8.7 1.2 11.5 5.2C19.5 11.5 15.5 8.8 9 8.7z" fill="currentColor"/>', 0: '<path d="M13.5 4.3l6.2 6.2a1.5 1.5 0 0 1 0 2.1L13 19.3H8.2l-4-4a1.5 1.5 0 0 1 0-2.1l7.2-8.9a1.5 1.5 0 0 1 2.1 0z" fill="currentColor"/><path d="M7.7 9.8l6.7 6.7" stroke="var(--bg)" stroke-width="1.6"/>', f: `<path d="${PEN}" fill="currentColor" transform="translate(-2 -1)"/><path d="M14 15h8M14 18.5h8M14 22h8" stroke="currentColor" stroke-width="1.9"/>`, n: `<path d="${PEN}" fill="currentColor"/>`, h: '<path d="M12 2.5a6.7 6.7 0 0 1 3.9 12.1c-.7.6-1 1.2-1 2H9.1c0-.8-.3-1.4-1-2A6.7 6.7 0 0 1 12 2.5zM9.2 18.2h5.6v1.4H9.2zM10 20.7h4c-.3.9-1 1.4-2 1.4s-1.7-.5-2-1.4z" fill="currentColor"/>' };
@@ -317,9 +333,10 @@ var ZOG = (function () {
       };
     }
     return { houses, fill, fresh, place, start, repeats, put, twice, options, board };
-  })();
+  };
+  const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
   function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
-  return { sudoku, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

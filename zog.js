@@ -76,8 +76,8 @@ async function warm(g) { for (const lv of shown(g)) await board(g, lv); }
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
-const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan', 'spider']]; // too alike for one day
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo', 'pigpenny']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark', 'pigpenny'], ['tombstack', 'suitcase', 'cardigan', 'spider']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
 const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }, { n: 59, from: 20822, mix: true }, { n: 60, from: 20829, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
@@ -217,7 +217,7 @@ function show(st) {
   leave(); G = null; nav++; bright(false); $('wait').hidden = true;
   const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.mail ? 'mail' : st && st.stats ? 'stats' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
-  if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
+  ZOG.tilt.stop(); if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') hub();
   if (page === 'daily') dailyPage();
   if (page === 'stats') statsPage();
@@ -235,9 +235,10 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
-const FRESH = 'congaroo spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
+const FRESH = 'pigpenny congaroo spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
 const KINDS = {
-  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin breadroll snipmunk souperball',
+  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin breadroll snipmunk souperball pigpenny',
+  Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
@@ -285,7 +286,8 @@ const ALSO = {
   emberlot: 'fire star', numbskull: 'numbers', tallymark: 'numbers sums', marshwalk: 'bridges islands', foglight: 'light bulbs', rootwork: 'pipes plumbing water flowers', molehush: 'mines minesweeper bombs', vaultword: 'letters five', alphabroth: 'letters crossword anagram', skyspell: 'letters', stitchery: 'nonogram embroidery sewing', tombstack: 'klondike patience', suitcase: 'free cell patience solitaire', spider: 'solitaire patience cards one suit two suits four suits', wordkin: 'categories connect', cardigan: 'word cards patience',
   slimeslide: 'numbers double tiles', gravegulp: 'black hole city', hordeline: 'zombies war strategy', hauntback: 'memory parrot', batwatch: 'memory fish', belltoll: 'memory music repeat', brewswitch: 'sorting reaction', nogginfair: 'brain tests memory reaction iq', crumbguard: 'tower defense plants zombies bugs', bobblebrawl: 'gun fight shooting', fizzbluff: 'roulette soda dare', wafflock: 'blocks shapes', toadstool: 'frogs sort water bottles', bumpiter: 'planets space jar', shellmates: 'mahjong pairs', bubblyak: 'bubbles balls', benchfeud: 'checkers four in a row dots and boxes board', screwloose: 'nuts bolts screws',
   tugpin: 'pins lava gold', knightsum: 'tower dragon', quackrush: 'ducks gates math', dampduke: 'match three king emperor water', fixflop: 'tools house', finmunch: 'fish shark', honkout: 'cars parking', digsplash: 'sand water', snowvolley: 'penguins snow', dinomerge: 'dinosaurs robots', quillpop: 'bubbles balloons hedgehog', tailspin: 'cube arrows mice cat 3d', llamaslam: 'pinata punch hit', pocketopus: 'billiards snooker eight ball nine ball cue', breadroll: 'block bridge toast', armadodge: 'maze armadillo', flapjackal: 'bird flying flappy wings pancakes',
-  routerunner: 'dino offline endless running', javalanche: 'bricks paddle coffee', snipmunk: 'rope cut acorn physics', souperball: 'balls chains soup physics', hippocopter: 'flying launch', flingdom: 'castle crabs throw', slothquake: 'temple running', cabbage: 'taxi driving car', congaroo: 'marbles balls line shooter kangaroo animals cake dance', tumbledye: 'dice cube paint'
+  routerunner: 'dino offline endless running', javalanche: 'bricks paddle coffee', snipmunk: 'rope cut acorn physics', souperball: 'balls chains soup physics', hippocopter: 'flying launch', flingdom: 'castle crabs throw', slothquake: 'temple running', cabbage: 'taxi driving car', congaroo: 'marbles balls line shooter kangaroo animals cake dance', tumbledye: 'dice cube paint',
+  pigpenny: 'numbers sums plus minus times divide cages pigs calculator'
 }, plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f']/g, '').split(/[^a-z0-9]+/).filter(Boolean);
 /** How many slips of the finger set two words apart: a letter too many, one missing, one wrong, or two the wrong way around. */
 const slips = (a, b) => { let up = [], row = b.split('').reduce((L, c, i) => [...L, i + 1], [0]); for (let i = 1; i <= a.length; i++) { const now = [i]; for (let k = 1; k <= b.length; k++) now[k] = Math.min(row[k] + 1, now[k - 1] + 1, row[k - 1] + (a[i - 1] !== b[k - 1]), i > 1 && k > 1 && a[i - 1] === b[k - 2] && a[i - 2] === b[k - 1] ? up[k - 2] + 1 : 99); up = row; row = now; } return row[b.length]; };
@@ -366,6 +368,7 @@ function settings(g, box, changed) {
     [...row.children].forEach((b, i) => { b.onclick = () => { db.opt[g.id + '.look'] = i; save(); theme(look(g)); [...row.children].forEach((c, k) => c.setAttribute('aria-pressed', k === i)); if (changed) changed(); }; });
   }
   for (const o of g.options || []) {
+    if (o.phone && ZOG.mouse()) continue; // nothing to tilt on a computer
     const l = document.createElement('label');
     l.innerHTML = '<input type="checkbox">'; l.append(o.label);
     l.firstChild.checked = opt(g, o.key);
