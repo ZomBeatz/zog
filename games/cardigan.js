@@ -10,10 +10,12 @@ const LV = {
   hard: { name: 'Hard', info: '8 topics that mix easily', topics: 8, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 3, trick: 0, pick: 1, luck: [0, .15], wits: [.35, .6] },
   expert: { name: 'Expert', info: '9 topics, one of them sneaky', topics: 9, words: [4, 6], cols: [7, 8, 9, 10], drawers: 3, near: 4, trick: 1, pick: 1, luck: [0, .06], wits: [.15, .35] },
   master: { name: 'Master', info: '10 topics, three of them sneaky', topics: 10, words: [4, 7], cols: [9, 10, 10, 11], drawers: 3, near: 4, trick: 3, pick: 1, lift: .4, luck: [0, .03], wits: [.02, .15] },
+  legend: { name: 'Legend', info: '14 topics, four of them sneaky', topics: 14, words: [4, 7], cols: [10, 11, 11, 12], drawers: 4, near: 5, trick: 4, pick: 1, lift: .5, luck: [0, .03], wits: [.02, .15] },
   counted1: { name: 'Easy', info: '5 topics, a few moves to spare', head: 'A set number of moves', topics: 5, words: [4, 5], cols: [3, 4, 4, 5], drawers: 4, near: 0, trick: 0, moves: [.8, .96], give: .1 },
   counted2: { name: 'Medium', info: '6 topics, a couple of moves to spare', topics: 6, words: [4, 6], cols: [4, 5, 5, 6], drawers: 4, near: 1, trick: 0, moves: [.5, .72], give: .05 },
   counted3: { name: 'Hard', info: '8 topics, hardly a move to spare', topics: 8, words: [4, 6], cols: [5, 6, 7, 8], drawers: 3, near: 3, trick: 0, pick: 1, moves: [.2, .42], give: .02 },
-  counted4: { name: 'Expert', info: '9 topics, no moves to waste', topics: 9, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 4, trick: 1, pick: 1, moves: [.04, .15], give: 0 }
+  counted4: { name: 'Expert', info: '9 topics, no moves to waste', topics: 9, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 4, trick: 1, pick: 1, moves: [.04, .15], give: 0 },
+  counted5: { name: 'Master', info: '12 topics, three of them sneaky, no moves to waste', topics: 12, words: [4, 7], cols: [8, 9, 10, 11], drawers: 4, near: 4, trick: 3, pick: 1, lift: .4, moves: [.04, .15], give: 0 }
 };
 const PILES = 4, WASTE = 4, DECK = 5, SHELF = 6;
 /* Cards: 0 to T-1 are the topic cards, and the rest are words. p.a says which topic each card belongs to. p.max = moves allowed, or 0 for as many as you like.
@@ -100,30 +102,45 @@ function shortest(p, s, r, tries, most) {
   } return best && best.m <= most ? best : null;
 }
 
-/* Pairs of topics that are easy to mix up, and how many topics each word could belong to. */
-let mixed = null;
-function mixups() {
-  if (mixed) return mixed; const { list } = ZOG.topics, pals = list.map(() => []), fits = new Map(); list.forEach(t => t.has.forEach(w => fits.set(w, (fits.get(w) || 0) + 1)));
-  list.forEach((t, i) => list.forEach((u, j) => { if (i !== j && !t.trick && !u.trick) { const n = [...t.has].filter(w => u.has.has(w)).length; if (n > 1 && n < 10) pals[i].push(j); } })); return mixed = { pals, fits };
+/* Which topics each deal gets. The topics are split into two halves for good, and a round of deals goes through one half without using a topic twice, then the next round takes the other half.
+   So a topic is always gone for a good while before it's back. The sneaky ones have rounds of their own, since there are fewer. */
+const rounds = new Map(), fine = w => w.length < 10, clean = (T, t) => { const { list } = ZOG.topics; return list[t].words.filter(w => fine(w) && !T.some(u => u !== t && list[u].has.has(w))); };
+/** Can topic t join group T? It can't be too much like the others, and everyone needs enough words that fit nowhere else. pal = the one it's meant to be mixed up with. */
+function joins(V, T, t, pal = -1) {
+  const { both } = ZOG.topics, near = T.filter(u => both(u, t)); if (T.includes(t) || near.some(u => both(u, t) > (u === pal ? 9 : V.near ? 3 : 0))) return false; const all = [...T, t]; return [t, ...near].every(u => clean(all, u).length > V.words[0]);
 }
-function make(r, level) {
-  const V = LV[level], { list } = ZOG.topics, { pals, fits } = mixups(), T = [], names = [], size = [], cards = [], a = [], fine = w => w.length < 10; let tries = 0, links = 0;
-  const alike = (t, u) => [...list[t].has].filter(w => list[u].has.has(w)).length; // no two topics that are nearly the same
-  while (T.length < V.topics) {
-    if (++tries > 300) return null; const sly = T.length < V.trick, pool = !sly && links < V.near && T.length > V.trick ? pals[T[V.trick + int(r, T.length - V.trick)]] : null, i = pool && pool.length ? pool[int(r, pool.length)] : int(r, list.length);
-    if (list[i].trick !== sly || T.includes(i) || list[i].words.filter(fine).length < V.words[0] + 1 || !V.near && T.some(t => alike(t, i)) || !pool && T.some(t => alike(t, i) > 3)) continue; if (pool && pool.length) links++; T.push(i);
-  }
-  if (links < V.near) return null; shuffle(r, T).forEach((t, j) => { names.push(list[t].name); cards.push(list[t].name); a.push(j); });
+/** Shares the topics in L out over the groups, up to size each. links = how many of a group's topics are easy to mix up with another one in it. */
+function share(V, r, L, groups, size, links) {
+  const { both, list } = ZOG.topics, left = new Set(shuffle(r, L.slice())), n = groups.map(T => size - T.length), at = new Map(L.map(t => [t, []])), add = (i, t) => { groups[i].push(t); left.delete(t); at.get(t).push(i); n[i]--; };
+  const like = (T, t) => T.find(u => !list[u].trick && both(u, t) > 1 && both(u, t) < 10 && joins(V, T, t, u)), away = (t, i) => at.get(t).every(k => Math.abs(k - i) > groups.length / 3); // when a topic has to be used again, the two deals are kept far apart
+  if (links) for (const i of groups.keys()) { const t = [...left].find(t => joins(V, groups[i], t)); if (t !== undefined) add(i, t); }
+  for (let k = 0; k < links; k++) for (const i of groups.keys()) { const ok = t => away(t, i) && like(groups[i], t) !== undefined, t = [...left].find(ok) ?? L.find(ok); if (t !== undefined) add(i, t); }
+  const crowd = new Map([...left].map(t => [t, L.filter(u => both(t, u)).length])); // the ones that clash the most find a place first
+  for (const t of [...left].sort((a, b) => crowd.get(b) - crowd.get(a))) { const i = shuffle(r, range(groups.length)).sort((a, b) => n[b] - n[a]).find(i => n[i] > 0 && joins(V, groups[i], t)); if (i !== undefined) add(i, t); }
+  for (const i of groups.keys()) { for (const far of [true, false]) for (const t of [...left, ...shuffle(r, L.slice())]) if (n[i] > 0 && (!far || away(t, i)) && joins(V, groups[i], t)) add(i, t); if (n[i] > 0) groups[i] = null; } return groups;
+}
+/** The topics for deal number num. */
+function topics(level, num) {
+  const V = LV[level], { list } = ZOG.topics, me = Object.keys(LV).indexOf(level) + 1, half = sly => { const L = shuffle(ZOG.rng(me * 7919 + sly), range(list.length).filter(i => !!list[i].trick === !!sly && list[i].words.filter(fine).length > V.words[0])), k = L.length >> 1; return [L.slice(0, k), L.slice(k)]; };
+  const round = (key, L, size, links, base) => { // finds the group for deal n, and makes its whole round of groups the first time
+    const C = Math.floor(L[0].length / size), at = Math.floor((num - 1) / C), id = level + key + at; if (!rounds.has(id)) { if (rounds.size > 40) rounds.clear(); rounds.set(id, share(V, ZOG.rng(me * 104729 + at * 31 + key), L[(at % 2 + 2) % 2], range(C).map(k => base(at * C + k + 1)), size + base(0).length, links)); } return rounds.get(id)[num - 1 - at * C];
+  };
+  const sneaky = n => { const was = num; num = n; const T = round(1, half(1), V.trick, 0, () => []); num = was; return T || []; };
+  return round(0, half(0), V.topics - V.trick, V.near, n => V.trick ? n ? sneaky(n).slice() : range(V.trick) : []);
+}
+async function make(r, level, breathe, num = 1) {
+  const V = LV[level], { list, fits } = ZOG.topics, mine = topics(level, num), names = [], size = [], cards = [], a = []; if (!mine) return null; const T = shuffle(r, mine.slice());
+  T.forEach((t, j) => { names.push(list[t].name); cards.push(list[t].name); a.push(j); });
   for (const [j, t] of T.entries()) { // easy levels lean on words with one meaning, and hard ones on words that could mean something else
-    const n = V.words[0] + int(r, V.words[1] - V.words[0] + 1), W = shuffle(r, list[t].words.filter(w => fine(w) && !T.some(u => u !== t && list[u].has.has(w)))), odd = w => (fits.get(w) > 1 ? 1 : 0) * (V.near > 2 ? -1 : V.near ? 0 : 1); W.sort((x, y) => odd(x) - odd(y)); W.length = Math.min(W.length, n);
+    const n = V.words[0] + int(r, V.words[1] - V.words[0] + 1), W = shuffle(r, clean(T, t)), odd = w => (fits(w) > 1 ? 1 : 0) * (V.near > 2 ? -1 : V.near ? 0 : 1); W.sort((x, y) => odd(x) - odd(y)); W.length = Math.min(W.length, n);
     if (W.length < V.words[0]) return null; size.push(W.length); W.forEach(w => { cards.push(w); a.push(j); });
   }
   const p = { names, size, cards, a, cols: V.cols, drawers: V.drawers, max: 0, pick: !!V.pick };
   for (let k = 0; k < 6; k++) { // the same words can be dealt a few different ways
-    p.deck = shuffle(r, range(cards.length)); const deep = V.cols.reduce((a, b) => a + b), D = p.deck;
+    await breathe(); p.deck = shuffle(r, range(cards.length)); const deep = V.cols.reduce((a, b) => a + b), D = p.deck;
     if (V.lift) for (let i = 0; i < deep; i++) if (D[i] < V.topics && r() < V.lift) { const j = deep + int(r, D.length - deep); [D[i], D[j]] = [D[j], D[i]]; } // most deals with buried topics can't be won
     if (V.moves) { // allow as many moves as makes this level's share of the tries come in on time
-      const N = 60, S = start(p), L = range(N).map(() => playOn(p, S, r, 9, 400)).filter(w => w).sort((x, y) => x.m - y.m), k = range(L.length).filter(i => (i === L.length - 1 || L[i + 1].m > L[i].m) && (i + 1) / N >= V.moves[0] && (i + 1) / N <= V.moves[1]); if (!k.length) continue; return { ...p, max: Math.round(L[top(k)].m * (1 + V.give)), way: L[0].L };
+      const N = 60, S = start(p), L = []; for (let i = 0; i < N; i++) { if (i % 12 === 11) await breathe(); const w = playOn(p, S, r, 9, 400); if (w) L.push(w); } L.sort((x, y) => x.m - y.m); const k = range(L.length).filter(i => (i === L.length - 1 || L[i + 1].m > L[i].m) && (i + 1) / N >= V.moves[0] && (i + 1) / N <= V.moves[1]); if (!k.length) continue; return { ...p, max: Math.round(L[top(k)].m * (1 + V.give)), way: L[0].L };
     }
     const o = odds(p, r, 40, 5, 10); if (o < V.wits[0] || o > V.wits[1]) continue; const l = odds(p, r, 20, 99); if (l >= V.luck[0] && l <= V.luck[1] && solve(p, start(p))) return p;
   } return null;
@@ -141,19 +158,23 @@ function plan(p, s) {
   const q = lite(p, s), way = solve(p, s), m = way === null ? null : easy(p, q) || way; if (!m || m === 'none') return null; const deep = m.card !== undefined && top(s.w) !== m.card, j = s.r.indexOf(m.t);
   return { m, deep, mv: [m.card !== undefined ? WASTE : m.from, m.kind === 'stack' ? m.to : m.kind === 'move' ? s.c.findIndex(C => !C.length) : SHELF + (j < 0 ? s.r.indexOf(-1) : j)] };
 }
+/** How many moves can still be wasted, at most: every card in the deck has to be turned and then filed, and everything else takes one move for each run of cards. Below 0 there aren't enough left. */
+const spare = (p, s) => p.max - s.m - 2 * s.k.length - s.w.length - s.c.reduce((n, C, i) => n + s.d[i] + (C.length > s.d[i]), 0);
 const stuck = (p, s) => { const q = lite(p, s); return !easy(p, q) && !choices(p, q).length; };
 
-const CW = 2.34, CH = 1.4, STEP = (10 - CW) / 3, DARK = [2, 5, 6, 7, 9, 11], ink = t => DARK.includes(t % 12) ? '#24182e' : '#ffffff';
-const BACK = `<rect width="${CW}" height="${CH}" rx=".13" fill="#8c3344" stroke="#3b1820" stroke-width=".04"/><path d="${range(3).map(k => `M${.39 + k * .78} .14L${.7 + k * .78} .7 ${.39 + k * .78} 1.26 ${.08 + k * .78} .7z`).join('')}" fill="#d99a3a"/><path d="${range(3).map(k => `M${.06 + k * .78} .1L${.72 + k * .78} 1.3M${.72 + k * .78} .1L${.06 + k * .78} 1.3`).join('')}" stroke="#f6e6c8" stroke-width=".035" stroke-dasharray=".08 .06"/>`;
-const LOCK = t => `<g transform="translate(.29 1.03) scale(.85)"><path d="M-.1 0V-.09A.1.1 0 0 1 .1-.09V0" fill="none" stroke="${ink(t)}" stroke-width=".06"/><rect x="-.17" y="-.02" width=".34" height=".26" rx=".05" fill="${ink(t)}"/></g>`;
-const front = (word, x = CW) => `<rect width="${x}" height="${CH}" rx=".13" fill="#fffaf0" stroke="#4a3a2a" stroke-width=".04"/><path d="M.02 .76H${x - .02}" stroke="#e0705f" stroke-width=".04"/><path d="M.02 .97H${x - .02}M.02 1.17H${x - .02}" stroke="#a9c4dc" stroke-width=".03"/><text x="${x / 2}" y=".56" font-size="${fitted(word, x - .24, .47)}" fill="#33261a">${word}</text>`;
+const CW = 2.34, LOW = 1.4, HIGH = 1.78, STEP = (10 - CW) / 3, DARK = [2, 5, 6, 7, 9, 11], ink = t => DARK.includes(t % 12) ? '#24182e' : '#ffffff';
+/* Cards come in two heights: low ones, and high ones for tall screens. head = how much of a card shows when another one lies on it. */
+const head = h => h > LOW ? .94 : .76;
+const back = h => `<rect width="${CW}" height="${h}" rx=".13" fill="#8c3344" stroke="#3b1820" stroke-width=".04"/><g transform="scale(1 ${h / LOW})"><path d="${range(3).map(k => `M${.39 + k * .78} .14L${.7 + k * .78} .7 ${.39 + k * .78} 1.26 ${.08 + k * .78} .7z`).join('')}" fill="#d99a3a"/><path d="${range(3).map(k => `M${.06 + k * .78} .1L${.72 + k * .78} 1.3M${.72 + k * .78} .1L${.06 + k * .78} 1.3`).join('')}" stroke="#f6e6c8" stroke-width=".035" stroke-dasharray=".08 .06"/></g>`;
+const LOCK = (t, h) => `<g transform="translate(.29 ${head(h) + .27}) scale(.85)"><path d="M-.1 0V-.09A.1.1 0 0 1 .1-.09V0" fill="none" stroke="${ink(t)}" stroke-width=".06"/><rect x="-.17" y="-.02" width=".34" height=".26" rx=".05" fill="${ink(t)}"/></g>`;
+const front = (word, x = CW, h = LOW) => { const y = head(h), z = fitted(word, x - .24, h > LOW ? .56 : .47); return `<rect width="${x}" height="${h}" rx=".13" fill="#fffaf0" stroke="#4a3a2a" stroke-width=".04"/><path d="M.02 ${y}H${x - .02}" stroke="#e0705f" stroke-width=".04"/><path d="${range(3).map(k => y + .21 * (k + 1)).filter(q => q < h - .15).map(q => `M.02 ${q}H${x - .02}`).join('')}" stroke="#a9c4dc" stroke-width=".03"/><text x="${x / 2}" y="${y / 2 + z * .36 + .02}" font-size="${z}" fill="#33261a">${word}</text>`; };
 /** A topic's name. A long one goes on two lines, split where the longer line is shortest. */
-function titled(name, fill) {
-  const w = CW - .24, W = name.split(' '), wide = L => Math.max(...L.map(ZOG.girth)), one = fitted(name, w, .44), text = (t, y, z) => `<text x="${CW / 2}" y="${y}" font-size="${z}" fill="${fill}">${t}</text>`;
-  if (one > .3 || W.length < 2) return text(name, .54, one); const cut = range(W.length - 1).map(i => [W.slice(0, i + 1).join(' '), W.slice(i + 1).join(' ')]).sort((a, b) => wide(a) - wide(b))[0], z = Math.min(...cut.map(l => fitted(l, w, .33)));
-  return text(cut[0], .34, z) + text(cut[1], .65, z);
+function titled(name, fill, h) {
+  const w = CW - .24, W = name.split(' '), y = head(h) / 2, wide = L => Math.max(...L.map(ZOG.girth)), one = fitted(name, w, h > LOW ? .5 : .44), text = (t, y, z) => `<text x="${CW / 2}" y="${y}" font-size="${z}" fill="${fill}">${t}</text>`;
+  if (one > .3 || W.length < 2) return text(name, y + one * .36 + .02, one); const cut = range(W.length - 1).map(i => [W.slice(0, i + 1).join(' '), W.slice(i + 1).join(' ')]).sort((a, b) => wide(a) - wide(b))[0], z = Math.min(...cut.map(l => fitted(l, w, h > LOW ? .4 : .33)));
+  return text(cut[0], y - .04, z) + text(cut[1], y + z * .92, z);
 }
-const label = (name, t, sub) => `<rect width="${CW}" height="${CH}" rx=".13" fill="${HUES[t % 12]}" stroke="#4a3a2a" stroke-width=".04"/>${titled(name, ink(t))}<path d="M.16 .76H${CW - .16}" stroke="${ink(t)}" stroke-width=".04" opacity=".5"/><text x="${CW / 2}" y="1.14" font-size=".34" font-weight="600" fill="${ink(t)}">${sub}</text>`;
+const label = (name, t, sub, h = LOW) => `<rect width="${CW}" height="${h}" rx=".13" fill="${HUES[t % 12]}" stroke="#4a3a2a" stroke-width=".04"/>${titled(name, ink(t), h)}<path d="M.16 ${head(h)}H${CW - .16}" stroke="${ink(t)}" stroke-width=".04" opacity=".5"/><text x="${CW / 2}" y="${head(h) + (h - head(h)) / 2 + .1}" font-size=".34" font-weight="600" fill="${ink(t)}">${sub}</text>`;
 
 ZOG.add({
   id: 'cardigan', name: 'Cardigan', kind: 'Word solitaire', unit: 'deal',
@@ -163,9 +184,9 @@ ZOG.add({
   rules: ['Colored cards are <b>topics</b>, and the rest are words. Put a topic card in an empty drawer, then file its words there.', 'A drawer empties once all its words are in, ready for the next topic.', 'Words of the same topic can be <b>stacked on each other</b>, and then they move together. Anything can go to an empty pile.', 'Once a topic card is on a stack, that stack is <b>closed</b>. Nothing more can go on it, but it can still move to a drawer in one go.', 'Tap the deck to turn a card. You can go through it as often as you like.', 'On Easy and Medium, tap a card to send it to its spot. From Hard up, tap a card and then tap where it goes. You can always drag.', 'With <b>a set number of moves</b>, every card you turn or move counts. Turning the deck back over is free, and Undo gives you the move back.', 'Every word fits only one topic in the deal, but you won\'t know them all until you\'ve seen their cards. Sneaky topics have a missing word or go by the letters: STAR and GOLD go with ___ FISH.'],
   tags: ['', 'Limited'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }])), rev: 1,
   make, start, won: (p, s) => s.n === p.names.length, extra: (p, s) => `All ${p.names.length} topics filed${p.max ? s.m === p.max ? ' with your very last move' : `, with ${many(p.max - s.m, 'move')} to spare` : ''}${s.tips ? `${p.max ? ' and' : ', with'} ${many(s.tips, 'hint')}` : ''}.`,
-  status: (p, s, G) => G && G.say || (full(p, s) ? 'You\'re out of moves. Undo a few, or clear the board to start this deal over.' : stuck(p, s) ? 'Nothing else fits anywhere. Undo a few moves and try another way.' : s.r.every(t => t < 0) && !s.n ? 'Put a topic card in a drawer, then file its words.' : `${s.n} of ${p.names.length} topics filed.`),
+  status: (p, s, G) => G && G.say || (full(p, s) ? 'You\'re out of moves. Undo a few, or clear the board to start this deal over.' : p.max && spare(p, s) < 0 ? 'There aren\'t enough moves left to file every card. Undo a few and try another way.' : stuck(p, s) ? 'Nothing else fits anywhere. Undo a few moves and try another way.' : s.r.every(t => t < 0) && !s.n ? 'Put a topic card in a drawer, then file its words.' : `${s.n} of ${p.names.length} topics filed.`),
   hint(p, s) {
-    const P = plan(p, s), left = p.max - s.m; if (!P) return { text: p.max ? left ? `There doesn't seem to be a way to finish with ${many(left, 'move')} left. Undo a few and try another way.` : 'You\'re out of moves. Undo a few and try another way.' : solve(p, s) === null ? 'This deal can\'t be won from here. Undo a few moves and try another way.' : 'There doesn\'t seem to be a way to win from here. Undo a few moves and try another way.', lost: true }; const { m, mv, deep } = P, name = t => `“${p.names[t]}”`;
+    const left = p.max - s.m, P = p.max && spare(p, s) < 0 ? null : plan(p, s); if (!P) return { text: p.max ? left ? `There doesn't seem to be a way to finish with ${many(left, 'move')} left. Undo a few and try another way.` : 'You\'re out of moves. Undo a few and try another way.' : solve(p, s) === null ? 'This deal can\'t be won from here. Undo a few moves and try another way.' : 'There doesn\'t seem to be a way to win from here. Undo a few moves and try another way.', lost: true }; const { m, mv, deep } = P, name = t => `“${p.names[t]}”`;
     if (m.kind === 'turn') { const go = q => { let n = 0; for (let m = plan(p, q); m && m.m.kind === 'turn'; m = plan(p, q)) { n += q.k.length > 0; apply(p, q, m.mv); } return n; }, n = go(copy(s)); return { text: n > 1 ? `Turn over the next ${n} cards.` : 'Turn over the next card.', label: 'Do it', act: s => { s.tips++; go(s); } }; }
     if (deep) return { text: m.kind === 'open' ? `The ${name(m.t)} card is in the deck, and it's a good one to do next.` : `There's a card for the ${name(m.t)} drawer in the deck.`, label: 'Find it', act: s => { s.tips++; for (let k = 0; top(s.w) !== m.card && k < 200; k++) apply(p, s, [DECK, WASTE]); } };
     const c = top(run(p, s, mv[0])), card = isTopic(p, c) ? `the ${name(c)} card` : p.cards[c], on = m.kind === 'stack' && p.cards[top(s.c[m.to])], under = mv[0] < WASTE && s.c[mv[0]].length > run(p, s, mv[0]).length, why = under ? ' to get at the card underneath' : '';
@@ -174,43 +195,65 @@ ZOG.add({
   },
   room: true,
   view(G) {
-    const { p, el } = G, W = 10, SY = 1.68, PY = 3.38, H = ZOG.filled(G, W, 10.4, 16.6, 12.3), SPREAD = Math.max(1, Math.min(1.25, H / 12.8)), n = p.drawers, DW = (W - .2 * (n - 1)) / n, DX = j => j * (DW + .2), X = i => i * STEP; let held = null, sel = -1, last = '';
-    el.innerHTML = `<svg viewBox="0 -.05 ${W} ${H + .1}" font-weight="800" text-anchor="middle"><g></g><g></g><g></g></svg>`; const [under, over, above] = el.firstChild.children, was = new Map(), home = p.names.map(() => 0);
-    const cards = p.cards.map((word, i) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = `<g>${isTopic(p, i) ? label(word, i, many(p.size[i], 'word')) + LOCK(i) : front(word)}</g><g>${BACK}</g>`; return g; });
+    /* Three ways to lay the table: sideways the drawers and the deck go to the left of the piles, and on a tall screen there's room to show the last three turned cards. */
+    const { p, el } = G, n = p.drawers, wide = G.tall > 0 && G.tall < .64, DW = wide ? 2.9 : (10 - .2 * (n - 1)) / n, X0 = wide ? DW + CW + .65 : 0, W = X0 + 10, H = wide ? ZOG.filled(G, W, 7.7, 10.2) : ZOG.filled(G, W, 10.4, 17.2, 12.3), tall = !wide && H > 13.2, roomy = wide || tall, CH = tall ? HIGH : LOW, HEAD = head(CH), SHUT = tall ? .38 : .3;
+    const FAN = roomy ? HEAD - .02 : 0, WX = wide ? DW + .3 : 2 * STEP, WY = wide ? 1.65 : 0, KX = wide ? WX : 3 * STEP, SY = wide ? 0 : tall ? CH + 2 * FAN + .2 : 1.68, PY = wide ? 0 : SY + 1.7, SPREAD = Math.max(1, Math.min(1.3, (H - PY) / 8.2)), X = i => X0 + i * STEP, DX = j => wide ? 0 : j * (DW + .2), DY = j => wide ? j * 1.58 : SY;
+    const TALLY = 99, zone = (b, x, y, w, h) => ({ b, x, y, w, h }), Z = [zone(DECK, KX, 0, CW, CH), zone(WASTE, WX, WY, CW, CH + 2 * FAN), ...range(n).map(j => zone(SHELF + j, DX(j), DY(j), DW, 1.42)), ...range(PILES).map(i => zone(i, X(i), PY, CW, H - PY)), wide ? zone(TALLY, 0, n * 1.58, DW, H - n * 1.58) : zone(TALLY, 0, 0, STEP + CW, SY - .3)];
+    let held = null, sel = -1, last = '';
+    el.innerHTML = `<svg viewBox="0 -.05 ${W} ${H + .1}" font-weight="800" text-anchor="middle"><g></g><rect rx=".18" fill="none" stroke="#fbf6e4" stroke-width=".07" visibility="hidden"/><g></g><g></g></svg>`; const [under, aim, over, above] = el.firstChild.children, was = new Map(), home = p.names.map(() => 0);
+    const cards = p.cards.map((word, i) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.innerHTML = `<g>${isTopic(p, i) ? label(word, i, many(p.size[i], 'word'), CH) + LOCK(i, CH) : front(word, CW, CH)}</g><g>${back(CH)}</g>`; return g; });
     const show = (i, x, y, up, quick) => { const g = cards[i], old = was.get(i); g.style.visibility = ''; g.firstChild.style.display = up ? '' : 'none'; g.lastChild.style.display = up ? 'none' : ''; if (isTopic(p, i)) g.firstChild.lastChild.style.display = G.s.c.some(C => C.includes(i)) ? '' : 'none'; g.setAttribute('transform', `translate(${x} ${y})`); over.append(g); was.set(i, [x, y]); if (old && !quick && Math.abs(old[0] - x) + Math.abs(old[1] - y) > .01) ZOG.move(g, [{ transform: `translate(${old[0]}px,${old[1]}px)` }, { transform: `translate(${x}px,${y}px)` }], 170); };
-    const heights = (s, i) => { const C = s.c[i], full = C.reduce((h, _, k) => h + (k === C.length - 1 ? 0 : k < s.d[i] ? .3 : .76), CH), z = Math.min(SPREAD, (H - PY - CH) / Math.max(.01, full - CH)); let y = PY; return C.map((_, k) => { const at = y; y += (k < s.d[i] ? .3 : .76) * z; return at; }); };
-    const pieces = (s, from) => run(p, s, from), spot = (x, y) => y < SY - .1 ? x > X(3) - .1 ? DECK : x > X(2) - .1 ? WASTE : -1 : y < PY - .1 ? SHELF + Math.max(0, Math.min(n - 1, Math.floor(x / (DW + .2)))) : Math.max(0, Math.min(PILES - 1, Math.floor(x / STEP)));
+    const heights = (s, i) => { const C = s.c[i], full = C.reduce((h, _, k) => h + (k === C.length - 1 ? 0 : k < s.d[i] ? SHUT : HEAD), CH), z = Math.min(SPREAD, (H - PY - CH) / Math.max(.01, full - CH)); let y = PY; return C.map((_, k) => { const at = y; y += (k < s.d[i] ? SHUT : HEAD) * z; return at; }); };
+    const pieces = (s, from) => run(p, s, from), far = (z, x, y) => Math.hypot(Math.max(z.x - x, 0, x - z.x - z.w), Math.max(z.y - y, 0, y - z.y - z.h)), spot = (x, y) => { const z = Z.slice().sort((a, b) => far(a, x, y) - far(b, x, y))[0]; return far(z, x, y) < .3 ? z.b : -1; };
+    /** How many moves are left and how many of them can be wasted, or how many topics are done, with a dot for each. */
+    function tally(s) {
+      const left = p.max - s.m, free = p.max ? spare(p, s) : 0, x = wide ? DW / 2 : (STEP + CW) / 2, w = wide ? DW : STEP + CW, T = p.names.length, text = (t, y, z, c) => `<text x="${x}" y="${y}" font-size="${fitted(t, w - .1, z)}" fill="${c}">${t}</text>`, row = Math.min(T, wide && T > 7 ? Math.ceil(T / 2) : T), gap = Math.min(.42, (w - .3) / row), big = tall, y = wide ? n * 1.58 + .02 : big ? .55 : 0, hot = '#ffb199';
+      const lines = p.max ? text(`${many(left, 'move')} left`, y + (big ? .5 : .42), big ? .62 : .5, free < 0 ? hot : '#fbf6e4') + text(free < 0 ? 'not enough to finish' : `${free} to spare`, y + (big ? 1.12 : .86), big ? .44 : .36, free < 1 ? hot : '#e9ebd4') : text(`${s.n} of ${T} topics`, y + (big ? .7 : .56), big ? .62 : .5, '#fbf6e4');
+      return lines + p.names.map((_, k) => `<circle cx="${x + (k % row - (row - 1) / 2) * gap}" cy="${y + (p.max ? big ? 1.7 : 1.2 : big ? 1.4 : 1.02) + Math.floor(k / row) * .36}" r="${big ? .15 : .12}" fill="${k < s.n ? '#ffcf5c' : 'none'}" stroke="#ffcf5c" stroke-width=".05"/>`).join('');
+    }
     function draw() {
-      const s = G.s, left = p.max - s.m, now = JSON.stringify(s); held = null; if (now !== last || G.hint) { last = now; sel = -1; G.say = ''; } above.innerHTML = s.k.length ? `<rect x="${X(3) + CW / 2 - .42}" y=".42" width=".84" height=".56" rx=".28" fill="#3b1820"/><text x="${X(3) + CW / 2}" y=".84" font-size=".4" fill="#fff3d0">${s.k.length}</text>` : ''; s.r.forEach((t, j) => { if (t >= 0) home[t] = j; });
-      under.innerHTML = `<text x="${X(1)}" y=".56" font-size=".5" fill="${p.max && left < 6 ? '#ffb199' : '#fbf6e4'}">${p.max ? `${many(left, 'move')} left` : `${s.n} of ${p.names.length} topics`}</text>${p.names.map((_, k) => `<circle cx="${X(1) + (k - (p.names.length - 1) / 2) * .42}" cy="1.02" r=".14" fill="${k < s.n ? '#ffcf5c' : 'none'}" stroke="#ffcf5c" stroke-width=".05"/>`).join('')}`
-        + [X(2), X(3)].map((x, k) => `<rect x="${x}" width="${CW}" height="${CH}" rx=".13" fill="none" stroke="#8a9c6f" stroke-width=".05" stroke-dasharray="${k ? '' : '.14 .1'}"/>`).join('') + (s.k.length ? '' : s.w.length ? `<path transform="translate(${X(3) + CW / 2} ${CH / 2})" d="M.34-.1A.36.36 0 1 0 .3.2M.4-.36V-.06H.1" fill="none" stroke="#dbe2c6" stroke-width=".1" stroke-linecap="round" stroke-linejoin="round"/>` : '')
-        + s.r.map((t, j) => `<g transform="translate(${DX(j)} ${SY})"><rect width="${DW}" height="1.42" rx=".12" fill="#7d4f2b"/><rect x=".08" y=".08" width="${DW - .16}" height="1.26" rx=".08" fill="${t < 0 ? '#5a371c' : '#b27a47'}"/>${t < 0 ? `<text x="${DW / 2}" y=".84" font-size=".36" font-weight="600" fill="#d8b78f">Empty</text>` : `<rect x=".18" y=".18" width="${DW - .36}" height=".62" rx=".07" fill="${HUES[t % 12]}"/><text x="${DW / 2}" y=".63" font-size="${fitted(p.names[t], DW - .56, .42)}" fill="${ink(t)}">${p.names[t]}</text>${range(p.size[t]).map(k => `<circle cx="${DW / 2 + (k - (p.size[t] - 1) / 2) * .3}" cy="1.07" r=".105" fill="${k < s.f[t] ? '#fff3d0' : '#7d4f2b'}"/>`).join('')}`}</g>`).join('')
+      const s = G.s, now = JSON.stringify(s); held = null; aim.setAttribute('visibility', 'hidden'); if (now !== last || G.hint) { last = now; sel = -1; G.say = ''; } above.innerHTML = s.k.length ? `<rect x="${KX + CW / 2 - .42}" y="${CH / 2 - .28}" width=".84" height=".56" rx=".28" fill="#3b1820"/><text x="${KX + CW / 2}" y="${CH / 2 + .14}" font-size=".4" fill="#fff3d0">${s.k.length}</text>` : ''; s.r.forEach((t, j) => { if (t >= 0) home[t] = j; });
+      under.innerHTML = tally(s)
+        + [[WX, WY], [KX, 0]].map(([x, y], k) => `<rect x="${x}" y="${y}" width="${CW}" height="${CH}" rx=".13" fill="none" stroke="#8a9c6f" stroke-width=".05" stroke-dasharray="${k ? '' : '.14 .1'}"/>`).join('') + (s.k.length ? '' : s.w.length ? `<path transform="translate(${KX + CW / 2} ${CH / 2})" d="M.34-.1A.36.36 0 1 0 .3.2M.4-.36V-.06H.1" fill="none" stroke="#dbe2c6" stroke-width=".1" stroke-linecap="round" stroke-linejoin="round"/>` : '')
+        + s.r.map((t, j) => `<g transform="translate(${DX(j)} ${DY(j)})"><rect width="${DW}" height="1.42" rx=".12" fill="#7d4f2b"/><rect x=".08" y=".08" width="${DW - .16}" height="1.26" rx=".08" fill="${t < 0 ? '#5a371c' : '#b27a47'}"/>${t < 0 ? `<text x="${DW / 2}" y=".84" font-size=".36" font-weight="600" fill="#d8b78f">Empty</text>` : `<rect x=".18" y=".18" width="${DW - .36}" height=".62" rx=".07" fill="${HUES[t % 12]}"/><text x="${DW / 2}" y=".63" font-size="${fitted(p.names[t], DW - .56, .42)}" fill="${ink(t)}">${p.names[t]}</text>${range(p.size[t]).map(k => `<circle cx="${DW / 2 + (k - (p.size[t] - 1) / 2) * .3}" cy="1.07" r=".105" fill="${k < s.f[t] ? '#fff3d0' : '#7d4f2b'}"/>`).join('')}`}</g>`).join('')
         + range(PILES).map(i => `<rect x="${X(i)}" y="${PY}" width="${CW}" height="${CH}" rx=".13" fill="none" stroke="#8a9c6f" stroke-width=".05" stroke-dasharray=".14 .1"/>`).join('');
       const lit = L => { const [x, y] = was.get(L[0]); above.innerHTML += `<rect x="${x}" y="${y}" width="${CW}" height="${was.get(top(L))[1] - y + CH}" rx=".13" fill="none" stroke="#ffcf5c" stroke-width=".13"/>`; };
-      const seen = new Set(), put = (...a) => { seen.add(a[0]); show(...a); };
-      s.k.forEach(c => put(c, X(3), 0, false)); s.w.forEach(c => put(c, X(2), 0, true)); s.c.forEach((C, i) => { const Y = heights(s, i); C.forEach((c, k) => put(c, X(i), Y[k], k >= s.d[i])); }); if (sel >= 0) lit(pieces(s, sel));
-      cards.forEach((g, c) => { if (seen.has(c) || g.style.visibility === 'hidden') return; const old = was.get(c), j = home[p.a[c]], to = [DX(j) + (DW - CW) / 2, SY]; was.set(c, to); g.setAttribute('transform', `translate(${to[0]} ${to[1]})`); const a = old && ZOG.move(g, [{ transform: `translate(${old[0]}px,${old[1]}px)`, opacity: 1 }, { transform: `translate(${to[0]}px,${to[1]}px)`, opacity: .3 }], 200); if (a) a.onfinish = () => { if (!G.s.c.some(C => C.includes(c)) && !G.s.w.includes(c) && !G.s.k.includes(c)) g.style.visibility = 'hidden'; }; else g.style.visibility = 'hidden'; });
+      const seen = new Set(), put = (...a) => { seen.add(a[0]); show(...a); }, first = Math.max(0, s.w.length - 3);
+      s.k.forEach(c => put(c, KX, 0, false)); s.w.forEach((c, k) => put(c, WX, WY + Math.max(0, k - first) * FAN, true)); s.c.forEach((C, i) => { const Y = heights(s, i); C.forEach((c, k) => put(c, X(i), Y[k], k >= s.d[i])); }); if (sel >= 0) lit(pieces(s, sel));
+      cards.forEach((g, c) => { if (seen.has(c) || g.style.visibility === 'hidden') return; const old = was.get(c), j = home[p.a[c]], to = [DX(j) + (DW - CW) / 2, DY(j)]; was.set(c, to); g.setAttribute('transform', `translate(${to[0]} ${to[1]})`); const a = old && ZOG.move(g, [{ transform: `translate(${old[0]}px,${old[1]}px)`, opacity: 1 }, { transform: `translate(${to[0]}px,${to[1]}px)`, opacity: .3 }], 200); if (a) a.onfinish = () => { if (!G.s.c.some(C => C.includes(c)) && !G.s.w.includes(c) && !G.s.k.includes(c)) g.style.visibility = 'hidden'; }; else g.style.visibility = 'hidden'; });
     }
     const go = (a, b) => G.commit(s => { apply(p, s, [a, b]); }), wiggle = L => L.forEach(c => { const [x, y] = was.get(c); ZOG.move(cards[c], [0, .12, -.12, 0].map(q => ({ transform: `translate(${x + q}px,${y}px)` })), 180); });
     const say = (text, from = -1) => { G.hint = null; G.draw(); sel = from; G.say = text; G.draw(); }, called = c => isTopic(p, c) ? `The “${p.names[c]}” card` : p.cards[c], OUT = 'You\'re out of moves. Undo a few, or clear the board to start this deal over.';
     /** Says why a card can't go somewhere, without giving away where it does go. */
     const no = (from, to) => { const s = G.s, R = pieces(s, from), c = top(R); say(full(p, s) ? OUT : to >= SHELF && s.r[to - SHELF] < 0 ? 'An empty drawer needs a topic card first.' : to < WASTE && s.c[to].length && isTopic(p, top(s.c[to])) ? 'That stack is closed, because there\'s a topic card on it.' : to < WASTE && !s.c[to].length ? `${called(c)} already has a pile to itself.` : `${called(c)} doesn't go there.`); wiggle(R); };
+    const and = L => L.length > 1 ? `${L.slice(0, -1).join(', ')} and ${top(L)}` : L[0];
+    /** What's in a drawer, and what the count at the top means. */
+    const inside = (s, t) => { if (t < 0) return 'An empty drawer. Put a topic card in it, then file its words.'; const out = new Set([...s.c.flat(), ...s.k, ...s.w]), L = range(p.cards.length).filter(c => p.a[c] === t && !isTopic(p, c) && !out.has(c)).map(c => p.cards[c]); return `${p.names[t]}: ${L.length ? `${and(L)} ${L.length > 1 ? 'are' : 'is'} in` : 'nothing is in yet'}, ${p.size[t] - L.length} to go.`; };
+    const tell = s => { const L = p.names.filter((_, t) => s.f[t] === p.size[t]), free = p.max && spare(p, s); return `${p.max ? free < 0 ? 'There aren\'t enough moves left to file every card. Undo a few. ' : `Filing every card takes at least ${many(p.max - s.m - free, 'more move')}, so you can waste ${free || 'none'}. ` : ''}${L.length ? `Finished: ${and(L)}.` : 'No topics are finished yet.'}`; };
+    /** The spots a dragged card covers, the most covered first. */
+    const covers = (x, y) => Z.filter(z => z.b !== DECK && z.b !== TALLY).map(z => [Math.max(0, Math.min(x + CW, z.x + z.w) - Math.max(x, z.x)) * Math.max(0, Math.min(y + CH, z.y + z.h) - Math.max(y, z.y)), z]).filter(q => q[0] > .8).sort((a, b) => b[0] - a[0]).map(q => q[1]);
     return {
       w: W, h: H + .1, draw,
       tap(x, y) {
-        const s = G.s, from = spot(x, y), old = sel; if (from < 0 || from === old) return say(''); if (from === DECK) return full(p, s) ? say(OUT) : legal(p, s, [DECK, WASTE]) ? go(DECK, WASTE) : undefined;
-        if (old >= 0 && from !== WASTE) return legal(p, s, [old, from]) ? go(old, from) : no(old, from); if (from >= SHELF) return; const R = pieces(s, from); if (!R.length) return; if (full(p, s)) { say(OUT); return wiggle(R); }
+        const s = G.s, from = spot(x, y), old = sel; if (from < 0 || from === old) return say(''); if (from === TALLY) return say(tell(s)); if (from === DECK) return full(p, s) ? say(OUT) : legal(p, s, [DECK, WASTE]) ? go(DECK, WASTE) : undefined;
+        if (old >= 0 && from !== WASTE) return legal(p, s, [old, from]) ? go(old, from) : no(old, from); if (from >= SHELF) return say(inside(s, s.r[from - SHELF])); const R = pieces(s, from); if (!R.length) return; if (full(p, s)) { say(OUT); return wiggle(R); }
         const c = top(R), t = p.a[c], topic = isTopic(p, c), j = s.r.indexOf(topic && !s.r.includes(t) ? -1 : t), to = p.pick && !topic ? -1 : j >= 0 ? SHELF + j : topic ? -1 : range(PILES).findIndex(i => i !== from && takes(p, s, i, t));
         if (to >= 0) return go(from, to); if (topic) return say(`No drawer is empty. ${called(c)} can go on its own words, but that closes the stack.`, from); if (p.pick) return say(`Where does ${called(c)} go? Tap the spot.`, from);
         if (s.c.some(C => !C.length) && (from === WASTE || s.c[from].length > R.length)) return say(`${called(c)} has no spot yet. You can tap an empty pile for it.`, from); say(`${called(c)} has nowhere to go yet.`); wiggle(R);
       },
       drag(x, y, x0, y0, first) {
         if (first) { if (sel >= 0) say(''); const from = spot(x0, y0), L = from >= 0 && from <= WASTE ? pieces(G.s, from) : []; held = L.length && (from === WASTE || y0 >= was.get(L[0])[1] - .1) ? { from, L, at: L.map(c => was.get(c)) } : null; if (held) L.forEach(c => over.append(cards[c])); }
-        if (held) held.L.forEach((c, k) => { const q = [held.at[k][0] + x - x0, held.at[k][1] + y - y0]; was.set(c, q); cards[c].setAttribute('transform', `translate(${q[0]} ${q[1]})`); }); return true;
+        if (held) {
+          held.L.forEach((c, k) => { const q = [held.at[k][0] + x - x0, held.at[k][1] + y - y0]; was.set(c, q); cards[c].setAttribute('transform', `translate(${q[0]} ${q[1]})`); }); const z = covers(...was.get(held.L[0]))[0], on = z && z.b !== held.from && z.b !== WASTE;
+          if (on) { const C = z.b < PILES && G.s.c[z.b], Y = C && C.length ? top(heights(G.s, z.b)) : z.y, h = z.b < PILES ? CH : z.h; for (const [k, v] of Object.entries({ x: z.x - .06, y: Y - .06, width: z.w + .12, height: h + .12 })) aim.setAttribute(k, v); } aim.setAttribute('visibility', on ? 'visible' : 'hidden');
+        } return true;
       },
-      drop(x, y) { const h = held; held = null; if (!h) return; const [cx, cy] = was.get(h.L[0]), B = [spot(cx + CW / 2, cy + CH / 2), spot(x, y)].filter(b => b !== h.from && b >= 0 && b !== WASTE && b !== DECK), b = B.find(b => legal(p, G.s, [h.from, b])); if (b !== undefined) go(h.from, b); else if (B.length) no(h.from, B[0]); else draw(); }
+      drop(x, y) {
+        const h = held; held = null; if (!h) return; const L = covers(...was.get(h.L[0])).map(z => z.b), at = spot(x, y); if (at >= 0 && at !== DECK && at !== TALLY && !L.includes(at)) L.push(at);
+        const b = L.find(b => b !== h.from && b !== WASTE && legal(p, G.s, [h.from, b])); if (b !== undefined) go(h.from, b); else if (L.length && L[0] !== h.from && L[0] !== WASTE) no(h.from, L[0]); else draw();
+      }
     };
   }
 });
-ZOG.get('cardigan').parts = { solve, odds, legal, apply, run, easy, choices, choose, looks, lite, start, plan, playOn, shortest, copy, LV };
+ZOG.get('cardigan').parts = { solve, odds, legal, apply, run, easy, choices, choose, looks, lite, start, plan, playOn, shortest, copy, LV, topics, spare };
 }
