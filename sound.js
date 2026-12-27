@@ -42,7 +42,7 @@ const VOICES = {
   place: k => { tone(k, 0, 330, 220, .07, .4, 'triangle'); hiss(k, 0, 1500, 900, .035, .45); },
   knock: k => { tone(k, 0, 420, 300, .06, .42, 'triangle'); tone(k, 0, 830, 700, .03, .14); },
   card: k => { hiss(k, 0, 3400, 1700, .07, .48, .7); tone(k, .02, 210, 160, .04, .14, 'triangle'); },
-  thread: k => hiss(k, 0, 2600, 4200, .07, .55, 1.4),
+  thread: k => { tone(k, 0, 430, 340, .08, .17); hiss(k, 0, 900, 560, .05, .16, .7); }, // a needle through soft cloth
   dig: k => { hiss(k, 0, 1100, 520, .11, 1, .9); hiss(k, .03, 2300, 1300, .06, .3); },
   screw: k => { for (let i = 0; i < 3; i++) tone(k, i * .045, 900 + i * 110, 1000 + i * 110, .035, .11, 'square'); tone(k, .15, 330, 260, .06, .28, 'triangle'); },
   pin: k => { hiss(k, 0, 3000, 5200, .09, .16, 2); tone(k, .05, 1250, 1180, .16, .16); tone(k, .05, 1870, 1800, .1, .07); },
@@ -102,20 +102,21 @@ const VOICES = {
 };
 /** Make a sound. v = how loud next to usual, p = how high next to usual. The same sound twice within a blink counts as one. */
 function noise(name, v = 1, p = 1) {
-  if (!on || !ctx || document.hidden || ctx.state !== 'running' && Date.now() - called > 500) return; const t = ctx.currentTime; // still waking up: its clock stands still until then, so the sound comes right after if (t - (last[name] || -1) < .045) return; last[name] = t; idle();
+  if (!on || !ctx || document.hidden || ctx.state !== 'running' && Date.now() - called > 500) return; const t = ctx.currentTime; // still waking up: its clock stands still until then, so the sound comes right after
+  if (t - (last[name] === undefined ? -1 : last[name]) < .045) return; last[name] = t; idle();
   VOICES[name]({ c: ctx, t: t + .002, out, air, v, p });
 }
 
 /* ---------- What to listen for in each game ---------- */
-/* touch = the sound of a move, in the games where you take turns with the clock.
+/* touch = the sound of a move, in the games where you take turns with the clock. It's heard the most, so it's a soft one.
    fx = what the little bits of news a game shows on its board sound like, by kind, or worked out by a function (e, s).
    up, down, any = [number(s, p), sound], for whenever a number about the game goes up, goes down or changes.
    A sound is a name, or [name, loudness, pitch], or nothing. watch = this game moves by itself without the shell's help, so it has to be looked at all the time. */
 const num = v => typeof v === 'number' ? v : 0, sum = L => { let n = 0; for (const v of L) n += v; return n; }, count = (L, f) => { let n = 0; for (const v of L) if (f(v)) n++; return n; }, high = n => 2 ** (Math.min(n, 14) / 12);
 const EARS = {
   pocketopus: {}, belltoll: {}, hauntback: {}, // these see to it themselves
-  numbskull: { touch: 'key' }, tallymark: { touch: 'key' }, vaultword: { touch: 'key' }, alphabroth: { touch: 'drip' }, skyspell: { touch: 'chime' }, foglight: { touch: 'key' }, marshwalk: { touch: 'place' }, rootwork: { touch: 'place' }, molehush: { touch: 'dig' }, stitchery: { touch: 'thread' }, tumbledye: { touch: 'place' },
-  tombstack: { touch: 'card' }, suitcase: { touch: 'card' }, wordkin: { touch: 'card' }, cardigan: { touch: 'card', up: [[s => s.n, 'chime']] }, shellmates: { touch: 'clack' }, benchfeud: { touch: 'knock' }, slimeslide: { touch: 'bubble' }, toadstool: { touch: 'hop' }, screwloose: { touch: 'screw' }, wafflock: { touch: 'place', up: [[s => s.eaten, 'crunch']] },
+  numbskull: { touch: 'key' }, tallymark: { touch: 'key' }, vaultword: { touch: 'key' }, alphabroth: { touch: 'drip' }, skyspell: { touch: 'chime' }, foglight: { touch: 'key' }, marshwalk: { touch: 'place' }, rootwork: { touch: 'place' }, molehush: { touch: ['dig', .65] }, stitchery: { touch: 'thread' }, tumbledye: { touch: 'place' },
+  tombstack: { touch: 'card' }, suitcase: { touch: 'card' }, spider: { touch: 'card', up: [[s => s.f.length, 'chime']], down: [[s => s.st.length, 'swish']] }, wordkin: { touch: 'card' }, cardigan: { touch: 'card', up: [[s => s.n, 'chime']] }, shellmates: { touch: ['clack', .5] }, benchfeud: { touch: 'knock' }, slimeslide: { touch: 'bubble' }, toadstool: { touch: 'hop' }, screwloose: { touch: 'screw' }, wafflock: { touch: 'place', up: [[s => s.eaten, 'crunch']] },
   tugpin: { touch: 'pin' }, knightsum: { touch: 'sword' }, honkout: { touch: 'whoosh' }, breadroll: { touch: 'place' }, tailspin: { touch: 'squeak', up: [[s => s.b, 'bonk']] }, fixflop: { up: [[s => s.d.length, 'chime'], [s => s.x.length, 'clang']], touch: 'tap' }, bubblyak: { touch: 'shot', up: [[s => s.score, 'pop']] },
   fizzbluff: { touch: 'gulp', down: [[s => s.v[0], 'ow'], [s => s.v[1], 'splash']] },
   nogginfair: { up: [[s => num(s.right) + num(s.hooked) + num(s.len) + num(s.n) + num(s.k), 'pip'], [s => num(s.wrong) + num(s.slips) + num(s.missed) + num(s.miss) + num(s.early) + num(s.off) + num(s.bad), 'dull']], down: [[s => num(s.lit), 'dull']] },
@@ -144,7 +145,7 @@ const EARS = {
   gravegulp: { watch: true, up: [[s => s.n, s => ['pop', .7, 1.25 / high(Math.min(12, Math.sqrt(s.holes[0].m)))]], [s => s.holes[0].dash, 'whoosh'], [s => count(s.holes, h => h.out), 'gulp2']], down: [[s => s.jar.length, 'chime']] },
   hordeline: { watch: true, up: [[s => count(s.o, o => o === 1), 'chime'], [s => s.l.length, 'swish'], [s => sum(s.did), 'zap']], down: [[s => count(s.o, o => o === 1), 'ow']] }
 };
-let G = null, S = null, was = null, heard = new WeakSet(), loop = 0;
+let G = null, S = null, was = null, heard = new WeakSet(), loop = 0, moves = 0;
 const play = (q, s, by) => { if (typeof q === 'function') q = q(s, by); if (!q) return 0; if (typeof q === 'string') noise(q); else noise(...q); return 1; };
 const numbers = (E, s, p) => ['up', 'down', 'any'].map(k => (E[k] || []).map(r => r[0](s, p)));
 /** Compare the game with how it was a moment ago, and sound out what happened. moved = the player just made a move. */
@@ -153,7 +154,7 @@ function hear(g, moved) {
   if (g !== G || s !== S) { G = g; S = s; was = numbers(E, s, g.p); heard = new WeakSet(Array.isArray(s.fx) ? s.fx.filter(e => typeof e === 'object') : []); if (E.watch && !loop) loop = requestAnimationFrame(look); return; } // another game, or another moment in this one
   let n = 0; if (E.fx && Array.isArray(s.fx)) for (const e of s.fx) if (!heard.has(e)) { heard.add(e); const q = typeof E.fx === 'function' ? E.fx(e, s) : E.fx[e.k]; n += play(typeof q === 'function' ? q(e, s) : q, s); }
   const now = numbers(E, s, g.p); ['up', 'down', 'any'].forEach((k, a) => (E[k] || []).forEach((r, i) => { const d = now[a][i] - was[a][i]; if (k === 'up' ? d > 0 : k === 'down' ? d < 0 : d) n += play(r[1], s, d); })); was = now;
-  if (moved && !n && E.touch) noise(E.touch);
+  if (moved && !n && E.touch) { const now = Date.now(), run = now - moves < 220; moves = now; const [name, v = 1] = [].concat(E.touch); noise(name, run ? v * .55 : v); } // a whole row in one go stays soft
 }
 function look() { loop = 0; if (!on || !G || !G.alive()) { G = null; return; } hear(G); loop = requestAnimationFrame(look); }
 /** Turn sounds on or off. tapped = by hand just now, so they may start right away. */

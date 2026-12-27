@@ -49,9 +49,13 @@ const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : g.levels[lv].stages
 /** Levels you play for a best score go on as long as you can, so counting them means nothing. */
 const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; return last && n > last ? 'All done' : 'Stage ' + n; };
 const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
+/** In a game with one Play button: which of its kinds is switched on. */
+const picked = g => { const lv = db.opt[g.id + '.pick']; return g.levels[lv] ? lv : Object.keys(g.levels).find(k => live(g, k)) || Object.keys(g.levels)[0]; };
+/** What a board is called: its level and number, or just its number. */
+const called = (g, lv, num) => g.pick ? `${g.unit[0].toUpperCase() + g.unit.slice(1)}\u00a0${num}` : `${g.levels[lv].full}\u00a0${num}`;
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-for (const g of ZOG.games) if (g.adopt && db.g[g.id]) try { g.adopt(db.g[g.id]); } catch (e) { /* leave the old save as it is */ }
+for (const g of ZOG.games) if (g.adopt && (db.g[g.id] || g.from && db.g[g.from])) try { g.adopt(rec(g), db); } catch (e) { /* leave the old save as it is */ }
 
 /* Boards are made ahead of time so the next one is usually ready. */
 let rush = null; // the board someone is waiting for, which everything else makes way for
@@ -69,10 +73,10 @@ async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, 
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
-const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan']]; // too alike for one day
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark'], ['tombstack', 'suitcase', 'cardigan', 'spider']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }, { n: 59, from: 20822, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -227,10 +231,10 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
-const FRESH = 'cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
+const FRESH = 'spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
 const KINDS = {
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin breadroll snipmunk souperball',
-  Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
+  Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 let kind = 'All', query = '';
@@ -239,7 +243,7 @@ function lately() {
   db.last = (db.last || ZOG.games.flatMap(g => Object.keys(g.levels).filter(lv => live(g, lv)).slice(0, 1).map(lv => [g.id, lv]))).filter(([id, lv]) => ZOG.get(id) && ZOG.get(id).levels[lv]).slice(0, 4);
   const box = $('lately'); box.hidden = !db.last.length; box.innerHTML = '<h2>Keep playing</h2>';
   for (const [id, lv] of db.last) {
-    const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : `${L.full} ${numOf(g, lv)}`}</span>`;
+    const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : called(g, lv, numOf(g, lv))}</span>`;
     b.onclick = () => { history.pushState({ id }, ''); go(L.stages ? { id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id } : { id, lv }); }; box.append(b); // so that Back goes to the game's own page
   }
 }
@@ -274,7 +278,7 @@ function like(g) {
 const GLASS = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>';
 /* What else people might call these games. Their names, kinds and level names are looked through too. */
 const ALSO = {
-  emberlot: 'fire star', numbskull: 'numbers', tallymark: 'numbers sums', marshwalk: 'bridges islands', foglight: 'light bulbs', rootwork: 'pipes plumbing water flowers', molehush: 'mines minesweeper bombs', vaultword: 'letters five', alphabroth: 'letters crossword anagram', skyspell: 'letters', stitchery: 'nonogram embroidery sewing', tombstack: 'klondike patience', suitcase: 'patience solitaire', wordkin: 'categories connect', cardigan: 'word cards patience',
+  emberlot: 'fire star', numbskull: 'numbers', tallymark: 'numbers sums', marshwalk: 'bridges islands', foglight: 'light bulbs', rootwork: 'pipes plumbing water flowers', molehush: 'mines minesweeper bombs', vaultword: 'letters five', alphabroth: 'letters crossword anagram', skyspell: 'letters', stitchery: 'nonogram embroidery sewing', tombstack: 'klondike patience', suitcase: 'free cell patience solitaire', spider: 'solitaire patience cards one suit two suits four suits', wordkin: 'categories connect', cardigan: 'word cards patience',
   slimeslide: 'numbers double tiles', gravegulp: 'black hole city', hordeline: 'zombies war strategy', hauntback: 'memory parrot', batwatch: 'memory fish', belltoll: 'memory music repeat', brewswitch: 'sorting reaction', nogginfair: 'brain tests memory reaction iq', crumbguard: 'tower defense plants zombies bugs', bobblebrawl: 'gun fight shooting', fizzbluff: 'roulette soda dare', wafflock: 'blocks shapes', toadstool: 'frogs sort water bottles', bumpiter: 'planets space jar', shellmates: 'mahjong pairs', bubblyak: 'bubbles balls', benchfeud: 'checkers four in a row dots and boxes board', screwloose: 'nuts bolts screws',
   tugpin: 'pins lava gold', knightsum: 'tower dragon', quackrush: 'ducks gates math', dampduke: 'match three king emperor water', fixflop: 'tools house', finmunch: 'fish shark', honkout: 'cars parking', digsplash: 'sand water', snowvolley: 'penguins snow', dinomerge: 'dinosaurs robots', quillpop: 'bubbles balloons hedgehog', tailspin: 'cube arrows mice cat 3d', llamaslam: 'pinata punch hit', pocketopus: 'billiards snooker eight ball nine ball cue', breadroll: 'block bridge toast', armadodge: 'maze armadillo', flapjackal: 'bird flying flappy wings pancakes',
   routerunner: 'dino offline endless running', javalanche: 'bricks paddle coffee', snipmunk: 'rope cut acorn physics', souperball: 'balls chains soup physics', hippocopter: 'flying launch', flingdom: 'castle crabs throw', slothquake: 'temple running', cabbage: 'taxi driving car', tumbledye: 'dice cube paint'
@@ -338,13 +342,17 @@ function menu(g) {
   like(g); $('art').innerHTML = art(g); $('name').textContent = g.name; $('goal').textContent = g.goal;
   $('levels').innerHTML = ''; $('opts').innerHTML = ''; $('more').innerHTML = '';
   const R = rec(g);
-  for (const [lv, L] of Object.entries(g.levels).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
+  for (const [lv, L] of Object.entries(g.levels).filter(q => !g.pick || q[0] === picked(g)).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
     const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
-    b.innerHTML = `<b>${L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    b.innerHTML = `<b>${g.pick ? 'Play' : L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`); if (won3(g, lv)) b.firstChild.nextSibling.append(` · ${won3(g, lv)} of ${(num - 1) * 3} stars`);
     if (L.head) { const h = document.createElement('h3'); h.textContent = L.head; $('levels').append(h); }
     b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
     $('levels').append(b);
+  }
+  if (g.pick) { // these have one Play button, and a small switch under it
+    const row = document.createElement('div'); row.className = 'choice'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', g.pick); row.innerHTML = Object.entries(g.levels).map(([lv, L]) => `<button aria-pressed="${lv === picked(g)}">${L.name}</button>`).join('');
+    [...row.children].forEach((b, i) => { b.onclick = () => { db.opt[g.id + '.pick'] = Object.keys(g.levels)[i]; save(); const y = scrollY; menu(g); scrollTo(0, y); $('levels').querySelector('.choice').children[i].focus({ preventScroll: true }); }; }); $('levels').append(row);
   }
   const many = g.looks || (g.options || []).length > 2, set = many ? document.createElement('details') : $('opts');
   if (many) { set.innerHTML = '<summary>Settings</summary>'; settings(g, set); } else settings(g, set);
@@ -413,7 +421,7 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.full}\u00a0${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : (L.stages ? 'Stage' : L.full) + (lone(L) ? '' : '\u00a0' + p.num)}`;
+  $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : g.rest && !D ? `${L.full}\u00a0${p.num}` : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? 'Stage\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
@@ -540,7 +548,7 @@ $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.
 /* An action game can end in the middle of some frantic tapping. For a moment those taps don't count, so nobody skips the result by accident. */
 let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && G.g.arcade && Date.now() - ended < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 /* Action games and pool can't be undone, so starting over takes a second tap once you're under way. */
-let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && (G.g.arcade || G.g.noBack) ? 'Start over' : 'Clear'; };
+let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && (G.g.arcade || G.g.noBack) ? 'Start over' : G && G.g.unit === 'deal' ? 'Restart' : 'Clear'; };
 $('clear').onclick = () => {
   if (!G) return; if ((G.g.arcade || G.g.noBack) && !G.g.quick && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
   unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (G.g.arcade || G.g.noBack) G.first = JSON.stringify(G.s); });

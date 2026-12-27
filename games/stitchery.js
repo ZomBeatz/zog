@@ -4,50 +4,110 @@ const { rng, pick, shuffle, range } = ZOG;
 const LV = { easy: { w: 8, h: 8 }, medium: { w: 10, h: 10 }, hard: { w: 15, h: 15 }, expert: { w: 15, h: 20 } };
 const C = { red: '#d1344b', pink: '#ef7fa6', orange: '#ee8a2c', gold: '#e8b423', green: '#4a9a4b', dark: '#2f6b46', teal: '#1f9490', blue: '#3b74c4', navy: '#33407c', purple: '#8453b0', brown: '#8a5733', gray: '#7f8794', black: '#3b3340', tan: '#cf9f63' }, KEYS = Object.keys(C);
 
-/* Drawing on a 100 × 100 sheet. d.e = ellipse, d.r = box, d.p = polygon, d.l = thick line; color 0 cuts a hole. */
+/* Drawing on a 100 × 100 sheet. d.e = ellipse, d.r = box, d.p = polygon, d.l = thick line, d.turn = tilt whatever comes next; color 0 cuts a hole.
+   A picture that's the same on both sides is half a puzzle, so these are seen from the side, tilted, or have something going on. */
 const ART = {
-  mushroom(d, j) { d.e(50, 46, j(38, 49), j(32, 44), 'red'); d.r(0, 50, 100, 100, 0); d.r(j(34, 40), 50, j(60, 66), j(88, 100), 'tan'); d.e(j(28, 40), j(26, 36), 7, 7, 0); d.e(j(60, 72), j(26, 40), 7, 7, 0); },
-  house(d, j) { d.p([[50, j(0, 10)], [100, 48], [0, 48]], 'red'); d.r(12, 48, 88, 100, 'tan'); d.r(j(40, 58), 68, j(62, 74), 100, 0); d.r(22, 58, j(32, 38), 72, 0); if (j(0, 1) > .4) d.r(72, 4, 84, 34, 'brown'); },
-  'pine tree'(d, j) { const a = j(24, 32), b = j(34, 42); d.p([[50, 0], [50 + a, 36], [50 - a, 36]], 'green'); d.p([[50, 16], [50 + b, 60], [50 - b, 60]], 'green'); d.p([[50, 36], [98, 86], [2, 86]], 'dark'); d.r(42, 86, 58, 100, 'brown'); },
-  heart(d, j) { const y = j(26, 34); d.e(28, y, 27, 25, 'red'); d.e(72, y, 27, 25, 'red'); d.p([[2, y + 6], [98, y + 6], [50, 100]], 'red'); if (j(0, 1) > .4) d.e(26, y - 2, 8, 8, 0); },
-  fish(d, j) { d.e(42, 50, j(38, 42), j(26, 36), 'orange'); d.p([[70, 50], [100, j(14, 26)], [100, j(74, 86)]], 'gold'); d.e(22, 42, 6, 6, 0); if (j(0, 1) > .5) d.r(44, 28, 51, 72, 0); },
-  cat(d, j) { const c = pick(d.R, ['orange', 'gray', 'black']); d.p([[8, j(0, 8)], [42, 28], [10, 52]], c); d.p([[92, 4], [58, 28], [90, 52]], c); d.e(50, 58, 45, j(36, 42), c); d.e(32, 52, 7, j(6, 9), 0); d.e(68, 52, 7, 8, 0); d.r(44, 68, 56, 75, 'pink'); },
-  ghost(d, j) { d.e(50, 40, j(36, 44), 39, 'purple'); d.r(12, 42, 88, 100, 'purple'); d.e(36, 38, 7, j(7, 11), 0); d.e(64, 38, 7, 9, 0); d.p([[22, 100], [33, 82], [43, 100]], 0); d.p([[57, 100], [67, 82], [78, 100]], 0); if (j(0, 1) > .5) d.e(50, 62, 7, 8, 0); },
-  skull(d, j) { d.e(50, 42, j(42, 48), 41, 'gray'); d.r(26, 66, 74, 100, 'gray'); d.e(30, 46, j(9, 13), 12, 0); d.e(70, 46, 11, 12, 0); d.p([[50, 58], [58, 72], [42, 72]], 0); d.r(38, 86, 44, 100, 0); d.r(56, 86, 62, 100, 0); },
-  sailboat(d, j) { d.r(46, 0, 54, 72, 'brown'); d.p([[56, 4], [j(88, 98), 60], [56, 60]], 'gold'); d.p([[42, 16], [42, 60], [j(6, 18), 60]], 'orange'); d.p([[2, 70], [98, 70], [80, j(88, 98)], [20, 94]], 'red'); },
-  rocket(d, j) { d.e(50, 42, j(19, 25), 43, 'gray'); d.p([[30, 46], [6, 84], [30, 76]], 'red'); d.p([[70, 46], [94, 84], [70, 76]], 'red'); d.e(50, 34, 9, 9, 0); d.p([[36, 80], [64, 80], [50, 102]], 'orange'); },
-  flower(d, j) { const n = pick(d.R, [5, 6]), t = j(0, 1); d.r(46, 50, 54, 100, 'green'); d.e(j(66, 72), 82, 16, 8, 'green'); if (j(0, 1) > .5) d.e(30, 88, 15, 7, 'green'); for (let i = 0; i < n; i++) d.e(50 + 22 * Math.cos(t + i * 6.283 / n), 32 + 21 * Math.sin(t + i * 6.283 / n), 14, 13, 'pink'); d.e(50, 32, 10, 10, 'gold'); },
-  cactus(d, j) { const a = j(38, 50), b = j(28, 40); d.r(38, 6, 62, 100, 'green'); d.e(50, 10, 12, 10, 'green'); d.r(10, a - 20, 24, a + 14, 'green'); d.r(10, a + 6, 40, a + 20, 'green'); d.r(76, b - 14, 90, b + 24, 'green'); d.r(60, b + 14, 90, b + 28, 'green'); if (j(0, 1) > .5) d.r(0, 92, 100, 100, 'tan'); },
-  umbrella(d, j) { d.e(50, 50, 48, j(40, 48), 'teal'); d.r(0, 50, 100, 100, 0); d.r(46, 50, 54, 92, 'brown'); d.r(28, 88, 54, 97, 'brown'); d.r(28, j(76, 84), 36, 96, 'brown'); d.e(26, 52, 9, 8, 0); d.e(74, 52, 9, 8, 0); },
-  mug(d, j) { d.e(74, 62, 24, j(19, 24), 'blue'); d.e(74, 62, 12, 11, 0); d.r(8, 34, 74, 98, 'blue'); d.r(j(18, 26), 4, 32, 24, 'gray'); d.r(50, j(4, 12), 58, 24, 'gray'); },
-  key(d, j) { d.e(28, 28, 27, 27, 'gold'); d.e(28, 28, 11, 11, 0); d.l(42, 42, 94, 94, 13, 'gold'); const a = j(66, 72); d.l(a, a, a + 14, a - 14, 11, 'gold'); d.l(88, 88, 100, 76, 11, 'gold'); },
-  'moon and stars'(d, j) { d.e(44, 50, 43, 48, 'gold'); d.e(j(64, 70), j(38, 46), 38, 40, 0); d.e(76, 30, 8, 8, 'blue'); d.e(j(82, 92), 62, 7, 7, 'blue'); },
-  apple(d, j) { d.e(33, 60, 30, j(32, 38), 'red'); d.e(67, 60, 30, 36, 'red'); d.r(46, 6, 54, 34, 'brown'); d.e(j(66, 74), 14, 17, 9, 'green'); if (j(0, 1) > .4) d.e(26, 50, 7, 9, 0); },
-  butterfly(d, j) { const a = j(24, 34), b = j(66, 78); d.e(24, a, 24, 25, 'purple'); d.e(76, a, 24, 25, 'purple'); d.e(28, b, 19, 20, 'pink'); d.e(72, b, 19, 20, 'pink'); d.r(44, 14, 56, 94, 'black'); d.e(24, a, 8, 8, 0); d.e(76, a, 8, 8, 0); },
+  // animals, all seen from the side or up to something
+  snail(d, j) { d.r(8, 80, 94, 95, 'tan'); d.r(8, 48, 25, 90, 'tan'); d.l(12, 50, 5, 28, 7, 'tan'); d.l(20, 50, 28, 28, 7, 'tan'); d.e(62, 50, j(30, 34), 33, 'orange'); d.e(60, 54, 19, 20, 0); d.e(64, 58, 10, 10, 'orange'); },
+  elephant(d, j) { d.e(64, 48, 33, j(25, 29), 'gray'); d.r(40, 60, 55, 98, 'gray'); d.r(78, 56, 93, 98, 'gray'); d.e(30, 38, 21, 23, 'gray'); d.l(14, 46, 10, 86, 12, 'gray'); d.l(8, 90, 24, 90, 10, 'gray'); d.e(40, 40, 8, 14, 0); d.l(96, 44, 98, 68, 6, 'gray'); d.e(20, 34, 4, 4, 0); },
+  whale(d, j) { d.e(42, 68, 42, j(25, 29), 'blue'); d.p([[72, 62], [90, 40], [80, 24], [100, 30], [100, 58], [82, 84]], 'blue'); d.e(18, 62, 5, 5, 0); d.r(6, 78, 40, 84, 0); d.l(38, 40, 38, 18, 7, 'teal'); d.l(38, 18, 22, 10, 8, 'teal'); d.l(38, 18, 54, 6, 8, 'teal'); },
+  dog(d, j) { d.r(26, 46, 82, 72, 'brown'); d.r(8, 20, 40, 50, 'brown'); d.r(0, 34, 12, 48, 'brown'); d.r(30, 12, 44, 40, 'black'); d.r(26, 68, 38, 100, 'brown'); d.r(70, 68, 82, 100, 'brown'); d.l(80, 50, 96, j(20, 30), 9, 'brown'); d.e(18, 30, 4, 5, 0); },
+  bird(d, j) { d.e(48, 46, 29, j(21, 25), 'blue'); d.e(28, 26, 17, 17, 'blue'); d.p([[14, 20], [0, 30], [14, 34]], 'orange'); d.p([[66, 40], [100, j(52, 62)], [94, 76], [58, 62]], 'navy'); d.r(40, 66, 47, 84, 'orange'); d.r(0, 82, 100, 91, 'brown'); d.e(84, 94, 14, 7, 'green'); d.e(24, 22, 5, 5, 0); },
+  swan(d, j) { d.e(62, 74, 36, j(18, 21), 'pink'); d.l(28, 72, 20, 44, 13, 'pink'); d.l(20, 44, 32, 18, 12, 'pink'); d.e(26, 13, 14, 10, 'pink'); d.p([[14, 8], [0, 18], [14, 20]], 'orange'); d.p([[80, 68], [100, 42], [98, 76]], 'pink'); d.r(0, 90, 100, 98, 'blue'); },
+  rooster(d, j) { d.e(48, 58, 27, 20, 'brown'); d.l(30, 28, 38, 56, 19, 'brown'); d.e(28, 24, 13, 13, 'brown'); d.r(20, 2, 38, 14, 'red'); d.p([[16, 22], [2, 29], [16, 34]], 'gold'); d.r(16, 34, 24, 46, 'red'); d.p([[62, 54], [70, 20], [90, j(8, 16)], [100, 34], [90, 66]], 'dark'); d.r(42, 76, 49, 98, 'gold'); d.r(32, 92, 49, 99, 'gold'); d.e(26, 22, 4, 4, 0); },
+  turtle(d, j) { d.e(44, 56, 38, j(34, 40), 'green'); d.r(0, 58, 100, 100, 0); d.r(4, 56, 84, 68, 'dark'); d.e(88, 44, 12, 13, 'tan'); d.r(76, 50, 90, 64, 'tan'); d.r(14, 66, 30, 86, 'tan'); d.r(60, 66, 76, 86, 'tan'); d.p([[8, 60], [0, 78], [14, 68]], 'tan'); d.e(36, 38, 8, 8, 0); d.e(58, 44, 6, 6, 0); },
+  dinosaur(d, j) { d.e(56, 62, 30, 20, 'green'); d.l(38, 58, 26, 16, 16, 'green'); d.e(18, 13, 18, 11, 'green'); d.p([[72, 50], [100, 58], [100, j(68, 78)], [76, 78]], 'green'); d.r(34, 68, 49, 100, 'green'); d.r(64, 68, 79, 100, 'green'); d.e(16, 10, 4, 4, 0); d.p([[44, 48], [54, 30], [62, 48]], 'dark'); d.p([[62, 48], [72, 34], [78, 52]], 'dark'); },
+  giraffe(d, j) { d.l(38, 56, 28, 14, 13, 'gold'); d.e(20, 13, 17, 9, 'gold'); d.r(28, 0, 34, 10, 'brown'); d.r(32, 48, 84, 68, 'gold'); d.r(32, 60, 42, 100, 'gold'); d.r(74, 60, 84, 100, 'gold'); d.l(84, 52, 96, j(68, 78), 6, 'brown'); d.e(52, 56, 6, 5, 0); d.e(68, 60, 5, 5, 0); },
+  rabbit(d, j) { d.e(58, 70, 32, 28, 'gray'); d.e(30, 46, 20, 17, 'gray'); d.l(34, 34, j(20, 28), 5, 11, 'gray'); d.l(42, 36, 52, 6, 11, 'gray'); d.e(90, 78, 10, 10, 'pink'); d.r(16, 88, 60, 99, 'gray'); d.e(24, 42, 5, 5, 0); },
+  squirrel(d, j) { d.e(76, 46, 20, 38, 'orange'); d.e(68, 16, 20, 15, 'orange'); d.e(66, 32, 9, 12, 0); d.e(46, 68, 23, 28, 'brown'); d.e(28, 38, 18, 15, 'brown'); d.p([[30, 28], [36, 10], [44, 30]], 'brown'); d.r(26, 88, 84, 98, 'brown'); d.e(14, 66, 10, j(10, 13), 'gold'); d.r(6, 52, 22, 59, 'brown'); d.e(24, 35, 4, 4, 0); },
+  fox(d, j) { d.r(28, 48, 72, 72, 'orange'); d.p([[4, 48], [22, 26], [24, 6], [34, 22], [44, 10], [46, 54], [26, 60]], 'orange'); d.r(28, 66, 38, 98, 'orange'); d.r(62, 66, 72, 98, 'orange'); d.p([[66, 48], [90, 22], [100, 40], [96, 66], [72, 66]], 'red'); d.p([[88, j(18, 26)], [100, 14], [100, 40]], 'gray'); d.e(28, 36, 4, 4, 0); },
+  crocodile(d, j) { d.r(36, 48, 84, 70, 'green'); d.p([[42, 48], [0, j(22, 30)], [2, 40], [42, 62]], 'green'); d.p([[42, 62], [0, 72], [0, 82], [42, 74]], 'dark'); d.e(40, 42, 9, 9, 'green'); d.e(40, 40, 4, 4, 0); d.p([[80, 48], [100, 58], [100, 90], [80, 70]], 'green'); d.r(44, 66, 54, 88, 'green'); d.r(68, 66, 78, 88, 'green'); d.p([[54, 48], [60, 36], [66, 48]], 'dark'); d.p([[68, 48], [74, 36], [80, 48]], 'dark'); },
+  shark(d, j) { d.e(46, 54, 45, j(18, 21), 'gray'); d.p([[42, 40], [62, 6], [68, 44]], 'gray'); d.p([[82, 52], [98, 22], [94, 54], [100, 84]], 'gray'); d.p([[36, 68], [54, 66], [62, 94]], 'gray'); d.e(18, 48, 4, 5, 0); d.p([[4, 62], [26, 60], [16, 70]], 0); d.r(30, 46, 34, 60, 0); },
+  seahorse(d, j) { d.e(42, 18, 17, 14, 'orange'); d.l(32, 20, 8, j(22, 28), 9, 'orange'); d.l(50, 24, 60, 48, 22, 'orange'); d.l(60, 48, 50, 70, 17, 'orange'); d.e(42, 84, 19, 15, 'orange'); d.e(38, 82, 8, 6, 0); d.p([[68, 38], [92, 34], [86, 60], [66, 56]], 'gold'); d.r(40, 0, 54, 8, 'gold'); d.e(38, 16, 4, 4, 0); },
+  snake(d, j) { d.r(6, 84, 90, 97, 'green'); d.r(78, 60, 90, 90, 'green'); d.r(22, 60, 90, 72, 'green'); d.r(22, 36, 34, 70, 'green'); d.r(22, 36, 74, 48, 'green'); d.r(62, 14, 74, 46, 'green'); d.e(74, 14, 18, j(11, 14), 'green'); d.e(78, 10, 4, 4, 0); d.r(88, 16, 100, 21, 'red'); d.p([[8, 84], [0, 70], [0, 97]], 'green'); },
+  bat(d, j) { d.turn(j(14, 26)); const t = j(12, 22); d.p([[50, 42], [4, t], [2, 74], [18, 60], [32, 76], [50, 64]], 'black'); d.p([[50, 42], [96, t + 18], [92, 84], [80, 64], [66, 78], [50, 64]], 'black'); d.e(50, 52, 14, 24, 'black'); d.p([[36, 16], [48, 32], [36, 42]], 'black'); d.p([[64, 16], [52, 32], [64, 42]], 'black'); d.e(44, 42, 4, 4, 0); d.e(56, 42, 4, 4, 0); },
+  fish(d, j) { d.e(42, 52, j(38, 42), j(26, 32), 'orange'); d.p([[70, 50], [100, j(14, 22)], [100, j(66, 76)]], 'gold'); d.p([[26, 32], [54, 4], [66, 10], [62, 36]], 'gold'); d.p([[40, 78], [56, 74], [60, 96]], 'gold'); d.e(20, 44, 6, 6, 0); if (j(0, 1) > .5) d.r(44, 34, 50, 66, 0); },
   duck(d, j) { d.e(56, 70, 42, j(25, 30), 'gold'); d.e(30, 28, 22, 23, 'gold'); d.r(22, 40, 44, 64, 'gold'); d.r(0, 28, 14, 38, 'orange'); d.e(26, 22, 6, 6, 0); d.p([[82, 62], [100, j(36, 48)], [96, 74]], 'gold'); },
-  snowman(d, j) { d.e(50, 74, j(32, 38), 27, 'blue'); d.e(50, 36, 22, 20, 'blue'); d.r(32, 2, 68, 20, 'black'); d.r(20, 18, 80, 26, 'black'); d.e(42, 34, 4, 4, 0); d.e(58, 34, 4, 4, 0); d.e(50, 68, 5, 5, 0); d.l(18, 66, 2, j(44, 54), 7, 'brown'); d.l(82, 66, 98, 50, 7, 'brown'); },
-  bat(d, j) { const t = j(14, 26); d.p([[50, 40], [4, t], [0, 78], [18, 62], [32, 78], [50, 66]], 'black'); d.p([[50, 40], [96, t], [100, 78], [82, 62], [68, 78], [50, 66]], 'black'); d.e(50, 52, 15, j(26, 32), 'black'); d.p([[36, 14], [48, 32], [36, 44]], 'black'); d.p([[64, 14], [52, 32], [64, 44]], 'black'); d.e(44, 44, 4, 4, 0); d.e(56, 44, 4, 4, 0); },
-  pumpkin(d, j) { d.e(50, 60, 48, j(35, 39), 'orange'); d.r(43, 4, 58, 26, 'green'); d.p([[30, 40], [42, 56], [18, 56]], 0); d.p([[70, 40], [82, 56], [58, 56]], 0); d.r(j(22, 30), 70, 74, 80, 0); d.r(44, 70, 54, 75, 'orange'); },
-  candle(d, j) { d.r(34, j(34, 44), 66, 88, 'pink'); d.e(50, 16, 11, 17, 'orange'); d.r(46, 28, 54, 44, 'black'); d.r(12, 86, 88, 100, 'gold'); d.r(56, 40, 66, j(52, 64), 0); },
-  crown(d, j) { const m = j(6, 16); d.p([[2, 24], [28, 56], [50, m], [72, 56], [98, 24], [90, 96], [10, 96]], 'gold'); d.r(12, 74, 88, 82, 'red'); d.e(50, 62, 7, 7, 0); d.e(4, 18, 6, 6, 'red'); d.e(96, 18, 6, 6, 'red'); },
-  anchor(d, j) { d.e(50, 14, 14, 14, 'navy'); d.e(50, 14, 5, 5, 0); d.r(43, 26, 57, 94, 'navy'); d.r(24, 32, 76, j(42, 46), 'navy'); d.e(50, 60, 47, 38, 'navy'); d.e(50, 52, 34, 32, 0); d.r(0, 20, 22, 56, 0); d.r(78, 20, 100, 56, 0); d.r(43, 26, 57, 94, 'navy'); d.r(24, 32, 76, 43, 'navy'); },
-  'hot air balloon'(d, j) { d.e(50, 36, j(38, 46), 36, 'red'); d.r(44, 0, 56, 72, 'gold'); d.l(30, 64, 38, 84, 6, 'brown'); d.l(70, 64, 62, 84, 6, 'brown'); d.r(34, 82, 66, 100, 'brown'); },
-  gravestone(d, j) { d.e(50, 38, 36, j(32, 38), 'gray'); d.r(14, 38, 86, 90, 'gray'); d.r(46, 20, 54, 62, 0); d.r(34, 30, 66, 39, 0); d.r(0, 88, 100, 100, 'green'); d.r(j(2, 6), 78, 12, 90, 'green'); },
-  car(d, j) { d.p([[j(20, 28), 20], [70, 20], [84, 48], [12, 48]], 'teal'); d.r(0, 46, 100, 76, 'teal'); d.r(30, 28, 44, 46, 0); d.r(54, 28, 68, 46, 0); d.e(24, 78, 14, 14, 'black'); d.e(76, 78, 14, 14, 'black'); },
-  'ice cream'(d, j) { d.p([[24, 52], [76, 52], [50, 102]], 'tan'); d.e(50, 38, j(32, 38), 22, 'pink'); d.e(50, 18, 22, 18, 'purple'); if (j(0, 1) > .5) d.e(50, 2, 7, 7, 'red'); d.e(j(34, 42), 36, 5, 5, 0); },
-  spider(d, j) { d.e(50, 58, j(20, 25), 24, 'black'); d.e(50, 32, 14, 13, 'black'); d.r(47, 0, 53, 24, 'gray'); for (const s of [-1, 1]) { d.l(50, 48, 50 + s * 46, 26, 7, 'black'); d.l(50, 58, 50 + s * 48, 58, 7, 'black'); d.l(50, 66, 50 + s * 44, 94, 7, 'black'); } d.e(50, 62, 6, 6, 0); }
+  cat(d, j) { d.e(56, 74, 26, 25, 'black'); d.p([[36, 40], [66, 52], [72, 80], [36, 84]], 'black'); d.e(34, 32, 22, 19, 'black'); d.p([[14, 26], [16, 2], [34, 18]], 'black'); d.p([[36, 16], [54, 2], [56, 30]], 'black'); d.r(26, 70, 38, 98, 'black'); d.l(76, 90, 94, 78, 11, 'black'); d.l(94, 78, 90, j(44, 54), 11, 'black'); d.e(26, 32, 5, 5, 0); d.e(44, 32, 5, 5, 0); },
+  spider(d, j) { d.turn(j(16, 30)); d.e(50, 62, 22, 24, 'black'); d.e(50, 34, 14, 13, 'black'); d.l(50, 48, 8, j(22, 30), 7, 'black'); d.l(50, 58, 4, 60, 7, 'black'); d.l(50, 66, 14, 96, 7, 'black'); d.l(50, 48, 92, 38, 7, 'black'); d.l(50, 58, 98, 74, 7, 'black'); d.l(50, 66, 78, 98, 7, 'black'); d.e(50, 66, 7, 7, 0); },
+  butterfly(d, j) { d.turn(j(28, 42)); const a = j(26, 32); d.e(26, a, 24, 24, 'purple'); d.e(74, a, 24, 24, 'purple'); d.e(30, 70, 19, 19, 'pink'); d.e(70, 70, 19, 19, 'pink'); d.r(45, 12, 55, 92, 'black'); d.e(24, a, 8, 8, 0); d.e(76, a, 8, 8, 0); },
+  octopus(d, j) { d.e(42, 30, 28, j(25, 29), 'purple'); d.r(16, 32, 68, 56, 'purple'); d.l(22, 54, 8, 86, 11, 'purple'); d.l(38, 54, 36, 94, 11, 'purple'); d.l(54, 54, 62, 82, 11, 'purple'); d.l(62, 82, 78, 92, 10, 'purple'); d.l(64, 50, 88, 58, 11, 'purple'); d.l(88, 58, 92, 34, 10, 'purple'); d.e(32, 32, 6, 7, 0); d.e(52, 32, 6, 7, 0); },
+  // things that go
+  sailboat(d, j) { d.r(46, 0, 54, 72, 'brown'); d.p([[56, 4], [j(90, 98), 60], [56, 60]], 'gold'); d.p([[42, 20], [42, 60], [j(10, 20), 60]], 'orange'); d.p([[0, 70], [98, 70], [80, 90], [18, 90]], 'red'); d.r(28, 74, 38, 82, 0); d.r(0, 92, 100, 100, 'blue'); d.p([[28, 0], [46, 0], [46, 14]], 'red'); },
+  rocket(d, j) { d.turn(j(34, 48)); d.e(50, 42, j(18, 23), 44, 'gray'); d.p([[32, 48], [8, 84], [32, 76]], 'red'); d.p([[68, 48], [92, 84], [68, 76]], 'red'); d.e(50, 32, 9, 9, 0); d.p([[36, 82], [64, 82], [50, 112]], 'orange'); },
+  tractor(d, j) { d.r(6, 44, 56, 72, 'green'); d.r(44, 8, 88, 52, 'green'); d.r(54, 18, 78, 40, 0); d.r(18, j(14, 22), 27, 46, 'gray'); d.e(72, 70, 27, 27, 'black'); d.e(72, 70, 10, 10, 0); d.e(20, 82, 16, 16, 'black'); d.e(20, 82, 5, 5, 0); },
+  train(d, j) { d.r(6, 42, 64, 74, 'navy'); d.r(58, 16, 94, 74, 'red'); d.r(68, 26, 84, 44, 0); d.r(16, 20, 30, 44, 'black'); d.e(j(34, 40), 8, 15, 8, 'gray'); d.e(20, 84, 13, 14, 'black'); d.e(48, 84, 13, 14, 'black'); d.e(80, 84, 14, 14, 'black'); d.e(80, 84, 5, 5, 0); },
+  truck(d, j) { d.r(36, j(10, 18), 100, 74, 'orange'); d.p([[0, 74], [0, 50], [12, 30], [34, 30], [34, 74]], 'blue'); d.r(12, 38, 26, 54, 0); d.r(48, 26, 78, 36, 0); d.r(58, 46, 90, 56, 0); d.e(18, 82, 13, 17, 'black'); d.e(64, 82, 13, 17, 'black'); d.e(92, 82, 10, 17, 'black'); },
+  helicopter(d, j) { d.e(36, 56, 33, j(21, 25), 'teal'); d.r(54, 46, 96, 56, 'teal'); d.r(88, 26, 98, 60, 'navy'); d.r(4, 18, 76, 26, 'gray'); d.r(34, 24, 42, 38, 'gray'); d.e(20, 52, 11, 10, 0); d.r(12, 90, 66, 97, 'black'); d.r(26, 74, 33, 94, 'black'); d.r(48, 74, 55, 94, 'black'); },
+  airplane(d, j) { d.e(48, 48, 48, 13, 'gray'); d.p([[74, 46], [92, j(8, 14)], [100, 12], [96, 48]], 'red'); d.p([[34, 50], [60, 50], [90, 92], [72, 92]], 'blue'); d.p([[44, 40], [58, 40], [74, 22], [66, 22]], 'blue'); d.e(14, 44, 6, 4, 0); d.r(28, 42, 34, 47, 0); },
+  submarine(d, j) { d.e(48, 66, 44, j(20, 24), 'gold'); d.r(40, 28, 62, 54, 'gold'); d.r(54, 6, 61, 30, 'gray'); d.r(54, 6, 76, 14, 'gray'); d.r(90, 48, 99, 86, 'gray'); d.e(24, 64, 7, 7, 0); d.e(46, 64, 7, 7, 0); d.e(68, 64, 7, 7, 0); },
+  car(d, j) { d.p([[j(34, 40), 22], [74, 22], [92, 50], [22, 50]], 'teal'); d.r(0, 48, 100, 74, 'teal'); d.r(42, 30, 54, 47, 0); d.r(60, 30, 74, 47, 0); d.e(22, 76, 14, 15, 'black'); d.e(78, 76, 14, 15, 'black'); d.r(0, 52, 8, 60, 'gold'); },
+  'pirate ship'(d, j) { d.p([[2, 66], [98, 66], [88, 96], [22, 96]], 'brown'); d.r(74, 52, 100, 70, 'brown'); d.r(42, 0, 49, 68, 'black'); d.p([[50, 16], [88, 22], [82, j(46, 52)], [50, 50]], 'gray'); d.p([[42, 20], [16, 28], [12, 54], [42, 50]], 'gray'); d.r(50, 0, 68, 11, 'black'); d.l(4, 66, 0, 50, 7, 'brown'); d.r(34, 76, 42, 84, 0); d.r(58, 76, 66, 84, 0); },
+  // food
+  mushroom(d, j) { d.e(38, 44, 36, j(32, 40), 'red'); d.r(0, 48, 100, 100, 0); d.r(28, 48, 50, 98, 'tan'); d.e(80, 76, 19, 16, 'orange'); d.r(60, 78, 100, 100, 0); d.r(74, 78, 87, 98, 'tan'); d.e(j(24, 32), 28, 7, 8, 0); d.e(54, 38, 6, 6, 0); },
+  mug(d, j) { d.e(74, 62, 24, j(19, 24), 'blue'); d.e(74, 62, 12, 11, 0); d.r(8, 34, 74, 98, 'blue'); d.r(j(18, 26), 4, 32, 24, 'gray'); d.r(50, j(4, 12), 58, 24, 'gray'); },
+  teapot(d, j) { d.e(82, 58, 18, 21, 'teal'); d.e(82, 58, 8, 11, 0); d.e(50, 62, 31, 30, 'teal'); d.l(28, 72, 4, j(34, 42), 12, 'teal'); d.r(32, 26, 66, 36, 'navy'); d.e(50, 18, 8, 8, 'navy'); d.r(28, 88, 72, 97, 'teal'); },
+  apple(d, j) { d.e(34, 62, 30, j(32, 36), 'red'); d.e(62, 62, 30, 34, 'red'); d.r(46, 8, 54, 34, 'brown'); d.e(j(68, 74), 16, 18, 9, 'green'); d.e(98, 54, 20, 17, 0); d.e(24, 50, 6, 9, 0); },
+  banana(d, j) { d.e(54, 36, 46, 58, 'gold'); d.e(42, 20, 44, j(50, 54), 0); d.r(0, 0, 74, 24, 0); d.r(84, 6, 96, 28, 'brown'); d.r(4, 66, 16, 78, 'brown'); },
+  'pair of cherries'(d, j) { d.e(24, 78, 21, 21, 'red'); d.e(72, j(64, 70), 22, 22, 'red'); d.l(26, 58, 60, 8, 7, 'green'); d.l(72, 46, 60, 8, 7, 'green'); d.e(82, 14, 17, 10, 'green'); d.e(18, 72, 5, 6, 0); },
+  carrot(d, j) { d.turn(j(20, 28)); d.p([[26, 34], [36, 26], [64, 26], [74, 34], [54, 104], [46, 104]], 'orange'); d.l(50, 26, 34, 2, 9, 'green'); d.l(50, 26, 54, -4, 10, 'green'); d.l(50, 26, 74, 6, 9, 'green'); d.r(26, 46, 46, 51, 0); d.r(50, 66, 66, 71, 0); },
+  'ice cream'(d, j) { d.turn(j(-20, -12)); d.p([[24, 52], [76, 52], [54, 104], [46, 104]], 'tan'); d.e(50, 40, 30, 20, 'pink'); d.e(58, 18, 23, 18, 'purple'); d.l(34, 26, 16, -2, 9, 'brown'); d.e(72, -2, 8, 8, 'red'); d.e(40, j(38, 44), 5, 5, 0); },
+  'slice of pizza'(d, j) { d.turn(j(14, 22)); d.p([[4, 22], [96, 22], [50, 102]], 'gold'); d.l(4, 14, 96, 14, 17, 'brown'); d.e(32, 36, 8, 8, 0); d.e(64, j(42, 48), 8, 8, 0); d.e(48, 70, 7, 7, 0); d.r(70, 56, 78, 78, 'gold'); },
+  'piece of cheese'(d, j) { d.p([[2, 50], [98, j(10, 18)], [98, 52], [2, 52]], 'gold'); d.r(2, 50, 98, 90, 'orange'); d.e(22, 68, 9, 10, 0); d.e(52, 78, 7, 7, 0); d.e(72, 62, 9, 9, 0); d.e(100, 82, 10, 10, 0); d.e(74, 34, 7, 6, 0); },
+  // around the house, and in the garden
+  house(d, j) { d.p([[42, j(2, 10)], [82, 46], [0, 46]], 'red'); d.r(8, 46, 74, 100, 'tan'); d.r(40, 66, 58, 100, 0); d.r(16, 56, 30, 72, 0); d.r(60, 6, 70, 34, 'brown'); d.r(86, 70, 93, 100, 'brown'); d.e(89, 58, 11, 16, 'green'); },
+  castle(d, j) { d.r(4, 44, 74, 100, 'gray'); d.r(4, 32, 16, 46, 'gray'); d.r(26, 32, 38, 46, 'gray'); d.r(48, 32, 58, 46, 'gray'); d.r(66, 24, 96, 100, 'gray'); d.p([[60, 26], [81, 4], [100, 26]], 'purple'); d.e(32, 82, 10, 14, 0); d.r(22, 82, 42, 100, 0); d.r(76, j(36, 44), 86, 58, 0); },
+  lighthouse(d, j) { d.p([[22, 32], [46, 32], [54, 90], [14, 90]], 'red'); d.r(24, 12, 44, 32, 'gold'); d.p([[18, 14], [50, 14], [34, 0]], 'navy'); d.p([[50, 22], [100, 6], [100, j(34, 42)]], 'gold'); d.r(12, 46, 56, 54, 0); d.r(12, 68, 56, 76, 0); d.r(0, 88, 70, 100, 'dark'); d.r(66, 93, 100, 100, 'blue'); },
+  'palm tree'(d, j) { d.l(36, 92, 44, 62, 10, 'brown'); d.l(44, 62, 60, 34, 10, 'brown'); d.l(60, 32, 24, j(22, 28), 11, 'green'); d.l(26, 26, 12, 42, 9, 'green'); d.l(60, 32, 46, 8, 10, 'green'); d.l(60, 32, 84, 10, 10, 'green'); d.l(60, 32, 94, 36, 10, 'green'); d.l(92, 36, 96, 54, 8, 'green'); d.e(44, 98, 44, 12, 'gold'); },
+  'pine tree'(d, j) { d.p([[36, 0], [58, 34], [14, 34]], 'green'); d.p([[36, 14], [64, 58], [8, 58]], 'green'); d.p([[36, 34], [74, 84], [0, 84]], 'dark'); d.r(30, 84, 43, 100, 'brown'); d.p([[84, j(48, 56)], [100, 88], [68, 88]], 'green'); d.r(80, 88, 88, 100, 'brown'); },
+  flower(d, j) { d.l(40, 40, 52, 70, 8, 'green'); d.l(52, 70, 46, 100, 8, 'green'); d.e(72, j(66, 74), 19, 8, 'green'); const t = j(0, 1); for (let i = 0; i < 5; i++) d.e(36 + 21 * Math.cos(t + i * 1.2566), 28 + 20 * Math.sin(t + i * 1.2566), 13, 12, 'pink'); d.e(36, 28, 9, 9, 'gold'); d.e(82, 34, 9, 11, 'pink'); d.l(82, 44, 58, 74, 6, 'green'); },
+  cactus(d, j) { const a = j(48, 56), b = j(22, 32); d.r(38, 6, 60, 92, 'green'); d.e(49, 10, 11, 10, 'green'); d.r(8, a - 18, 21, a + 14, 'green'); d.r(8, a + 4, 40, a + 17, 'green'); d.r(78, b - 14, 92, b + 24, 'green'); d.r(58, b + 12, 92, b + 26, 'green'); d.r(0, 91, 100, 100, 'tan'); d.e(84, b - 14, 8, 6, 'pink'); },
+  leaf(d, j) { d.p([[6, 40], [26, 14], [64, 2], [96, 6], [92, 44], [72, 74], [36, 82], [14, 68]], 'green'); d.l(0, 100, 78, 22, 6, 0); d.l(0, 100, 22, 78, 8, 'brown'); d.l(44, 56, 40, j(28, 34), 4, 0); d.l(56, 44, 80, 48, 4, 0); },
+  'watering can'(d, j) { d.r(34, 40, 78, 94, 'green'); d.l(38, 84, 10, 40, 10, 'green'); d.l(0, j(44, 50), 20, 28, 10, 'dark'); d.e(82, 60, 18, 24, 'dark'); d.e(80, 60, 9, 14, 0); d.r(34, 40, 78, 94, 'green'); d.e(56, 34, 22, 20, 'dark'); d.e(56, 36, 12, 11, 0); d.r(34, 40, 78, 94, 'green'); },
+  boot(d, j) { d.r(34, 2, 72, 74, 'brown'); d.r(30, 2, 76, j(14, 20), 'tan'); d.r(8, 58, 72, 88, 'brown'); d.e(14, 72, 14, 16, 'brown'); d.r(0, 86, 50, 97, 'black'); d.r(54, 86, 74, 100, 'black'); },
+  candle(d, j) { d.r(24, j(34, 42), 56, 86, 'pink'); d.r(48, 34, 56, 60, 0); d.e(42, 14, 11, 15, 'orange'); d.r(37, 26, 43, 42, 'black'); d.r(4, 84, 72, 98, 'gold'); d.e(82, 82, 17, 16, 'gold'); d.e(82, 82, 7, 7, 0); },
+  key(d, j) { d.e(26, 40, 25, 29, 'gold'); d.e(24, 40, 12, 14, 0); d.r(46, 34, 100, 47, 'gold'); d.r(j(66, 70), 44, 78, 72, 'gold'); d.r(88, 44, 99, 80, 'gold'); d.l(8, 62, 14, 94, 7, 'red'); d.e(20, 92, 15, 8, 'red'); },
+  umbrella(d, j) { d.turn(j(20, 32)); d.e(50, 46, 47, j(38, 44), 'teal'); d.r(-20, 46, 120, 130, 0); d.r(46, 40, 54, 92, 'brown'); d.r(28, 88, 54, 97, 'brown'); d.r(28, 78, 36, 96, 'brown'); d.e(26, 48, 9, 8, 0); d.e(74, 48, 9, 8, 0); },
+  hammer(d, j) { d.turn(j(16, 24)); d.r(42, 26, 57, 104, 'brown'); d.r(14, 6, 66, 32, 'gray'); d.p([[62, 6], [96, 0], [80, j(16, 22)], [64, 32]], 'gray'); d.r(8, 2, 20, 36, 'navy'); },
+  'magnifying glass'(d, j) { d.e(40, 38, 38, 37, 'navy'); d.e(40, 38, 26, 25, 0); d.turn(-38); d.r(43, 80, 58, 122, 'brown'); d.turn(0); d.e(j(34, 40), 40, 12, 9, 'green'); d.r(48, 42, 58, 48, 'green'); },
+  paintbrush(d, j) { d.r(j(18, 22), 0, 32, 46, 'brown'); d.r(12, 42, 40, 58, 'gray'); d.p([[10, 58], [42, 58], [40, 76], [22, 96], [12, 78]], 'blue'); d.e(72, 76, 27, 21, 'tan'); d.e(62, 70, 6, 5, 'red'); d.e(84, 84, 7, 6, 0); d.e(76, 66, 7, 5, 'green'); d.r(24, 84, 60, 94, 'blue'); },
+  guitar(d, j) { d.turn(j(-30, -22)); d.e(50, 76, 29, 25, 'orange'); d.e(50, 48, 21, 18, 'orange'); d.e(50, 62, 9, 8, 0); d.r(45, -6, 56, 46, 'brown'); d.r(40, -16, 64, 2, 'black'); d.r(38, 82, 62, 88, 0); },
+  saxophone(d, j) { d.l(14, 14, 34, 6, 9, 'black'); d.l(34, 6, 44, 24, 10, 'gold'); d.l(44, 20, 46, 74, 13, 'gold'); d.e(62, 78, 24, 21, 'gold'); d.e(62, 70, 10, 13, 0); d.p([[72, 74], [68, j(38, 44)], [100, 34], [88, 78]], 'gold'); d.e(47, 40, 3, 3, 0); d.e(47, 56, 3, 3, 0); },
+  // stories
+  sword(d, j) { d.turn(j(10, 18)); d.r(43, 24, 57, 84, 'gray'); d.r(26, 18, 74, 27, 'gold'); d.r(45, 0, 55, 20, 'brown'); d.e(50, -2, 9, 8, 'gold'); d.turn(0); d.p([[4, 100], [12, 78], [34, 66], [62, 72], [84, 62], [98, 100]], 'green'); d.r(j(58, 64), 84, 78, 91, 0); },
+  anchor(d, j) { d.turn(j(18, 30)); d.e(50, 14, 14, 14, 'navy'); d.e(50, 14, 5, 5, 0); d.e(50, 58, 45, 38, 'navy'); d.e(50, 50, 33, 32, 0); d.r(-10, 10, 24, 54, 0); d.r(76, 10, 110, 54, 0); d.r(43, 26, 57, 92, 'navy'); d.r(26, 32, 74, 43, 'navy'); },
+  crown(d, j) { d.turn(j(12, 20)); d.p([[4, 28], [28, 56], [50, j(6, 14)], [72, 56], [96, 28], [88, 92], [12, 92]], 'gold'); d.r(14, 72, 86, 80, 'red'); d.e(4, 22, 7, 7, 'red'); d.e(50, 6, 7, 7, 'red'); d.e(96, 22, 7, 7, 'red'); },
+  ghost(d, j) { d.e(42, 34, 32, 33, 'purple'); d.p([[10, 34], [74, 34], [78, 62], [98, j(76, 86)], [88, 98], [54, 90], [30, 98], [12, 80]], 'purple'); d.l(72, 50, 94, 36, 13, 'purple'); d.e(28, 34, 7, 9, 0); d.e(50, 34, 7, 9, 0); d.e(38, 54, 8, 6, 0); },
+  skull(d, j) { d.turn(j(-20, -12)); d.e(52, 40, 45, 38, 'gray'); d.r(28, 62, 74, 94, 'gray'); d.e(32, 44, 13, 13, 0); d.e(68, 44, j(8, 11), 10, 0); d.p([[50, 56], [58, 70], [44, 70]], 0); d.r(40, 80, 46, 96, 0); d.r(58, 80, 64, 96, 0); d.l(70, 4, 78, 24, 5, 0); },
+  pumpkin(d, j) { d.e(46, 62, 44, j(33, 37), 'orange'); d.l(46, 28, 58, 8, 13, 'green'); d.l(60, 14, 92, 24, 7, 'green'); d.e(90, 30, 9, 9, 'green'); d.p([[28, 44], [40, 60], [16, 60]], 0); d.r(52, 52, 72, 59, 0); d.p([[18, 70], [74, 66], [62, 84], [34, 84]], 0); d.r(40, 68, 50, 75, 'orange'); },
+  'witch hat'(d, j) { d.p([[18, 78], [36, 18], [62, 2], [94, j(16, 24)], [64, 28], [74, 78]], 'purple'); d.e(46, 82, 46, 12, 'purple'); d.p([[22, 62], [70, 60], [74, 74], [18, 76]], 'gold'); d.r(40, 64, 52, 74, 0); },
+  snowman(d, j) { d.e(40, 76, j(30, 34), 25, 'blue'); d.e(40, 40, 20, 19, 'blue'); d.r(24, 4, 56, 22, 'black'); d.r(14, 18, 64, 27, 'black'); d.p([[36, 38], [14, 44], [36, 47]], 'orange'); d.l(66, 68, 88, 52, 6, 'brown'); d.r(84, 28, 91, 100, 'brown'); d.r(76, 6, 99, 32, 'gold'); d.e(46, 36, 4, 4, 0); d.l(44, 56, 60, 74, 9, 'red'); },
+  gravestone(d, j) { d.turn(j(-16, -9)); d.e(42, 36, 34, 32, 'gray'); d.r(8, 36, 76, 92, 'gray'); d.r(38, 18, 47, 64, 0); d.r(26, 30, 60, 39, 0); d.turn(0); d.r(0, 86, 100, 100, 'green'); d.r(86, 60, 92, 90, 'dark'); d.e(88, 54, 11, 11, 'red'); },
+  heart(d, j) { d.turn(j(-26, -16)); const y = j(30, 36); d.e(28, y, 24, 23, 'red'); d.e(66, y, 24, 23, 'red'); d.p([[5, y + 6], [89, y + 6], [47, 94]], 'red'); d.e(26, y - 2, 8, 8, 0); d.turn(0); d.l(4, 92, 26, 76, 8, 'gold'); d.l(80, 22, 98, 8, 8, 'gold'); },
+  'hot air balloon'(d, j) { d.e(38, 34, j(32, 36), 33, 'red'); d.r(30, 2, 44, 68, 'gold'); d.l(20, 58, 30, 80, 6, 'brown'); d.l(56, 58, 46, 80, 6, 'brown'); d.r(26, 78, 50, 96, 'brown'); d.e(84, 68, 15, 14, 'purple'); d.r(80, 80, 89, 92, 'brown'); },
+  'moon and stars'(d, j) { d.e(44, 50, 43, 48, 'gold'); d.e(j(64, 70), j(38, 46), 38, 40, 0); d.e(76, 30, 8, 8, 'blue'); d.e(j(82, 92), 62, 7, 7, 'blue'); },
+  volcano(d, j) { d.p([[0, 100], [30, 44], [54, 44], [96, 100]], 'brown'); d.p([[30, 44], [54, 44], [64, 76], [52, 64], [44, 86], [38, 62]], 'red'); d.e(48, 26, 14, 12, 'gray'); d.e(68, 16, 16, 12, 'gray'); d.e(90, j(8, 14), 10, 10, 'gray'); },
+  kite(d, j) { d.p([[66, 0], [100, 26], [58, 64], [30, 20]], 'red'); d.p([[66, 0], [30, 20], [62, 28]], 'gold'); d.l(56, 62, 38, 74, 6, 'brown'); d.l(38, 74, 34, 88, 6, 'brown'); d.l(34, 88, 8, j(92, 97), 6, 'brown'); d.e(44, 76, 8, 7, 'blue'); d.e(20, 90, 8, 8, 'blue'); },
+  'rain cloud'(d, j) { d.e(78, 24, 20, 21, 'gold'); d.e(30, 40, 24, 20, 'gray'); d.e(56, 34, 24, j(22, 26), 'gray'); d.r(8, 42, 88, 62, 'gray'); d.l(20, 72, 12, 92, 7, 'blue'); d.l(40, 72, 34, 86, 7, 'blue'); d.p([[62, 60], [50, 82], [62, 82], [54, 100], [84, 76], [70, 76], [78, 60]], 'gold'); },
+  flag(d, j) { d.r(24, 2, 33, 92, 'brown'); d.p([[33, 6], [60, 12], [94, 4], [90, 30], [96, j(46, 54)], [62, 56], [33, 48]], 'red'); d.e(58, 30, 9, 10, 0); d.e(40, 100, 42, 17, 'green'); }
 };
+/** These need more than 8 stitches each way to look like anything. */
+const BIG = ['airplane', 'anchor', 'bat', 'butterfly', 'carrot', 'crown', 'gravestone', 'heart', 'helicopter', 'ice cream', 'kite', 'magnifying glass', 'pirate ship', 'pumpkin', 'rain cloud', 'saxophone', 'seahorse', 'shark', 'skull', 'snowman', 'spider', 'turtle', 'umbrella', 'whale'];
 function sketch(r, name, w, h) {
-  const g = Array(w * h).fill(0), j = (a, b) => a + r() * (b - a), flip = r() < .5;
-  const paint = (col, inside) => { const k = col ? KEYS.indexOf(col) + 1 : 0; for (let c = 0; c < w * h; c++) { const x = (c % w + .5) / w * 100, y = (Math.floor(c / w) + .5) / h * 100; if (inside(flip ? 100 - x : x, y)) g[c] = k; } };
+  const j = (a, b) => a + r() * (b - a), flip = r() < .5, L = []; let sin = 0, cos = 1;
+  const add = (col, inside) => { const S = sin, K = cos; L.push([col ? KEYS.indexOf(col) + 1 : 0, (x, y) => inside(50 + (x - 50) * K + (y - 50) * S, 50 + (y - 50) * K - (x - 50) * S)]); };
   const d = {
-    R: r,
-    e: (cx, cy, rx, ry, col) => paint(col, (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1),
-    r: (a, b, c, e, col) => paint(col, (x, y) => x >= a && x <= c && y >= b && y <= e),
-    p: (P, col) => paint(col, (x, y) => { let on = false; for (let i = 0, k = P.length - 1; i < P.length; k = i++) { const [a, b] = P[i], [c, e] = P[k]; if (b > y !== e > y && x < (c - a) * (y - b) / (e - b) + a) on = !on; } return on; }),
-    l: (a, b, c, e, t, col) => paint(col, (x, y) => { const q = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2))); return Math.hypot(x - a - q * (c - a), y - b - q * (e - b)) <= t / 2; })
+    turn: a => { sin = Math.sin(a * Math.PI / 180); cos = Math.cos(a * Math.PI / 180); },
+    e: (cx, cy, rx, ry, col) => add(col, (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1),
+    r: (a, b, c, e, col) => add(col, (x, y) => x >= a && x <= c && y >= b && y <= e),
+    p: (P, col) => add(col, (x, y) => { let on = false; for (let i = 0, k = P.length - 1; i < P.length; k = i++) { const [a, b] = P[i], [c, e] = P[k]; if (b > y !== e > y && x < (c - a) * (y - b) / (e - b) + a) on = !on; } return on; }),
+    l: (a, b, c, e, t, col) => add(col, (x, y) => { const q = Math.max(0, Math.min(1, ((x - a) * (c - a) + (y - b) * (e - b)) / ((c - a) ** 2 + (e - b) ** 2))); return Math.hypot(x - a - q * (c - a), y - b - q * (e - b)) <= t / 2; })
   };
-  ART[name](d, j); return g;
+  ART[name](d, j); const at = (x, y) => { let k = 0; for (const [col, inside] of L) if (inside(x, y)) k = col; return k; };
+  // Where it really sits on the sheet, so that it can be stretched a bit to fill the cloth
+  let x0 = 99, x1 = 0, y0 = 99, y1 = 0; for (let y = -10; y <= 110; y += 3) for (let x = -10; x <= 110; x += 3) if (at(x, y)) { x0 = Math.min(x0, x - 1.5); x1 = Math.max(x1, x + 1.5); y0 = Math.min(y0, y - 1.5); y1 = Math.max(y1, y + 1.5); }
+  const fit = (a, b) => { const size = Math.max(b - a, 74), low = (a + b - size) / 2; return v => low + v * size; }, X = fit(x0, x1), Y = fit(y0, y1);
+  return range(w * h).map(c => { const u = (c % w + .5) / w; return at(X(flip ? 1 - u : u), Y((Math.floor(c / w) + .5) / h)); });
 }
 
 const runs = a => { const o = []; let n = 0; for (const v of [...a, 0]) if (v === 1) n++; else if (n) { o.push(n); n = 0; } return o; };
@@ -94,19 +154,27 @@ function solve(p) {
   }
 }
 const sheet = (w, h, name, pic) => ({ w, h, name, pic, rows: range(h).map(y => runs(range(w).map(x => pic[y * w + x] ? 1 : 0))), cols: range(w).map(x => runs(range(h).map(y => pic[y * w + x] ? 1 : 0))) });
-async function make(r, level, breathe, num) { // goes through every picture before repeating one
-  const { w, h } = LV[level], names = Object.keys(ART), lap = Math.floor((num - 1) / names.length), order = shuffle(rng(lap * 7331 + w * h), names.slice()), at = (num - 1) % names.length;
-  for (let k = 0; k < names.length; k++) for (let t = 0; t < 30; t++) {
-    await breathe();
-    const name = order[(at + k * 11) % names.length], pic = sketch(r, name, w, h), most = Math.ceil(w * h * .025);
-    for (let fix = 0; fix <= most; fix++) {
-      const p = sheet(w, h, name, pic), q = solve(p);
-      if (!q.s.includes(0)) { const fill = pic.filter(Boolean).length / (w * h); if (fill < .22 || fill > .9 || p.rows.filter(a => !a.length).length + p.cols.filter(a => !a.length).length > w / 4) break; return Object.assign(p, { rounds: q.rounds }); }
-      // Nearly there: change one unsettled stitch on the picture's edge to match its neighbor.
-      const c = pick(r, range(w * h).filter(c => !q.s[c])), n = [c % w ? c - 1 : -1, c % w < w - 1 ? c + 1 : -1, c - w, c + w < w * h ? c + w : -1].filter(d => d >= 0 && !!pic[d] !== !!pic[c]);
-      if (n.length) pic[c] = pic[pick(r, n)];
-    }
+/** How much of a picture stays the same when it's folded over: 1 = all of it. From top to bottom counts for a little less, as that's harder to notice. */
+function mirror(pic, w, h) {
+  const all = pic.filter(Boolean).length; let best = 0;
+  for (const [n, m, k, at] of [[w, h, 1, (a, b) => b * w + a], [h, w, .9, (a, b) => a * w + b]]) for (let fold = n - 4; fold <= n + 2; fold++) { let same = 0; for (let b = 0; b < m; b++) for (let a = Math.max(0, fold - n + 1); a < n && a <= fold; a++) if (pic[at(a, b)] && pic[at(fold - a, b)]) same++; best = Math.max(best, same / all * k); }
+  return best;
+}
+/** One go at a picture: null if it can't be worked out by logic alone, or if one half gives the other away. */
+function draw(r, name, w, h) {
+  const pic = sketch(r, name, w, h), most = Math.ceil(w * h * .025);
+  for (let fix = 0; fix <= most; fix++) {
+    const p = sheet(w, h, name, pic), q = solve(p);
+    if (!q.s.includes(0)) { const fill = pic.filter(Boolean).length / (w * h); if (fill < .22 || fill > .9 || p.rows.filter(a => !a.length).length + p.cols.filter(a => !a.length).length > w / 4 || mirror(pic, w, h) > .8) return null; return Object.assign(p, { rounds: q.rounds, art: 2 }); }
+    // Nearly there: change one unsettled stitch on the picture's edge to match its neighbor.
+    const c = pick(r, range(w * h).filter(c => !q.s[c])), n = [c % w ? c - 1 : -1, c % w < w - 1 ? c + 1 : -1, c - w, c + w < w * h ? c + w : -1].filter(d => d >= 0 && !!pic[d] !== !!pic[c]);
+    if (n.length) pic[c] = pic[pick(r, n)];
   }
+  return null;
+}
+async function make(r, level, breathe, num) { // goes through every picture before repeating one
+  const { w, h } = LV[level], names = Object.keys(ART).filter(n => w > 8 || !BIG.includes(n)), lap = Math.floor((num - 1) / names.length), order = shuffle(rng(lap * 7331 + w * h), names.slice()), at = (num - 1) % names.length;
+  for (let k = 0; k < names.length; k++) for (let t = 0; t < 30; t++) { await breathe(); const p = draw(r, order[(at + k * 11) % names.length], w, h); if (p) return p; }
   return null;
 }
 const stitch = (x, y, col) => `<rect x="${x + .05}" y="${y + .05}" width=".9" height=".9" rx=".16" fill="${col}"/><path d="M${x + .25} ${y + .25}l.5.5m0-.5l-.5.5" stroke="#fff" stroke-opacity=".5" stroke-width=".13" stroke-linecap="round"/>`;
@@ -120,6 +188,8 @@ ZOG.add({
   rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "You never have to guess. Finish to see the picture in color."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h} stitches` }])),
   make,
+  /** Boards that were made ahead with the old, mirrored pictures and haven't been started make way for new ones. */
+  adopt(R) { for (const [lv, p] of Object.entries(R.boards || {})) if (p && p.art !== 2 && !(R.games || {})[lv]) delete R.boards[lv]; },
   start: p => Array(p.w * p.h).fill(0), // 0 blank, 1 stitched, 2 marked empty
   won: (p, s) => p.pic.every((v, c) => !!v === (s[c] === 1)),
   extra: p => /^moon/.test(p.name) ? 'The moon and stars!' : `It's ${/^[aeiou]/.test(p.name) ? 'an' : 'a'} ${p.name}!`,
@@ -168,4 +238,5 @@ ZOG.add({
     };
   }
 });
+ZOG.get('stitchery').parts = { ART, LV, C, draw, mirror };
 }

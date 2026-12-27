@@ -17,7 +17,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Skyspell:** find words hidden among the stars
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won
-- **Suitcase:** FreeCell and Spider in one case, from gentle deals up to four suits. Every deal can be won
+- **Spider:** the classic Spider solitaire with one, two or four suits. Every deal can be won
+- **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won
 - **Cardigan:** word solitaire. File word cards by topic, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
