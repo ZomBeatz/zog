@@ -186,10 +186,10 @@ ZOG.add({
     });
     if (!G.won) { G.pad.innerHTML = '<button class="key" style="touch-action:none;font-weight:700">Shoot</button>'; const b = G.pad.firstChild, off = () => { held = false; }; b.onpointerdown = e => { e.preventDefault(); held = true; fire(); }; b.onpointerup = b.onpointercancel = b.onpointerleave = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault(); b.onclick = e => { if (!e.detail) { fire(); held = false; } }; } // detail 0: pressed from a keyboard
     function step(dt) {
-      clock += dt; const s = G.s; if (s !== seen) { seen = s; base = null; } while (clock > 1 / SEC) { clock -= 1 / SEC; if (held) shoot(p, s); if (way) aim(s.x + way * 1.3); const i = s.i; tick(p, s); if (p.endless && G.rec && s.i !== i) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (won(p, s) || lost(p, s)) { held = false; if (p.endless && G.rec) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); G.pad.innerHTML = ''; paint(); return G.check(); } }
-      const t = [s.b.length, s.hp, s.i, s.rest > 0, s.done > 0, s.pow, !s.wax, s.t > 0].join(); if (t !== said) { said = t; G.live(); } paint();
+      clock += dt; const s = G.s; if (s !== seen) { seen = s; base = null; } while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); if (held) shoot(p, s); if (way) aim(s.x + way * 1.3); const i = s.i; tick(p, s); if (p.endless && G.rec && s.i !== i) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (won(p, s) || lost(p, s)) { held = false; if (p.endless && G.rec) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); G.pad.innerHTML = ''; paint(); return G.check(); } }
+      const t = [s.b.length, s.hp, s.i, s.rest > 0, s.done > 0, s.pow, !s.wax, s.t > 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
     }
-    const go = live(G, step, () => { held = false; paint(); }), aim = x => { G.s.tx = near(x, .45, W - .45); }; function fire() { if (go.going) shoot(p, G.s); else go.begin(); }
+    const go = live(G, step, () => { held = false; paint(); }, s => [[s, 'x'], ...[...s.b, ...s.sh, ...s.drop].map(b => [b, 'x', 'y']), ...s.fx.map(f => [f, 'a'])]), aim = x => { G.s.tx = near(x, .45, W - .45); }; function fire() { if (go.going) shoot(p, G.s); else go.begin(); }
     return {
       w: W, h: H, step, draw: paint, second() { fire(); }, // the other thumb
       drag(x, y, x0, y0, first) { go.begin(); if (first || !base || base[0] !== x0) base = [x0, G.s.x - (x - x0) * 1.3]; const to = base[1] + (x - x0) * 1.3; aim(to); if (to < .45 || to > W - .45) base[1] += near(to, .45, W - .45) - to; return true; }, // turning back at a wall works right away

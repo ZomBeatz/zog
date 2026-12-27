@@ -195,8 +195,8 @@ ZOG.add({
       s.A.forEach((a, i) => { (here[a.k] = here[a.k] || []).push(i); }); for (const k in here) here[k].slice().reverse().forEach((i, n, all) => stamp(c, HEADS[i], slot(+k) + (n - (all.length - 1) / 2) * Math.min(.3, .9 / all.length), .33, i ? .16 : .2));
       if (!go.going && !G.won && s.end < 0) { c.fillStyle = 'rgba(67,21,12,.87)'; c.fillRect(0, 5.9, W, 2); caption(c, s.t ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.9, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / SEC) { clock -= 1 / SEC; tick(p, s); if (s.end >= 0) { from = at = null; paint(); return G.check(); } } const n = [s.A.map(a => a.k), s.A[0].out > 0, s.t > 60].join(); if (n !== said) { said = n; G.live(); } else paint(); }
-    const go = live(G, step, () => { from = at = null; paint(); }), steer = (x, y) => { const a = G.s.A[0], q = len(x, y); if (q < .12) { a.mx = a.my = 0; return; } const m = Math.min(1, q / .55); a.mx = x / q * m; a.my = y / q * m; };
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); tick(p, s); if (s.end >= 0) { from = at = null; paint(); return G.check(); } } const n = [s.A.map(a => a.k), s.A[0].out > 0, s.t > 60].join(); if (n !== said) { said = n; G.live(); } go.show(paint, clock); }
+    const go = live(G, step, () => { from = at = null; paint(); }, s => [...s.A, ...s.S].map(o => [o, 'x', 'y'])), steer = (x, y) => { const a = G.s.A[0], q = len(x, y); if (q < .12) { a.mx = a.my = 0; return; } const m = Math.min(1, q / .55); a.mx = x / q * m; a.my = y / q * m; };
     return {
       w: W, h: H, step, draw() { if (G.s !== seen) { seen = G.s; from = at = null; G.s.A[0].mx = G.s.A[0].my = 0; } paint(); },
       drag(x, y, x0, y0, first) { go.begin(); if (first || !from) from = first ? [x0, y0] : [x, y]; at = [x, y]; const X = x - from[0], Y = y - from[1], q = len(X, Y); if (q > 1.25) from = [x - X / q * 1.25, y - Y / q * 1.25]; steer(X, Y); return true; }, // the circle follows a thumb that wanders off

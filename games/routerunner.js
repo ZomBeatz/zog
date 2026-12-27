@@ -113,10 +113,10 @@ function view(G) {
   }, 2);
   const let_go = () => { fingers.clear(); G.s.j = G.s.d = 0; };
   function step(dt) {
-    clock += dt; while (clock > 1 / SEC) { clock -= 1 / SEC; const s = G.s; tick(p, s); if (p.endless && G.rec && meters(s) > (G.rec.peak || 0)) G.rec.peak = meters(s); if (won(p, s) || lost(p, s)) { let_go(); paint(); return G.check(); } }
-    const s = G.s, t = [s.n, s.over > 0, s.done > 0, Math.floor(s.x / 25)].join(); if (t !== said) { said = t; G.live(); } paint();
+    clock += dt; while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); const s = G.s; tick(p, s); if (p.endless && G.rec && meters(s) > (G.rec.peak || 0)) G.rec.peak = meters(s); if (won(p, s) || lost(p, s)) { let_go(); paint(); return G.check(); } }
+    const s = G.s, t = [s.n, s.over > 0, s.done > 0, Math.floor(s.x / 25)].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
   }
-  const go = live(G, step, () => { let_go(); paint(); }), sync = () => { const v = [...fingers.values()]; G.s.d = v.includes('d') ? 1 : 0; if (!v.includes('j')) G.s.j = 0; }, act = (id, k) => { if (!go.going) { if (go.begin()) begun = true; return; } if (fingers.get(id) === k) return; fingers.set(id, k); if (k === 'j') jump(p, G.s); sync(); }; // the first tap only starts the run
+  const go = live(G, step, () => { let_go(); paint(); }, s => [[s, 't', 'x', 'y'], ...s.fx.map(f => [f, 'a'])]), sync = () => { const v = [...fingers.values()]; G.s.d = v.includes('d') ? 1 : 0; if (!v.includes('j')) G.s.j = 0; }, act = (id, k) => { if (!go.going) { if (go.begin()) begun = true; return; } if (fingers.get(id) === k) return; fingers.set(id, k); if (k === 'j') jump(p, G.s); sync(); }; // the first tap only starts the run
   const cv = G.el.firstChild, up = e => { if (!G.el.contains(cv)) return removeEventListener('keyup', up); if (fingers.delete(e.key)) sync(); }; addEventListener('keyup', up);
   return { w: W, h: H, step, draw() { if (!G.s.t) begun = go.going; paint(); }, land(x, y, id = 0) { act(id, x < W * .42 ? 'd' : 'j'); }, leave(id = 0) { if (fingers.delete(id)) sync(); }, key(k) { if (k === ' ' || k === 'ArrowUp') { act(k, 'j'); return true; } if (k === 'ArrowDown') { act(k, 'd'); return true; } return false; } };
 }

@@ -2,7 +2,7 @@
 {
 const { rng, int, pick, range, shuffle } = ZOG, near = (v, a, b) => Math.max(a, Math.min(b, v)), SEC = 60, TAU = Math.PI * 2;
 /* The town is a grid of blocks with streets in between and all around. Everything is measured in steps: a block is 9 wide, a street 5. x goes right, y goes down. */
-const B = 9, ST = 5, UNIT = B + ST, LANE = 1.2, FAST = 13.5 / SEC, PUSH = 15 / SEC / SEC, STOP = 21 / SEC / SEC, TURN = 4.4 / SEC, GRIP = .1, R = .78, RING = 2.1;
+const B = 9, ST = 5, UNIT = B + ST, LANE = 1.2, FAST = 13.5 / SEC, PUSH = 15 / SEC / SEC, STOP = 21 / SEC / SEC, TURN = 4.4 / SEC, GRIP = .1, R = .72, AXLE = .42, RING = 2.1; // a car is two circles as big as R, one at the front and one at the back, each AXLE from its middle
 const LV = {
   easy: { name: 'Easy', info: '$60 in a small town', cols: 3, rows: 4, cars: 5, secs: 90, goal: 60, wait: 4 },
   medium: { name: 'Medium', info: '$90, and more traffic', cols: 4, rows: 4, cars: 10, secs: 100, goal: 90, wait: 4 },
@@ -56,42 +56,52 @@ function spot(c) {
 const start = p => {
   const T = town(p), r = rng(p.seed + 77), s = { t: 0, x: mid(1), y: mid(1) + LANE, a: 0, vx: 0, vy: 0, ix: 0, iy: 0, on: null, wait: [], m: 0, left: p.secs * SEC, f: 0, got: 0, still: 0, t0: 0, tip: 0, sd: 1, cars: [], fx: [], bump: 0, over: 0, done: 0, skid: [] };
   if (p.rides) s.wait = T.people.map(w => ({ ...w })); else fresh(p, s);
-  const seen = new Set(); for (let n = 0; n < p.cars;) { const c = { i: int(r, p.cols + 1), j: int(r, p.rows + 1), d: int(r, 4), q: 0, s: 1 + int(r, 3) * 2.8, v: 0, k: pick(r, KINDS), hit: 0, near: 0, id: n, h: 0 }, b = (c.d + 2) % 4, key = [c.i, c.j, c.d, c.s].join(); if (!open(p, c.i, c.j, b) || seen.has(key)) continue; const [x, y] = spot(c); if (Math.hypot(x - s.x, y - s.y) < 7) continue; seen.add(key); c.nd = onward(p, c, r); s.cars.push(c); n++; } return s;
+  const seen = new Set(); for (let n = 0; n < p.cars;) { const c = { i: int(r, p.cols + 1), j: int(r, p.rows + 1), d: int(r, 4), q: 0, s: 1 + int(r, 3) * 2.8, v: 0, k: pick(r, KINDS), hit: 0, near: 0, id: n, ox: 0, oy: 0, ux: 0, uy: 0, tw: 0, tv: 0 }, b = (c.d + 2) % 4, key = [c.i, c.j, c.d, c.s].join(); if (!open(p, c.i, c.j, b) || seen.has(key)) continue; const [x, y] = spot(c); if (Math.hypot(x - s.x, y - s.y) < 7) continue; seen.add(key); c.nd = onward(p, c, r); s.cars.push(c); n++; } return s;
 };
 /** Fill up the people who wait. Some of them are always close by. */
 function fresh(p, s) { const T = town(p); while (s.wait.length < p.wait) { const r = rng(p.seed + s.sd++ * 7919), used = new Set(s.wait.flatMap(w => [w.from, w.to])); if (s.on) used.add(s.on.to); let w, k = 0; do w = ride(p, r, T, 18 + int(r, 40), used); while (++k < 12 && (Math.hypot(T.spots[w.from].x - s.x, T.spots[w.from].y - s.y) > (s.wait.length ? 60 : 30) || Math.hypot(T.spots[w.from].x - s.x, T.spots[w.from].y - s.y) < 6)); s.wait.push(w); } }
 const say = (s, t, bad) => { s.fx = s.fx.filter(f => f.k !== 'say'); s.fx.push({ k: 'say', t, a: 0, bad: bad ? 1 : 0 }); }, coin = (s, n, t) => { s.m += n; s.fx.push({ k: 'coin', x: s.x, y: s.y, n, t: t || '', a: 0 }); }, speed = s => Math.hypot(s.vx, s.vy);
 const goal = (p, s) => s.on ? town(p).spots[s.on.to] : null, par = w => (w.d / 9.2 + 2.6) * SEC;
-/** The nearest point of a block's walls and trees pushes the cab out again. */
+/** The nearest point of a block's walls and trees pushes the cab out again, and turns it along the wall a little. Gives how hard it hit. */
 function walls(p, s) {
-  const T = town(p), i = Math.floor((s.x - ST) / UNIT + .18), j = Math.floor((s.y - ST) / UNIT + .18); let hit = 0;
-  const push = (nx, ny, deep) => { s.x += nx * deep; s.y += ny * deep; const v = s.vx * nx + s.vy * ny; if (v < 0) { hit = Math.max(hit, -v); s.vx -= nx * v * 1.25; s.vy -= ny * v * 1.25; } };
-  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { if (a < 0 || b < 0 || a >= p.cols || b >= p.rows) continue; const q = T.blocks[b * p.cols + a];
-    for (const [x0, y0, x1, y1] of q.walls) { const cx = near(s.x, x0, x1), cy = near(s.y, y0, y1), dx = s.x - cx, dy = s.y - cy, d = Math.hypot(dx, dy); if (d >= R) continue; if (d > .001) push(dx / d, dy / d, R - d); else { const L = [[s.x - x0, -1, 0], [x1 - s.x, 1, 0], [s.y - y0, 0, -1], [y1 - s.y, 0, 1]].sort((u, v) => u[0] - v[0])[0]; push(L[1], L[2], L[0] + R); } }
-    for (const [x, y] of q.trees) { const dx = s.x - x, dy = s.y - y, d = Math.hypot(dx, dy) || .01; if (d < R + .3) push(dx / d, dy / d, R + .3 - d); } }
-  const X = wide(p), Y = tall_(p); if (s.x < R) push(1, 0, R - s.x); if (s.y < R) push(0, 1, R - s.y); if (s.x > X - R) push(-1, 0, s.x - X + R); if (s.y > Y - R) push(0, -1, s.y - Y + R); return hit;
+  const T = town(p), i = Math.floor((s.x - ST) / UNIT + .18), j = Math.floor((s.y - ST) / UNIT + .18), X = wide(p), Y = tall_(p); let hit = 0;
+  for (const e of [AXLE, -AXLE]) {
+    let ex = Math.cos(s.a) * e, ey = Math.sin(s.a) * e, x = s.x + ex, y = s.y + ey; const push = (nx, ny, deep) => { s.x += nx * deep; s.y += ny * deep; x += nx * deep; y += ny * deep; const v = s.vx * nx + s.vy * ny; if (v < 0) { hit = Math.max(hit, -v); s.vx -= nx * v * 1.25; s.vy -= ny * v * 1.25; } s.a += near((ex * ny - ey * nx) * deep * 1.6, -.09, .09); };
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { if (a < 0 || b < 0 || a >= p.cols || b >= p.rows) continue; const q = T.blocks[b * p.cols + a];
+      for (const [x0, y0, x1, y1] of q.walls) { const cx = near(x, x0, x1), cy = near(y, y0, y1), dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); if (d >= R) continue; if (d > .001) push(dx / d, dy / d, R - d); else { const L = [[x - x0, -1, 0], [x1 - x, 1, 0], [y - y0, 0, -1], [y1 - y, 0, 1]].sort((u, v) => u[0] - v[0])[0]; push(L[1], L[2], L[0] + R); } }
+      for (const [tx, ty] of q.trees) { const dx = x - tx, dy = y - ty, d = Math.hypot(dx, dy) || .01; if (d < R + .3) push(dx / d, dy / d, R + .3 - d); } }
+    if (x < R) push(1, 0, R - x); if (y < R) push(0, 1, R - y); if (x > X - R) push(-1, 0, x - X + R); if (y > Y - R) push(0, -1, y - Y + R);
+  } return hit;
 }
+/** How close the cab is to another car: [room between them, and which way that is from the car's middle] */
+function room(s, x, y, a) { let m = 9, nx = 1, ny = 0; for (const e of [AXLE, -AXLE]) for (const f of [AXLE, -AXLE]) { const dx = s.x + Math.cos(s.a) * e - x - Math.cos(a) * f, dy = s.y + Math.sin(s.a) * e - y - Math.sin(a) * f, d = Math.hypot(dx, dy) || .01; if (d - 2 * R < m) { m = d - 2 * R; nx = dx / d; ny = dy / d; } } return [m, nx, ny]; }
 /** Grass is a little slow, and water a lot. */
 function under(p, s) { const i = Math.floor((s.x - ST) / UNIT), j = Math.floor((s.y - ST) / UNIT); if (i < 0 || j < 0 || i >= p.cols || j >= p.rows) return 0; const b = town(p).blocks[j * p.cols + i], x = s.x - b.x, y = s.y - b.y; if (x > B || y > B) return 0; if (b.pond) { const [px, py, a, c] = b.pond; if (((s.x - px) / a) ** 2 + ((s.y - py) / c) ** 2 < 1) return 2; } return x > .8 && y > .8 && x < B - .8 && y < B - .8 && (b.kind === 'park' || b.kind === 'pond') ? 1 : 0; }
 function tick(p, s) {
   s.t++; if (s.fx.length) s.fx = s.fx.filter(f => ++f.a < (f.k === 'say' ? 130 : 60)); if (s.bump > 0) s.bump--; if (s.over) { s.over++; s.vx *= .94; s.vy *= .94; return; } if (s.done) { s.done++; s.vx *= .92; s.vy *= .92; return; }
   const ground = under(p, s), dry = p.tank && s.f >= p.tank, top = FAST * [1, .82, .42][ground]; let v = speed(s);
-  // the cab turns towards where you point, pushes that way, and its wheels only slowly give up the old direction
-  const want = (s.ix || s.iy) && !dry; if (want) { const to = Math.atan2(s.iy, s.ix); let d = ((to - s.a) % TAU + TAU * 1.5) % TAU - Math.PI; s.a += near(d, -TURN, TURN); const ahead = Math.cos(d); if (ahead > -.2) { s.vx += Math.cos(s.a) * PUSH * near(ahead + .3, .2, 1); s.vy += Math.sin(s.a) * PUSH * near(ahead + .3, .2, 1); } else { s.vx *= .955; s.vy *= .955; } } else if (v > 0) { const k = Math.max(0, v - STOP * (dry ? .35 : 1)) / v; s.vx *= k; s.vy *= k; }
+  // the cab steers towards where you point, as well as its wheels let it: it has to be rolling to turn. They only slowly give up the old direction, so a sharp turn is a slide
+  const want = (s.ix || s.iy) && !dry; if (want) {
+    const to = Math.atan2(s.iy, s.ix), d = ((to - s.a) % TAU + TAU * 1.5) % TAU - Math.PI, turn = TURN * near(.3 + v / FAST * 2.6, 0, 1); s.a += near(d, -turn, turn); const ahead = Math.cos(d);
+    if (ahead > -.2) { s.vx += Math.cos(s.a) * PUSH * near(ahead + .3, .2, 1); s.vy += Math.sin(s.a) * PUSH * near(ahead + .3, .2, 1); } else { const ux = Math.cos(to), uy = Math.sin(to), go = s.vx * ux + s.vy * uy; if (go < 0) { s.vx *= .945; s.vy *= .945; } if (go < FAST * .32) { s.vx += ux * PUSH * .7; s.vy += uy * PUSH * .7; } } // the other way: brake, and swing round while backing up
+  } else if (v > 0) { const k = Math.max(0, v - STOP * (dry ? .35 : 1)) / v; s.vx *= k; s.vy *= k; }
   const fx = Math.cos(s.a), fy = Math.sin(s.a), along = s.vx * fx + s.vy * fy, side = -s.vx * fy + s.vy * fx, grip = GRIP * (ground ? .7 : 1), s2 = side * (1 - grip); s.vx = fx * along - fy * s2; s.vy = fy * along + fx * s2; v = speed(s); if (v > top) { const k = Math.max(top, v * .97) / v; s.vx *= k; s.vy *= k; v *= k; }
   if (Math.abs(side) > .045 && !ground && s.t % 2 === 0) { s.skid.push([s.x - fx * .7, s.y - fy * .7, s.a]); if (s.skid.length > 60) s.skid.shift(); }
   s.x += s.vx; s.y += s.vy; s.f += speed(s); const hit = walls(p, s); if (hit > .07 && !s.bump) { s.bump = 24; s.fx.push({ k: 'bump', x: s.x, y: s.y, a: 0 }); }
   // the others
-  for (const c of s.cars) c.at = spot(c);
+  for (const c of s.cars) { // someone who got bumped slides away and spins a little, and then finds the lane again
+    const [x, y, a] = spot(c), at = c.at || (c.at = [0, 0, 0]); if (c.ox || c.oy || c.tw || c.hit) { const k = c.hit ? 1 : .95; c.ux *= .88; c.uy *= .88; c.ox = (c.ox + c.ux) * k; c.oy = (c.oy + c.uy) * k; c.tv *= .88; c.tw = (c.tw + c.tv) * k; const far = Math.hypot(c.ox, c.oy); if (far > 1.7) { c.ox *= 1.7 / far; c.oy *= 1.7 / far; c.ux = c.uy = 0; } else if (!c.hit && far < .01 && Math.abs(c.tw) < .01) c.ox = c.oy = c.tw = c.ux = c.uy = c.tv = 0; } at[0] = x + c.ox; at[1] = y + c.oy; at[2] = a + c.tw;
+  }
   // a street's lane has room for whoever stays behind the one ahead, and a crossing is for one at a time, once there's room on the other side
   const busy = new Set(), tail = {}, lane = c => (c.i * 8 + c.j) * 4 + c.d; for (const c of s.cars) if (c.q) { busy.add(c.i * 8 + c.j); const k = ((c.i + WAY[c.nd][0]) * 8 + c.j + WAY[c.nd][1]) * 4 + c.nd; tail[k] = 0; } else { const k = lane(c); if (!(tail[k] <= c.s)) tail[k] = c.s; }
   for (const c of s.cars) {
-    if (c.near > 0) c.near--; if (c.hit > 0) { c.hit--; c.h += .16 * c.hit / 40; if (!c.hit) c.h = 0; c.v = 0; }
+    if (c.near > 0) c.near--; if (c.hit > 0) { c.hit--; c.v = 0; }
     const [x, y, a] = c.at, dx = s.x - x, dy = s.y - y, d = Math.hypot(dx, dy), ca = Math.cos(a), sa = Math.sin(a), f = dx * ca + dy * sa, q = Math.abs(-dx * sa + dy * ca); let go = 5.2 / SEC; if (f > 0 && f < 4.6 && q < 1.5) go = 0;
     if (!c.q) { for (const o of s.cars) if (o !== c && !o.q && o.d === c.d && o.i === c.i && o.j === c.j && o.s > c.s && o.s - c.s < 2.7) go = 0; if (c.s > B - .7 && go) { const k = c.i * 8 + c.j, n = ((c.i + WAY[c.nd][0]) * 8 + c.j + WAY[c.nd][1]) * 4 + c.nd; if (busy.has(k) || tail[n] < 2.8) go = 0; else busy.add(k); } }
     if (!c.hit) { c.v += near(go - c.v, -.012, .004); c.s += c.v; if (!c.q && c.s >= B && !go) { c.s = B - .01; c.v = 0; } if (!c.q && c.s >= B) { c.q = 1; c.s -= B; } else if (c.q && c.s >= CROSS[(c.nd - c.d + 4) % 4]) { c.s = 0; c.q = 0; c.d = c.nd; c.i += WAY[c.d][0]; c.j += WAY[c.d][1]; c.nd = onward(p, c, rng(p.seed + c.id * 131 + s.t)); } }
-    if (d < 1.62) { const nx = dx / (d || 1), ny = dy / (d || 1), rel = -(s.vx - ca * c.v) * nx - (s.vy - sa * c.v) * ny; s.x += nx * (1.62 - d); s.y += ny * (1.62 - d); if (rel > 0) { s.vx += nx * rel * 1.3; s.vy += ny * rel * 1.3; } if (rel > .05) { if (!s.bump) { s.fx.push({ k: 'bump', x: (s.x + x) / 2, y: (s.y + y) / 2, a: 0 }); if (s.on) { s.tip = Math.max(0, s.tip - 1); say(s, pick(rng(s.t), ['Hey! Careful!', 'My leaves!', 'I felt that!', 'Eyes on the road!']), 1); } } s.bump = 24; c.hit = 40; } c.near = 90; }
-    else if (d < 2.5 && !c.near && s.on && Math.hypot(s.vx - ca * c.v, s.vy - sa * c.v) > 8.5 / SEC) { c.near = 100; s.close = { id: c.id, a: 16 }; }
+    if (d > 4.4) continue; const [gap, nx, ny] = room(s, x, y, a);
+    if (gap < 0) { const rel = -(s.vx - ca * c.v - c.ux) * nx - (s.vy - sa * c.v - c.uy) * ny; s.x -= nx * gap; s.y -= ny * gap; if (rel > 0) { const k = rel * .68; s.vx += nx * k; s.vy += ny * k; c.ux -= nx * k; c.uy -= ny * k; c.tv = near(c.tv + ((s.x - x) * -ny + (s.y - y) * nx) * -k * .35, -.12, .12); } if (rel > .05) { if (!s.bump) { s.fx.push({ k: 'bump', x: (s.x + x) / 2, y: (s.y + y) / 2, a: 0 }); if (s.on) { s.tip = Math.max(0, s.tip - 1); say(s, pick(rng(s.t), ['Hey! Careful!', 'My leaves!', 'I felt that!', 'Eyes on the road!']), 1); } } s.bump = 24; } if (rel > .035) c.hit = 40; c.near = 90; } // only a real bump stops them. Lean on them, and they'll drive on
+    else if (gap < .9 && !c.near && s.on && Math.hypot(s.vx - ca * c.v, s.vy - sa * c.v) > 8.5 / SEC) { c.near = 100; s.close = { id: c.id, a: 16 }; }
   }
   if (s.close) { const c = s.cars[s.close.id]; if (c.hit) s.close = null; else if (--s.close.a <= 0) { s.close = null; if (s.on) { s.tip++; s.fx.push({ k: 'coin', x: s.x, y: s.y, n: 0, t: 'Close one! +$1', a: 0 }); } } }
   // getting in and out: come to a stop on the ring
@@ -149,7 +159,7 @@ function view(G) {
   const { p, lv } = G, T = town(p), tall = near(G.tall || 1.45, .3, 2.4); let W = near(Math.sqrt(500 / tall), 16, 40), H = W * tall; if (H < 14.5) { H = 14.5; W = H / tall; } const day = DAYS[{ easy: 0, medium: 1, hard: 2, expert: 3, master: 4, endless: 1, f1: 0, f2: 2, f3: 3 }[lv] || 0], [ROAD, WALK, LAWN, LIGHT, MUCH] = day, lit = col => blend(col, LIGHT, MUCH), X_ = wide(p), Y_ = tall_(p), BX = BOXES.map(q => [lit(q[0]), lit(q[1]), blend(lit(q[1]), '#1c1433', .2), lit(q[2])]), night = lv === 'master';
   const woods = [], wr = rng(p.seed + 5); for (let q = 1; q < 2 * (X_ + Y_); q += 3.2 + wr() * 2.4) { const o = 2 + wr() * 3, z = .9 + wr() * .7; woods.push(q < X_ ? [q, -o, z] : q < X_ + Y_ ? [X_ + o, q - X_, z] : q < 2 * X_ + Y_ ? [q - X_ - Y_, Y_ + o, z] : [-o, q - 2 * X_ - Y_, z]); } // broccoli all around the town
   let clock = 0, said = '', begun = G.s.t > 0, stick = null, held = [0, 0], seen = G.s; const cam = { x: G.s.x, y: G.s.y, set: false };
-  const look = s => { const v = speed(s), tx = s.x + s.vx * 20, ty = s.y + s.vy * 20; if (!cam.set) { cam.x = s.x; cam.y = s.y; cam.set = true; } cam.x += (tx - cam.x) * .09; cam.y += (ty - cam.y) * .09; const mx = Math.max(0, W / 2 - 3), my = Math.max(0, H / 2 - 4.5); cam.x = X_ < 2 * mx ? X_ / 2 : near(cam.x, mx, X_ - mx); cam.y = Y_ < 2 * my ? Y_ / 2 : near(cam.y, my, Y_ - my); return v; };
+  const look = s => { const v = speed(s), tx = s.x + s.vx * 20, ty = s.y + s.vy * 20; if (!cam.set) { cam.x = s.x; cam.y = s.y; cam.set = true; } const e = 1 - .91 ** go.n; cam.x += (tx - cam.x) * e; cam.y += (ty - cam.y) * e; const mx = Math.max(0, W / 2 - 3), my = Math.max(0, H / 2 - 4.5); cam.x = X_ < 2 * mx ? X_ / 2 : near(cam.x, mx, X_ - mx); cam.y = Y_ < 2 * my ? Y_ / 2 : near(cam.y, my, Y_ - my); return v; };
   const at = (x, y, z = 0) => { const k = 1 + z * K_; return [W / 2 + (x - cam.x) * k, H / 2 + (y - cam.y) * k]; }, inside = (x, y, m = 1) => Math.abs(x - cam.x) < W / 2 + m && Math.abs(y - cam.y) < H / 2 + m;
   /** One block of the town with half of the streets around it. */
   const tile = kind => c => {
@@ -178,7 +188,7 @@ function view(G) {
     c.fillStyle = 'rgba(24,16,48,.2)'; c.beginPath(); for (const b of near_) for (const [x0, y0, x1, y1, z] of b.walls) { const [X, Y] = at(x0, y0); c.rect(X + z * .12, Y + z * .12, x1 - x0, y1 - y0); } c.fill();
     const stand = (who, o, f) => { const [X, Y] = at(o.px, o.py); sprite(c, 'cbg' + who + f, [-1.2, -2.2, 2.3, 2.4], X, Y + .5, 1.05, q => { q.lineCap = q.lineJoin = 'round'; guest(q, who, f); }); };
     if (night) { c.fillStyle = 'rgba(255,240,170,.2)'; c.beginPath(); for (const [x, y, a] of [[s.x, s.y, s.a], ...s.cars.map(o => o.at || spot(o))]) if (inside(x, y, 4)) { const [X, Y] = at(x, y), u = Math.cos(a), w = Math.sin(a), far = 5.2; quad(c, [X + u * .9 - w * .4, Y + w * .9 + u * .4], [X + u * far - w * 1.7, Y + w * far + u * 1.7], [X + u * far + w * 1.7, Y + w * far - u * 1.7], [X + u * .9 + w * .4, Y + w * .9 - u * .4]); } c.fill(); }
-    for (const o of s.cars) { const [x, y, a] = o.at || spot(o); if (inside(x, y, 2)) car(c, o.k, x, y, a + (o.hit ? Math.sin(o.hit * .5) * .16 * o.hit / 40 : 0)); }
+    for (const o of s.cars) { const [x, y, a] = o.at || spot(o); if (inside(x, y, 2)) car(c, o.k, x, y, a); }
     car(c, 'cab', s.x, s.y, s.a); if (s.on) { const [X, Y] = at(s.x - Math.cos(s.a) * .42, s.y - Math.sin(s.a) * .42), hop = Math.min(.12, speed(s) * .4) * Math.abs(Math.sin(s.t * .25)); sprite(c, 'cbh' + s.on.who, [-1.2, -2.2, 2.3, 2.4], X, Y + .55 - hop, .72, q => { q.lineCap = q.lineJoin = 'round'; guest(q, s.on ? s.on.who : 'pea', 0); }); }
     // what stands up leans away from the middle, the far things first
     const up = woods.filter(q => inside(q[0], q[1], 2)).map(q => [Math.hypot(q[0] - cam.x, q[1] - cam.y), 1, q]); for (const b of near_) { for (const q of b.walls) up.push([Math.hypot((q[0] + q[2]) / 2 - cam.x, (q[1] + q[3]) / 2 - cam.y), 0, q]); for (const q of b.trees) up.push([Math.hypot(q[0] - cam.x, q[1] - cam.y), 1, q]); } up.sort((a, b) => b[0] - a[0]);
@@ -212,10 +222,10 @@ function view(G) {
   }
   const drive = (x, y) => { G.s.ix = x; G.s.iy = y; }, halt = () => { stick = null; held = [0, 0]; drive(0, 0); };
   function step(dt) {
-    clock += dt; if (G.s !== seen) { seen = G.s; cam.set = false; halt(); } while (clock > 1 / SEC) { clock -= 1 / SEC; const s = G.s; tick(p, s); if (p.endless && G.rec && s.m > (G.rec.peak || 0)) G.rec.peak = s.m; if (won(p, s) || lost(p, s)) { halt(); paint(); return G.check(); } }
-    const s = G.s, t = [s.m, s.got, !!s.on, s.over > 0, s.done > 0, p.rides ? Math.floor(s.f / p.tank * 10) : 0].join(); if (t !== said) { said = t; G.live(); } paint();
+    clock += dt; if (G.s !== seen) { seen = G.s; cam.set = false; halt(); } while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); const s = G.s; tick(p, s); if (p.endless && G.rec && s.m > (G.rec.peak || 0)) G.rec.peak = s.m; if (won(p, s) || lost(p, s)) { halt(); paint(); return G.check(); } }
+    const s = G.s, t = [s.m, s.got, !!s.on, s.over > 0, s.done > 0, p.rides ? Math.floor(s.f / p.tank * 10) : 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
   }
-  const go = live(G, step, () => { halt(); paint(); }), begin = () => { if (!go.going && go.begin()) begun = true; };
+  const go = live(G, step, () => { halt(); paint(); }, s => [[s, 'x', 'y', 'a', 'vx', 'vy'], ...s.cars.filter(c => c.at).map(c => [c.at, 0, 1, 2]), ...s.fx.map(f => [f, 'a'])]), begin = () => { if (!go.going && go.begin()) begun = true; };
   return { w: W, h: H, step, draw() { if (!G.s.t) begun = go.going; paint(); },
     land(x, y, id = 0) { begin(); if (!stick) stick = { x, y, dx: 0, dy: 0, id }; },
     move(x, y, id = 0) { if (!stick || stick.id !== id) return; let dx = x - stick.x, dy = y - stick.y; const d = Math.hypot(dx, dy); if (d > 1.7) { stick.x += dx * (1 - 1.7 / d); stick.y += dy * (1 - 1.7 / d); dx *= 1.7 / d; dy *= 1.7 / d; } stick.dx = dx; stick.dy = dy; if (d < .4) drive(0, 0); else { if (Math.abs(dy) < Math.abs(dx) * .22) dy = 0; else if (Math.abs(dx) < Math.abs(dy) * .22) dx = 0; drive(dx, dy); } },

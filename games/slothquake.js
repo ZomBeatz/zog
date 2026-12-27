@@ -69,7 +69,7 @@ const roll = (q, a) => q.a + Math.max(0, q.a - a) * .55;
 function tick(p, s) {
   s.t++; if (s.fx.length) s.fx = s.fx.filter(f => ++f.a < 50); s.yaw += near((s.D - s.yaw) * .17, -.09, .09); if (Math.abs(s.D - s.yaw) < .004) s.yaw = s.D;
   if (s.done) { s.done++; return; } if (s.over) { s.over++; if (s.why === 'fall' || s.why === 'corner') { s.vy -= G_ * 1.3; s.y += s.vy; if (s.over < 26) { s.a += pace(p, s.x) / SEC * .55; } } return; }
-  const v = pace(p, s.x) / SEC * (s.trip > 0 ? .72 : 1); s.x += v; s.a += v; if (s.trip > 0) s.trip--; if (s.by > 0) s.by--; const to = (s.l - 1) * LANE; s.u += near(to - s.u, -LANE / 8, LANE / 8);
+  const v = pace(p, s.x) / SEC * (1 - .28 * Math.min(1, s.trip / 16)); s.x += v; s.a += v; if (s.trip > 0) s.trip--; if (s.by > 0) s.by--; const to = (s.l - 1) * LANE; s.u = Math.abs(to - s.u) < .01 ? to : s.u + near((to - s.u) * .3, -LANE / 6.5, LANE / 6.5);
   if (s.y > 0) { s.vy -= G_ * (s.dive ? 1.8 : 1); s.y += s.vy; if (s.y <= 0) { s.y = 0; s.vy = 0; if (s.dive) { s.dive = 0; s.sl = SLIDE; } if (s.buf) { s.buf = 0; act(p, s, 'u'); } } } else if (s.sl > 0) s.sl--;
   let o = road(p, s.i); if (o.last) { if (s.a >= o.len) { s.done = 1; s.x = p.len; return; } } else if (s.a >= o.len) { if (s.tn) { bend(p, s); o = road(p, s.i); } else if (s.a > o.len + HALF + .15) return fall(s, 'corner'); }
   for (;;) { const q = o.rows[s.k]; if (!q || s.a < q.a + q.g + .6) break; s.k++; }
@@ -227,10 +227,10 @@ function view(G) {
     if (!go.going && !G.won && !s.over && !s.done) { c.fillStyle = 'rgba(44,36,51,.86)'; c.fillRect(-1, 5, W + 2, begun ? 2.2 : 3); caption(c, begun ? 'Paused' : 'The temple is falling!', W / 2, 5.8, begun ? .85 : Math.min(.85, (W - 1) / girth('The temple is falling!')), '#fff', null); caption(c, begun ? 'Tap to go on' : 'Swipe to turn, change lanes, jump and slide', W / 2, 6.65, begun ? .5 : Math.min(.5, (W - .8) / girth('Swipe to turn, change lanes, jump and slide')), '#ffe27a', null); if (!begun) caption(c, 'Tap to start', W / 2, 7.4, .46, '#e8dcf0', null); }
   }
   function step(dt) {
-    clock += dt; while (clock > 1 / SEC) { clock -= 1 / SEC; const s = G.s; tick(p, s); if (p.endless && G.rec && Math.floor(s.x) > (G.rec.peak || 0)) G.rec.peak = Math.floor(s.x); if (won(p, s) || lost(p, s)) { touch.clear(); paint(); return G.check(); } }
-    const s = G.s, t = [s.n, s.over > 0, s.done > 0, Math.floor(s.x / 25), s.by > 0].join(); if (t !== said) { said = t; G.live(); } paint();
+    clock += dt; while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); const s = G.s; tick(p, s); if (p.endless && G.rec && Math.floor(s.x) > (G.rec.peak || 0)) G.rec.peak = Math.floor(s.x); if (won(p, s) || lost(p, s)) { touch.clear(); paint(); return G.check(); } }
+    const s = G.s, t = [s.n, s.over > 0, s.done > 0, Math.floor(s.x / 25), s.by > 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
   }
-  const go = live(G, step, () => { touch.clear(); paint(); }), KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', ' ': 'u' };
+  const go = live(G, step, () => { touch.clear(); paint(); }, s => [[s, 't', 'x', 'a', 'u', 'y', 'yaw', { tag: s.i }], ...s.fx.map(f => [f, 'a'])]), KEYS = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd', ' ': 'u' };
   return { w: W, h: H, step, draw() { if (!G.s.t) begun = go.going; paint(); },
     land(x, y, id = 0) { if (!go.going) { if (go.begin()) begun = true; return; } touch.set(id, { x, y, was: '' }); },
     move(x, y, id = 0) { const q = touch.get(id); if (!q) return; const dx = x - q.x, dy = y - q.y, far = Math.max(Math.abs(dx), Math.abs(dy)), k = Math.abs(dx) > Math.abs(dy) ? dx < 0 ? 'l' : 'r' : dy < 0 ? 'u' : 'd'; if (k === q.was) { q.x = x; q.y = y; return; } if (far < (q.was ? 1.1 : .62)) return; act(p, G.s, k); q.was = k; q.x = x; q.y = y; },

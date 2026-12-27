@@ -142,10 +142,10 @@ function view(G) {
   });
   const steer = (vx, vy) => { if (wide) { hand.ay = -vx; hand.ax = vy; } else { hand.ax = vx; hand.ay = vy; } }, keys = () => steer((held.ArrowRight ? 1 : 0) - (held.ArrowLeft ? 1 : 0), (held.ArrowDown ? 1 : 0) - (held.ArrowUp ? 1 : 0)), halt = () => { stick = null; for (const k in held) delete held[k]; hand.ax = hand.ay = 0; };
   function step(dt) {
-    clock += dt; if (G.s !== seen) { if (seen) halt(); seen = G.s; } while (clock > 1 / 60) { clock -= 1 / 60; const s = G.s, i = s.i; tick(p, s, hand); if (p.endless && G.rec && s.i !== i) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (won(p, s) || lost(p, s)) { halt(); if (p.endless && G.rec) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (!p.endless && !p.most && G.rec) { const L = G.rec.top = G.rec.top || {}; L[G.lv] = Math.min(L[G.lv] ?? 1e9, s.n); } paint(); return G.check(); } }
-    const s = G.s, t = [s.i, s.n, s.got.length, s.done > 0, s.out > 0, s.t > 0].join(); if (t !== said) { said = t; G.live(); } paint();
+    clock += dt; if (G.s !== seen) { if (seen) halt(); seen = G.s; } while (clock > 1 / 60) { clock -= 1 / 60; go.mark(); const s = G.s, i = s.i; tick(p, s, hand); if (p.endless && G.rec && s.i !== i) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (won(p, s) || lost(p, s)) { halt(); if (p.endless && G.rec) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (!p.endless && !p.most && G.rec) { const L = G.rec.top = G.rec.top || {}; L[G.lv] = Math.min(L[G.lv] ?? 1e9, s.n); } paint(); return G.check(); } }
+    const s = G.s, t = [s.i, s.n, s.got.length, s.done > 0, s.out > 0, s.t > 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
   }
-  const go = live(G, step, () => { halt(); paint(); }), begin = () => { if (go.begin()) begun = true; }, cv = G.el.firstChild; begun = G.s.t > 0;
+  const go = live(G, step, () => { halt(); paint(); }, s => [[s, 't', 'x', 'y', 'face', 'out', { tag: s.i }], ...s.fx.map(f => [f, 'a'])]), begin = () => { if (go.begin()) begun = true; }, cv = G.el.firstChild; begun = G.s.t > 0;
   const up = e => { if (!G.el.contains(cv)) return removeEventListener('keyup', up); if (held[e.key]) { delete held[e.key]; keys(); } }; addEventListener('keyup', up);
   return {
     w: BW, h: BH, step, draw: paint, tap() { begin(); },

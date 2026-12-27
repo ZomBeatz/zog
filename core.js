@@ -73,16 +73,26 @@ var ZOG = (function () {
   const clear = (b, all) => { let best = b[b.length >> 1], far = -1; for (let i = 1; i < b.length; i++) { const x = (b[i - 1][0] + b[i][0]) / 2, y = (b[i - 1][1] + b[i][1]) / 2; let d = 1.2 - Math.abs(i - b.length / 2) / b.length; for (const o of all) if (o && o !== b) for (let k = 1; k < o.length; k++) d = Math.min(d, Math.hypot((o[k - 1][0] + o[k][0]) / 2 - x, (o[k - 1][1] + o[k][1]) / 2 - y)); if (d > far) { far = d; best = [x, y]; } } return best; };
   /** The height of a board that fills the space it's given, within limits. usual = its height when nobody has measured. */
   const filled = (G, w, least, most, usual) => G.tall ? Math.max(least, Math.min(most, G.tall * w)) : usual;
-  /** Runs a game that moves by itself: calls step(seconds) every frame once begun, and pauses when you leave the app. */
-  function live(G, step, paused) {
-    const node = G.el.firstChild, o = { going: false, begin() { if (o.going || G.won || !G.alive()) return false; last = 0; return o.going = true; } }; let last = 0;
+  /** Runs a game that moves by itself: calls step(seconds) every frame once begun, and pauses when you leave the app.
+      Frames never arrive quite evenly, so one that's about as long as the others counts as exactly that long. Without that, games that tick sixty times a second stand still for a frame now and then and jump the next.
+      glides(s) = [[thing, 'x', 'y'], ...] is everything that moves a little every tick, for screens that show more, or fewer, than sixty pictures a second. Call mark() before every tick and show(paint, clock) at the end, and they're drawn in between two ticks. A thing can carry a tag, [thing, 'x', { tag }], and isn't drawn in between when its tag changes. o.n = how many ticks have gone by since the last picture, for things that ease along. */
+  function live(G, step, paused, glides) {
+    const node = G.el.firstChild, o = { going: false, n: 0, begin() { if (o.going || G.won || !G.alive()) return false; last = 0; return o.going = true; } }, gaps = []; let last = 0, first = true, even = true, was = null;
+    const steady = gap => { gaps.push(gap); if (gaps.length > 25) gaps.shift(); if (gaps.length < 8) return gap; const m = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1], off = h => Math.abs(m * h / 1000 - 1), near = RATES.reduce((a, b) => off(b) < off(a) ? b : a), hz = off(near) < .04 ? near : 0, one = hz ? 1000 / hz : m, n = Math.round(gap / one); even = hz > 0 && 60 % hz === 0; return n > 0 && n < 7 && Math.abs(gap - n * one) < one * .3 ? n * one : gap; };
+    o.mark = () => { if (glides && !even) was = new Map(glides(G.s).map(e => [e[0], e.map(k => typeof k === 'object' ? k.tag : e[0][k])])); };
+    o.show = (paint, clock) => {
+      if (even || !was) return paint(); const u = Math.max(0, Math.min(1, clock * 60)), back = [];
+      for (const e of glides(G.s)) { const w = was.get(e[0]); if (!w || e.some((k, i) => i && typeof k === 'object' && k.tag !== w[i])) continue; for (let i = 1; i < e.length; i++) if (typeof e[i] !== 'object') { const v = e[0][e[i]], d = v - w[i]; if (d && Math.abs(d) < 2.5) { back.push([e[0], e[i], v]); e[0][e[i]] = w[i] + d * u; } } }
+      try { paint(); } finally { for (const [t, k, v] of back) t[k] = v; }
+    };
     (function loop(now) {
       if (!G.el.contains(node)) return; requestAnimationFrame(loop); // stops once another screen takes over
       if (!G.alive()) { o.going = false; return; } if (o.going && last && now - last > 1500) { o.going = false; paused(); }
-      const dt = last ? Math.min(.1, (now - last) / 1000) : 0; last = now; if (o.going && !G.won) step(dt);
+      const on = o.going && !G.won; let dt = last ? Math.min(.1, (on ? steady(now - last) : now - last) / 1000) : 0; last = now; if (on) { if (first) { first = false; dt = 1 / 120; } o.n = dt * 60; step(dt); o.n = 0; } // begins halfway between two ticks, so a hair more or less never matters
     })(0);
     return o;
   }
+  const RATES = [240, 165, 144, 120, 90, 75, 72, 60, 50, 48, 45, 40, 36, 30, 24, 20];
   /** A band across the board: "Tap to start". */
   const veil = (w, y, title, sub, back, text, dim) => `<rect y="${y}" width="${w}" height="2.6" fill="${back}" opacity=".88"/><text x="${w / 2}" y="${y + 1.22}" font-size=".95" font-weight="800" text-anchor="middle" fill="${text}">${title}</text><text x="${w / 2}" y="${y + 2.05}" font-size=".58" font-weight="600" text-anchor="middle" fill="${dim}">${sub}</text>`;
   const shake = el => { if (el.animate && !matchMedia('(prefers-reduced-motion:reduce)').matches) el.animate([{ transform: 'none' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-5px)' }, { transform: 'none' }], 200); };

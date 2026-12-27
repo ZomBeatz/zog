@@ -40,7 +40,10 @@ const pace = (p, s) => p.endless ? hurry(s.i) : p.speed;
 function flap(p, s) { if (s.over || s.done) return false; if (p.most && s.n >= p.most) { s.fx.push({ k: 'none', x: s.x, y: s.y, a: 0 }); return false; } s.v = FLAP; s.n++; s.wing = 0; s.fx.push({ k: 'puff', x: s.x - .3, y: s.y + .3, a: 0 }); return true; }
 function tick(p, s) {
   s.t++; s.wing++; if (s.fx.length) s.fx = s.fx.filter(e => ++e.a < 36); const L = stacks(p, s.i + 9);
-  if (s.over) { s.over++; if (s.y < FLOOR - ME) { s.v = Math.min(DROP, s.v + FALL * 1.3); s.y = Math.min(FLOOR - ME, s.y + s.v); } return; }
+  if (s.over) { // tumbles onto the pancakes it hit from above, or slides down their side
+    s.over++; let low = FLOOR - ME; const o = L.slice(Math.max(0, s.i - 1), s.i + 1).find(o => Math.abs(o.x - s.x) < WIDE / 2 + ME * .7); if (o) { const top = middle(o, s.t) + o.g - ME; if (s.on === undefined) s.on = s.y < top + .25; if (s.on) low = top; else s.x += (o.x + (s.x < o.x ? -1 : 1) * (WIDE / 2 + ME) - s.x) * .3; }
+    s.v = Math.min(DROP, s.v + FALL * 1.3); s.y += s.v; if (s.y >= low) { s.y = low; s.v = s.v > .09 ? s.v * -.35 : 0; } return;
+  }
   if (s.done) { s.done++; const X = L[L.length - 1].x + 6; s.x += Math.min(p.speed / SEC, (X - s.x) * .07); s.y += (FLOOR - 3.55 - s.y) * .07; return; }
   glide(L, s.i, s, pace(p, s)); if (hits(L, s.i, s.x, s.y, s.t)) { s.over = 1; s.v = -5 / 60; s.fx.push({ k: 'splat', x: s.x, y: s.y, a: 0 }); return; }
   while (s.i < L.length && L[s.i].x + WIDE / 2 + ME < s.x) { s.i++; s.fx.push({ k: 'past', x: s.x, y: s.y, a: 0 }); } if (!p.endless && s.i >= L.length) s.done = 1;
@@ -80,10 +83,10 @@ function view(G) {
     if (!go.going && !G.won && !s.over && !s.done) { c.fillStyle = 'rgba(58,26,58,.86)'; c.fillRect(0, 8.3, W, 2.3); caption(c, begun ? 'Paused' : 'Tap to flap', W / 2, 9.05, .9, '#fff', null); caption(c, begun ? 'Tap to go on' : p.most ? `You get ${p.most} flaps` : big ? `Get past ${big} stacks` : 'How far can you get?', W / 2, 9.95, .58, '#ffd9b0', null); }
   }, 2);
   function step(dt) {
-    clock += dt; while (clock > 1 / SEC) { clock -= 1 / SEC; const s = G.s; tick(p, s); if (p.endless && G.rec && s.i > (G.rec.peak || 0)) G.rec.peak = s.i; if (won(p, s) || lost(p, s)) { paint(); return G.check(); } }
-    const s = G.s, t = [s.i, s.n, s.over > 0, s.done > 0].join(); if (t !== said) { said = t; G.live(); } paint();
+    clock += dt; while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); const s = G.s; tick(p, s); if (p.endless && G.rec && s.i > (G.rec.peak || 0)) G.rec.peak = s.i; if (won(p, s) || lost(p, s)) { paint(); return G.check(); } }
+    const s = G.s, t = [s.i, s.n, s.over > 0, s.done > 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
   }
-  const go = live(G, step, paint), press = () => { if (!go.going) { if (!go.begin()) return; begun = true; } flap(p, G.s); };
+  const go = live(G, step, paint, s => [[s, 't', 'x', 'y', 'v'], ...s.fx.map(f => [f, 'a'])]), press = () => { if (!go.going) { if (!go.begin()) return; begun = true; } flap(p, G.s); };
   return { w: W, h: H, step, draw() { if (!G.s.t) begun = go.going; paint(); }, land: press, key(k) { if (k === ' ' || k === 'ArrowUp' || k === 'Enter') { press(); return true; } return false; } };
 }
 ZOG.add({

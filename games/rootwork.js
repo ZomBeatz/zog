@@ -75,7 +75,9 @@ function wet(p, s) {
 
 const root = (m, cls) => range(4).filter(d => (m >> d) & 1).map(d => `M0 0${['V-.5', 'H.5', 'V.5', 'H-.5'][d]}`).join('') && `<path class="${cls}" d="${range(4).filter(d => (m >> d) & 1).map(d => `M0 0${['V-.5', 'H.5', 'V.5', 'H-.5'][d]}`).join('')}"/>`;
 const bloom = `<g class="bloom">${range(6).map(i => `<ellipse cy="-.19" rx=".105" ry=".16" transform="rotate(${i * 60})"/>`).join('')}<circle r=".11"/></g>`;
-const bud = '<g class="bud"><circle r=".2"/><path d="M-.12-.1L0 .12L.12-.1"/></g>';
+const bud = '<g class="bud"><circle r=".2"/><path d="M0-.14Q.13-.02.09.09Q0 .15-.09.09Q-.13-.02 0-.14z"/></g>';
+/* Whatever sits on a piece may only show how it's turned now, never how it should be: a flower always points away from its own root, and the well never turns. */
+const tip = (m, art) => `<g transform="rotate(${range(4).find(d => (m >> d) & 1) * 90 + 180})">${art}</g>`;
 const well = '<circle r=".34" fill="#d8cfc6"/><circle r=".34" fill="none" stroke="#2a1610" stroke-width=".04" stroke-dasharray=".12 .05"/><circle r=".23" fill="#2f9fe0"/><path d="M-.12-.04q.06-.05.12 0t.12 0" fill="none" stroke="#d6f3ff" stroke-width=".04" stroke-linecap="round"/>';
 
 ZOG.add({
@@ -83,7 +85,7 @@ ZOG.add({
   options: [{ key: 'cw', label: 'Turn clockwise', def: false }],
   goal: 'Tap to turn the pieces until one unbroken root carries water from the well to every flower, with no loops and no loose ends.',
   theme: { bg: '#432417', rise: '#603828', line: '#855442', text: '#fdf0e2', dim: '#dfbfa8', hot: '#93e05c', ink: '#2a1610' },
-  art: `<rect width="120" height="90" fill="#5b3425"/><path d="M30 0v90M60 0v90M90 0v90M0 30h120M0 60h120" stroke="#432417" stroke-width="2.5"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M75 45H45V15H15M75 45V75H105M45 45V75H15" stroke="#93e05c"/><path d="M105 15h15M105 45V30M75 15V0" stroke="#b58463"/></g><g class="won"><g class="wet" transform="translate(15 15) scale(36)">${bloom}</g><g class="wet" transform="translate(15 75) scale(36)">${bloom}</g><g class="wet" transform="translate(105 75) scale(36)">${bloom}</g></g><g transform="translate(105 15) scale(32)">${bud}</g><g transform="translate(105 45) scale(32)">${bud}</g><g transform="translate(75 15) scale(32)">${bud}</g><g transform="translate(75 45) scale(34)">${well}</g>`,
+  art: `<rect width="120" height="90" fill="#5b3425"/><path d="M30 0v90M60 0v90M90 0v90M0 30h120M0 60h120" stroke="#432417" stroke-width="2.5"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M75 45H45V15H15M75 45V75H105M45 45V75H15" stroke="#93e05c"/><path d="M105 15h15M105 45V30M75 15V0" stroke="#b58463"/></g><g class="won"><g class="wet" transform="translate(15 15) scale(36)">${bloom}</g><g class="wet" transform="translate(15 75) scale(36)">${bloom}</g><g class="wet" transform="translate(105 75) scale(36)">${bloom}</g></g><g transform="translate(105 15) scale(32)">${tip(2, bud)}</g><g transform="translate(105 45) scale(32)">${tip(1, bud)}</g><g transform="translate(75 15) scale(32)">${tip(1, bud)}</g><g transform="translate(75 45) scale(34)">${well}</g>`,
   rules: ["Tap a piece to turn it. Pieces turn to the left unless you tick Turn clockwise in the game's menu.", "Connect every piece to the well so water reaches every flower.", "Leave no loose ends and no loops.", "Hold a piece to pin it once you're sure, so you can't turn it by accident. A piece with a white corner is already right."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}` }])),
   make, start,
@@ -107,7 +109,7 @@ ZOG.add({
     const { p, el } = G, { w, h } = p, xy = c => [c % w, Math.floor(c / w)];
     el.innerHTML = `<svg viewBox="-.06 -.06 ${w + .12} ${h + .12}"><rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".12" fill="#2a1610"/>${p.sol.map((m, c) => {
       const [x, y] = xy(c), stake = p.stakes.includes(c);
-      return `<g class="cell"><rect class="soil" x="${x + .02}" y="${y + .02}" width=".96" height=".96" rx=".06"/><g class="piece">${root(m, 'edge')}${root(m, 'root')}<path class="root" style="stroke-linecap:round" d="M0 0h.001"/>${c === p.well ? well : bits(m) === 1 ? bud + bloom : ''}</g><circle class="pin" cx="${x + .13}" cy="${y + .13}" r=".07"/>${stake ? `<path d="M${x + .06} ${y + .06}h.2l-.2.2z" fill="#fdf0e2"/>` : ''}</g>`;
+      return `<g class="cell"><rect class="soil" x="${x + .02}" y="${y + .02}" width=".96" height=".96" rx=".06"/><g class="piece">${root(m, 'edge')}${root(m, 'root')}<path class="root" style="stroke-linecap:round" d="M0 0h.001"/>${c !== p.well && bits(m) === 1 ? tip(m, bud + bloom) : ''}</g>${c === p.well ? `<g transform="translate(${x + .5} ${y + .5})">${well}</g>` : ''}<circle class="pin" cx="${x + .13}" cy="${y + .13}" r=".07"/>${stake ? `<path d="M${x + .06} ${y + .06}h.2l-.2.2z" fill="#fdf0e2"/>` : ''}</g>`;
     }).join('')}<g class="mark"></g></svg>`;
     const cells = [...el.querySelectorAll('.cell')], mark = el.querySelector('.mark'), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
     return {

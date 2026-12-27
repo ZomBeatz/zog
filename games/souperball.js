@@ -20,7 +20,7 @@ const FOODS = ['tomato', 'pea', 'lemon', 'blueberry'];
 
 /* ---------- What happens ---------- */
 /* x y vx vy = the foods, z = 1 while one hasn't moved yet, o = where each ended up: 0 on its way, k + 1 = in pot k, -1 = on the floor. on = which strings still hold, f = how far each flap has dropped, k = snips, e = 1 all done, 2 in the wrong soup, 3 on the floor */
-const start = p => ({ t: 0, x: p.foods.map(o => o[0]), y: p.foods.map(o => o[1]), vx: p.foods.map(() => 0), vy: p.foods.map(() => 0), z: p.foods.map(() => 1), o: p.foods.map(() => 0), q: p.foods.map(() => 0), on: p.links.map(() => 1), f: p.flaps.map(() => 0), k: 0, e: 0, l: 0, w: -1 });
+const start = p => ({ t: 0, x: p.foods.map(o => o[0]), y: p.foods.map(o => o[1]), vx: p.foods.map(() => 0), vy: p.foods.map(() => 0), z: p.foods.map(() => 1), o: p.foods.map(() => 0), q: p.foods.map(() => 0), r: p.foods.map(() => 0), on: p.links.map(() => 1), f: p.flaps.map(() => 0), k: 0, e: 0, l: 0, w: -1 });
 const copy = s => { const n = { ...s }; for (const k in n) if (Array.isArray(n[k])) n[k] = n[k].slice(); return n; };
 const ease = u => u * u * (3 - 2 * u), flapAt = (o, f) => { const a = o[3] + (o[4] - o[3]) * ease(Math.min(1, f / FLIP)); return [o[0], o[1], o[0] + Math.cos(a) * o[2], o[1] + Math.sin(a) * o[2]]; };
 /** Where the two ends of a string are */
@@ -31,6 +31,11 @@ function gap(b, x, y) { const dx = b[2] - b[0], dy = b[3] - b[1], u = near(((x -
 function bump(s, i, b, kind) {
   const X = s.x[i], Y = s.y[i], m0 = R + TH; if (X < (b[0] < b[2] ? b[0] : b[2]) - m0 || X > (b[0] > b[2] ? b[0] : b[2]) + m0 || Y < (b[1] < b[3] ? b[1] : b[3]) - m0 || Y > (b[1] > b[3] ? b[1] : b[3]) + m0) return false; const dx = b[2] - b[0], dy = b[3] - b[1], u = near(((s.x[i] - b[0]) * dx + (s.y[i] - b[1]) * dy) / (dx * dx + dy * dy), 0, 1), nx = s.x[i] - b[0] - u * dx, ny = s.y[i] - b[1] - u * dy, d2 = nx * nx + ny * ny, m = R + TH; if (d2 >= m * m || d2 === 0) return false;
   const d = Math.sqrt(d2), ax = nx / d, ay = ny / d; s.x[i] += ax * (m - d); s.y[i] += ay * (m - d); const v = s.vx[i] * ax + s.vy[i] * ay; if (v < 0) { const k = kind === JELLY && v < -.02 ? -v + Math.max(.115, -v * .72) : -v * (v < -.03 ? 1.22 : 1); s.vx[i] += ax * k; s.vy[i] += ay * k; } if (kind > 1 && ay < -.3) s.vx[i] += ((kind === RIGHT ? .042 : -.042) - s.vx[i]) * .12; return true;
+}
+/** Food that isn't going to land in a pot bounces off its rim and its side. If it comes to rest between two pots, it drops down in front of them. */
+function rims(p, s, i) {
+  const at = s.x[i] + s.vx[i] * near((LINE - s.y[i]) / Math.max(s.vy[i], .02), 0, 4); if (s.r[i] > 24 || p.pots.some(o => Math.abs(o[0] - at) < POT)) return; let hit = false;
+  for (const [x] of p.pots) for (const q of [-1, 1]) if (bump(s, i, [x + q * 1.13, LINE + .36, x + q * 1.2, LINE + .4], WOOD) || bump(s, i, [x + q * .95, LINE + .6, x + q * .86, LINE + 1.9], WOOD)) hit = true; if (hit) s.r[i]++;
 }
 const NONE = [], NEAR = [], PAIR = [], TIES = [];
 /** One sixtieth of a second */
@@ -47,6 +52,7 @@ function tick(p, s, land) {
       for (let u = 0; u < nl; u += 2) { const i = L[u], k = L[u + 1]; if (k >= nb) bump(s, i, F[k - nb], WOOD); else { const b = p.boards[k]; if (bump(s, i, b, b[4])) { if (s.hit) s.hit[k]++; if (b[4] === JELLY) { s.jig = k + 1; s.jt = s.t; } } } }
     }
   }
+  if (!land) for (let i = 0; i < n; i++) if (!s.o[i] && !s.z[i] && s.y[i] > LINE - .3) rims(p, s, i);
   for (let i = 0; i < n; i++) if (!s.o[i]) {
     if (s.y[i] > LINE) { if (land) { s.o[i] = -1; land[i] = s.x[i]; continue; } let k = -1; for (let j = 0; j < p.pots.length; j++) if (Math.abs(p.pots[j][0] - s.x[i]) < POT) k = j; if (k >= 0) { s.o[i] = k + 1; s.q[i] = s.t; if (p.pots[k][1] !== p.foods[i][2]) { s.e = s.e || 2; s.w = k; } } else if (s.y[i] > H - .7) { s.o[i] = -1; s.q[i] = s.t; s.y[i] = H - .7; s.e = s.e || 3; } }
     if (s.x[i] < -R || s.x[i] > W + R) { s.o[i] = -1; s.q[i] = s.t; if (land) { land[i] = NaN; } else s.e = s.e || 3; }
@@ -158,10 +164,10 @@ function view(G) {
     if (hushed && !go.going && !G.won && !s.e) { c.fillStyle = 'rgba(51,32,44,.86)'; c.fillRect(0, 6.4, W, 2); caption(c, 'Paused', W / 2, 7, .8, '#fff', null); caption(c, 'Tap to go on', W / 2, 7.85, .52, '#ffd7c2', null); }
   }, 2);
   function step(dt) {
-    const due = () => mark && G.s.t >= mark.t; if (halt = !!due()) { clock = 0; return paint(); } clock += mark ? dt * .6 : dt; while (clock > 1 / SEC && !due()) { clock -= 1 / SEC; t++; const s = G.s; if (s !== seen) fresh(s); const end = s.e; tick(p, s); beads(); for (let i = 0; i < s.x.length; i++) if (!s.z[i] && !s.o[i]) turns[i] = (turns[i] || 0) + s.vx[i] / R * .8; else if (s.z[i]) turns[i] = 0; pops = pops.filter(o => ++o.t < 24); if (s.e && !end) { mark = null; G.live(); } if (won(p, s) || lost(p, s)) { paint(); return G.check(); } }
-    const s = G.s, q = [s.e, s.k, s.o.join('')].join(); if (q !== said) { said = q; const h = G.hint; G.live(); G.hint = h; } paint();
+    const due = () => mark && G.s.t >= mark.t; if (halt = !!due()) { clock = .5 / SEC; return paint(); } clock += mark ? dt * .6 : dt; while (clock > 1 / SEC && !due()) { clock -= 1 / SEC; go.mark(); t++; const s = G.s; if (s !== seen) fresh(s); const end = s.e; tick(p, s); beads(); for (let i = 0; i < s.x.length; i++) if (!s.z[i] && !s.o[i]) turns[i] = (turns[i] || 0) + s.vx[i] / R * .8; else if (s.z[i]) turns[i] = 0; pops = pops.filter(o => ++o.t < 24); if (s.e && !end) { mark = null; G.live(); } if (won(p, s) || lost(p, s)) { paint(); return G.check(); } }
+    const s = G.s, q = [s.e, s.k, s.o.join('')].join(); if (q !== said) { said = q; const h = G.hint; G.live(); G.hint = h; } go.show(paint, clock);
   }
-  const go = live(G, step, () => { hushed = true; paint(); }), wakeUp = () => { if (go.going) return false; const was = hushed; hushed = false; go.begin(); return was; };
+  const go = live(G, step, () => { hushed = true; paint(); }, s => [[s.x, ...s.x.keys()], [s.y, ...s.y.keys()], [s.f, ...s.f.keys()], [turns, ...s.x.keys()], ...[...strands, ...loose.map(o => o.b)].flatMap(b => b ? b.map(o => [o, 0, 1]) : [])]), wakeUp = () => { if (go.going) return false; const was = hushed; hushed = false; go.begin(); return was; };
   return { w: W, h: H, step, draw() { const h = G.hint; if (h && h.k !== undefined && h !== mark) { mark = h; told = !h.at; hushed = false; } else if (!h && halt) mark = null; halt = false; if (!hushed) go.begin(); paint(); }, tap(x, y) { if (wakeUp()) return; swipe(x - .35, y - .02, x + .35, y + .02) || swipe(x - .02, y - .35, x + .02, y + .35) || halt && letGo(); },
     drag(x, y, x0, y0, first) { if (first) { wakeUp(); trail = [[x0, y0]]; } if (G.s.e) { trail = []; return true; } const [a, b] = trail[trail.length - 1] || [x0, y0]; swipe(a, b, x, y); trail.push([x, y]); if (trail.length > 9) trail.shift(); return true; }, drop() { trail = []; } };
 }

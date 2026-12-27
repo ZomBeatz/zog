@@ -78,7 +78,7 @@ function tick(p, s, aim, k = 1) {
   const dizzy = Math.abs(s.om) > 4.2, quiet = lively < want * 1.8 + 1.2;
   if (s.up) { s.len -= 11 / SEC; if (s.len < -4.6) come(p, s, s.i + 1); } else {
     if (s.len !== s.to) s.len = s.len < s.to ? Math.min(s.to, s.len + (s.len < 0 ? 10 : 2.2) / SEC) : Math.max(s.to, s.len - 2.2 / SEC);
-    if (V.roam && !dizzy) { if (Math.abs(s.x - s.xt) < .05) { if (rand(s) < .012) { s.xt = near(s.x + (rand(s) - .5) * 6, v.nest ? 3.6 : sway[0], v.nest ? 6.4 : sway[1]); s.to = 2.5 + rand(s) * 1.6; } } else s.x += near(s.xt - s.x, -V.roam / SEC, V.roam / SEC); }
+    if (V.roam && !dizzy) { if (Math.abs(s.x - s.xt) < .05) { if (rand(s) < .012) { s.xt = near(s.x + (rand(s) - .5) * 6, v.nest ? 3.6 : sway[0], v.nest ? 6.4 : sway[1]); s.to = 2.5 + rand(s) * 1.6; } } else { const was = s.go || 0; s.go = near(was + near((s.xt - s.x) * .05 - was, -.0011, .0011), -V.roam / SEC, V.roam / SEC); s.x += s.go; s.om -= Math.cos(s.th) * (s.go - was) * SEC / D; } } // the branch gives a little as it moves along, and that sets the llama swinging
     if (!fin) { s.wait++; if (v.hits && s.hits >= v.hits && quiet) s.up = 1; else if (v.hits && s.wait > 11 * SEC) { s.up = 1; if (p.grab && s.got > 0) { s.got--; s.left++; fx(s, 'took', s.x, TOP + s.len); } } }
   }
   if (s.stun) s.stun--; if (!h.on || s.stun) { h.vx *= .82; h.vy *= .82; h.x += h.vx / SEC; h.y += h.vy / SEC; if (!h.on) { const rx = h.x < W / 2 ? 1.5 : 8.5; h.x += (rx - h.x) * .1; h.y += (8.4 - h.y) * .1; } if (aim) { h.ax = aim[0]; h.ay = aim[1]; } s.fear = 0; }
@@ -230,12 +230,12 @@ ZOG.add({
     function step(dt) {
       clock += dt; const s = G.s, n = Math.floor(clock * SEC + 1e-6); let i = 0; if (s !== seen) { seen = s; s.h.on = 0; aim = null; ghosts = []; }
       while (i < n) {
-        i++; clock -= 1 / SEC; beat++; if (key) { if (key.go) { key.go++; const u = key.go / 10; aim = [s.x + key.d * (-4.4 + 7 * u * u * (.35 + key.p * 1.05)), key.y]; if (key.go > 13) { key.go = 0; aim = null; s.h.on = 0; } } else key.v = Math.abs(((beat / 55) % 2) - 1); }
+        i++; clock -= 1 / SEC; go.mark(); beat++; if (key) { if (key.go) { key.go++; const u = key.go / 10; aim = [s.x + key.d * (-4.4 + 7 * u * u * (.35 + key.p * 1.05)), key.y]; if (key.go > 13) { key.go = 0; aim = null; s.h.on = 0; } } else key.v = Math.abs(((beat / 55) % 2) - 1); }
         const was = s.slaps; tick(p, s, aim && i < n ? [s.h.ax + (aim[0] - s.h.ax) / (n - i + 1), s.h.ay + (aim[1] - s.h.ay) / (n - i + 1)] : aim, wide()); if (s.slaps !== was || p.endless) keep(); if (won(p, s) || lost(p, s)) { keep(); aim = null; paint(); return G.check(); }
       }
-      shown += (s.dir - shown) * .3; const t = [s.left, s.hp, s.got, s.i, s.hat, s.slaps, s.t > 0, s.top, p.sun ? Math.ceil(s.sun / SEC) : 0].join(); if (t !== said) { said = t; G.live(); } paint();
+      shown += (s.dir - shown) * (1 - .7 ** go.n); const t = [s.left, s.hp, s.got, s.i, s.hat, s.slaps, s.t > 0, s.top, p.sun ? Math.ceil(s.sun / SEC) : 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
     }
-    const go = live(G, step, () => { aim = null; G.s.h.on = 0; paint(); });
+    const go = live(G, step, () => { aim = null; G.s.h.on = 0; paint(); }, s => [[s, 'x', 'len', 'th', 'om', { tag: s.i }], [s.h, 'x', 'y', 'vx', 'vy', { tag: s.h.on }], ...s.fly.map(e => [e, 'x', 'y', 'a']), ...s.fx.map(e => [e, 'a'])]);
     return {
       w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first || !G.s.h.on) { if (G.s !== seen) seen = G.s; grab(G.s, near(first ? x0 : x, .2, 9.8), near((first ? y0 : y) - PALM, .5, H)); key = null; } aim = [near(x, -1, 11), near(y - PALM, 0, H)]; return true; },
       drop() { aim = null; }, tap() { go.begin(); },

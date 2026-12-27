@@ -53,8 +53,8 @@ ZOG.add({
       const f = Math.min(1, s.n / p.goal); c.fillStyle = 'rgba(11,47,61,.6)'; c.beginPath(); c.roundRect(.4, .35, W - .8, .5, .25); c.fill(); c.fillStyle = '#ffe27a'; c.beginPath(); c.roundRect(.45, .4, Math.max(.4, (W - .9) * f), .4, .2); c.fill();
       if (!go.going && !G.won && s.hp > 0) { c.fillStyle = 'rgba(11,47,61,.85)'; c.fillRect(0, 5.6, W, 2); caption(c, s.t ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.6, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; if (way) aim(s.x + way[0] * 1.6, s.y + way[1] * 1.6); tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + s.hp + (s.t > p.hunt * 60) + (s.t > 0); if (t !== said) { said = t; G.live(); } paint(); }
-    const go = live(G, step, () => paint()), aim = (x, y) => { G.s.tx = Math.max(.6, Math.min(W - .6, x)); G.s.ty = Math.max(1.6, Math.min(H - .8, y)); };
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; go.mark(); if (way) aim(s.x + way[0] * 1.6, s.y + way[1] * 1.6); tick(p, s); if (won(p, s) || lost(p, s)) { paint(); return G.check(); } } const t = s.n + '|' + s.hp + (s.t > p.hunt * 60) + (s.t > 0); if (t !== said) { said = t; G.live(); } go.show(paint, clock); }
+    const go = live(G, step, () => paint(), s => [[s, 'x', 'y'], [s.boss, 'x', 'y'], ...s.f.map(f => [f, 'x', 'y', 'r']), ...s.fx.map(f => [f, 'a'])]), aim = (x, y) => { G.s.tx = Math.max(.6, Math.min(W - .6, x)); G.s.ty = Math.max(1.6, Math.min(H - .8, y)); };
     return { w: W, h: H, step, draw: paint, drag(x, y, x0, y0, first) { go.begin(); if (first) base = [G.s.x, G.s.y]; aim(base[0] + (x - x0) * 1.35, base[1] + (y - y0) * 1.35); return true; }, drop() {}, tap() { go.begin(); }, steer(x, y) { if (x || y) go.begin(); way = x || y ? [x, y] : null; if (!way) aim(G.s.x, G.s.y); }, key(k) { if (k !== ' ') return false; go.begin(); return true; } };
   }
 });
