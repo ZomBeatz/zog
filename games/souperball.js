@@ -23,6 +23,7 @@ const FOODS = ['tomato', 'pea', 'lemon', 'blueberry'];
 const start = p => ({ t: 0, x: p.foods.map(o => o[0]), y: p.foods.map(o => o[1]), vx: p.foods.map(() => 0), vy: p.foods.map(() => 0), z: p.foods.map(() => 1), o: p.foods.map(() => 0), q: p.foods.map(() => 0), r: p.foods.map(() => 0), on: p.links.map(() => 1), f: p.flaps.map(() => 0), k: 0, e: 0, l: 0, w: -1 });
 const copy = s => { const n = { ...s }; for (const k in n) if (Array.isArray(n[k])) n[k] = n[k].slice(); return n; };
 const ease = u => u * u * (3 - 2 * u), flapAt = (o, f) => { const a = o[3] + (o[4] - o[3]) * ease(Math.min(1, f / FLIP)); return [o[0], o[1], o[0] + Math.cos(a) * o[2], o[1] + Math.sin(a) * o[2]]; };
+const HUNG = new WeakMap(), hung = (o, f) => { if (f && f < FLIP) return flapAt(o, f); let q = HUNG.get(o); if (!q) HUNG.set(o, q = [flapAt(o, 0), flapAt(o, FLIP)]); return q[f ? 1 : 0]; }; // a flap hardly ever moves
 /** Where the two ends of a string are */
 const ends = (p, s, c) => { const a = c.j === undefined ? c.a : [s.x[c.j], s.y[c.j]]; if (c.to === 'b') return [a, [s.x[c.i], s.y[c.i]]]; const F = flapAt(p.flaps[c.i], s.f[c.i]); return [a, [F[2], F[3]]]; };
 function wake(p, s, i) { if (!s.z[i]) return; s.z[i] = 0; p.links.forEach((c, k) => { if (s.on[k] && c.j !== undefined) { if (c.j === i) wake(p, s, c.i); if (c.i === i) wake(p, s, c.j); } }); }
@@ -42,7 +43,7 @@ const NONE = [], NEAR = [], PAIR = [], TIES = [];
 function tick(p, s, land) {
   s.t++; const n = s.x.length; for (let i = 0; i < s.f.length; i++) if (s.f[i] && s.f[i] < FLIP) s.f[i]++; if (s.e) s.l++; let busy = false; for (let i = 0; i < n; i++) if (!s.z[i] && !s.o[i]) busy = true; if (!busy) return;
   // only what's close by this tick needs a closer look
-  const F = p.flaps.length ? p.flaps.map((o, i) => flapAt(o, s.f[i])) : NONE, X = s.x, Y = s.y, nb = p.boards.length, L = NEAR, P = PAIR, K = TIES; let nl = 0, np = 0, nk = 0; for (let k = 0; k < p.links.length; k++) { const c = p.links[k]; if (s.on[k] && c.to === 'b' && !s.z[c.i] && !s.o[c.i]) K[nk++] = k; }
+  const F = p.flaps.length ? p.flaps.map((o, i) => hung(o, s.f[i])) : NONE, X = s.x, Y = s.y, nb = p.boards.length, L = NEAR, P = PAIR, K = TIES; let nl = 0, np = 0, nk = 0; for (let k = 0; k < p.links.length; k++) { const c = p.links[k]; if (s.on[k] && c.to === 'b' && !s.z[c.i] && !s.o[c.i]) K[nk++] = k; }
   for (let i = 0; i < n; i++) if (!s.o[i]) { const x = X[i], y = Y[i]; for (let j = i + 1; j < n; j++) if (!s.o[j] && !(s.z[i] && s.z[j]) && Math.abs(X[j] - x) < 1.4 && Math.abs(Y[j] - y) < 1.4) { P[np++] = i; P[np++] = j; } if (s.z[i]) continue; for (let k = 0; k < nb + F.length; k++) { const b = k < nb ? p.boards[k] : F[k - nb]; if (x > (b[0] < b[2] ? b[0] : b[2]) - 1 && x < (b[0] > b[2] ? b[0] : b[2]) + 1 && y > (b[1] < b[3] ? b[1] : b[3]) - 1 && y < (b[1] > b[3] ? b[1] : b[3]) + 1) { L[nl++] = i; L[nl++] = k; } } }
   for (let h = 0; h < 2; h++) {
     for (let i = 0; i < n; i++) if (!s.z[i] && !s.o[i]) { s.vy[i] += G9 / 2; s.vx[i] *= .9997; s.x[i] += s.vx[i] / 2; s.y[i] += s.vy[i] / 2; }

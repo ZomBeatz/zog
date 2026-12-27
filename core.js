@@ -26,12 +26,13 @@ var ZOG = (function () {
     for (const c of g.id + '/' + level + '/' + num) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
     return h;
   }
-  /** The same game, level and number give the same board on every device. */
-  async function generate(g, level, num) {
+  const turn = () => typeof MessageChannel === 'undefined' ? new Promise(f => setTimeout(f, 0)) : new Promise(f => { const m = new MessageChannel(); m.port1.onmessage = () => { m.port1.close(); f(); }; m.port2.postMessage(0); }); // a timer would wait a little longer each time
+  /** The same game, level and number give the same board on every device. later() says whether something more urgent is being made. */
+  async function generate(g, level, num, later) {
     const r = rng(seedFor(g, level, num));
     let t = Date.now();
     // Hand control back regularly so the screen never freezes.
-    const breathe = async () => { if (Date.now() - t > 24) { await new Promise(f => setTimeout(f, 0)); t = Date.now(); } };
+    const breathe = async () => { if (Date.now() - t > 24) { await turn(); while (later && later()) await new Promise(f => setTimeout(f, 40)); t = Date.now(); } };
     for (let tries = 1; ; tries++) {
       const p = await g.make(r, level, breathe, num);
       if (p && ('num' in p || 'tries' in p || 'rev' in p)) throw Error(g.id + ' uses a reserved name');
@@ -128,16 +129,16 @@ var ZOG = (function () {
   /** One tick of falling water, lava and gold on a grid with a solid rim. Whole numbers only, so it runs the same everywhere.
       0 air, 1 rock, 2 water, 3 lava, 4 gold, 5 ice, 6 earth, 8 and up are pins. Says whether anything happened. */
   function flow(g, w, h, t) {
-    let busy = false; const near = [w, -1, 1, -w];
-    for (let y = h - 2; y > 0; y--) for (let q = 1; q < w - 1; q++) {
-      const x = t + y & 1 ? q : w - 1 - q, i = y * w + x, k = g[i], b = i + w; if (k < 2 || k > 4) continue;
+    let busy = false, lava = false;
+    for (let y = h - 2; y > 0; y--) for (let q = 1, right = t + y & 1, row = y * w; q < w - 1; q++) {
+      const x = right ? q : w - 1 - q, i = row + x, k = g[i]; if (k < 2 || k > 4) continue; const b = i + w; if (k === 3) lava = true;
       if (!g[b]) { g[b] = k; g[i] = 0; busy = true; continue; } if (k === 4 && g[b] === 2) { g[b] = 4; g[i] = 2; busy = true; continue; } // gold sinks
       const d = (t >> 1) + x & 1 ? 1 : -1, e = !g[i + d] && !g[b + d] ? d : !g[i - d] && !g[b - d] ? -d : 0; if (e) { g[b + e] = k; g[i] = 0; busy = true; continue; }
       if (k === 4) continue; let best = 0, far = w; // liquids look both ways for somewhere to drop
       for (let n = 1; n < far && !g[i + d * n]; n++) if (!g[b + d * n]) { far = n; best = d; } for (let n = 1; n < far && !g[i - d * n]; n++) if (!g[b - d * n]) { far = n; best = -d; }
       if (best) { g[i + best * Math.min(far, 2)] = k; g[i] = 0; busy = true; }
     }
-    for (let i = w; i < w * (h - 1); i++) if (g[i] === 3) for (let q = 0; q < 4; q++) { const j = i + near[q]; // lava boils away in water, melts ice and ruins gold
+    if (lava) for (let i = w, near = [w, -1, 1, -w]; i < w * (h - 1); i++) if (g[i] === 3) for (let q = 0; q < 4; q++) { const j = i + near[q]; // lava boils away in water, melts ice and ruins gold
       if (g[j] === 2 || g[j] === 5) { g[j] = 0; g[i] = 0; busy = true; break; } if (g[j] === 4) { g[j] = 0; busy = true; }
     }
     return busy;
@@ -161,22 +162,27 @@ var ZOG = (function () {
     G.el.innerHTML = '<canvas style="width:100%;height:100%;display:block;border-radius:12px"></canvas>'; const cv = G.el.firstChild, c = cv.getContext('2d');
     // When a phone can't keep up while things are moving, the picture gets a little less sharp. If that doesn't help (some phones just show fewer pictures to save power), it goes back to sharp and stays there.
     let sharp = 1, last = 0, n = 0, sum = 0, was = 0, fixed = false; const pace = () => { const t = performance.now(), gap = t - last; last = t; if (fixed || gap < 4 || gap > 150) return; sum += gap; if (++n < 45) return; const usual = sum / n; n = sum = 0; if (was && usual > was * .92) { sharp /= .78; fixed = true; } else if (usual > 23) { was = usual; sharp *= .78; if (sharp < .4) fixed = true; } else fixed = !!was; };
-    const go = () => { pace(); const most = window.devicePixelRatio || 1, d = Math.max(Math.min(1, most), Math.min(fine, most) * sharp), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; paint(c, W / w); };
+    const go = () => { pace(); const most = window.devicePixelRatio || 1, d = Math.max(Math.min(1, most), Math.min(fine, most) * sharp), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientWidth * h / w * d); if (!W) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; forget(); } c.setTransform(W / w, 0, 0, W / w, 0, 0); c.lineCap = c.lineJoin = 'round'; c.dense = d >= 2; beat++; paint(c, W / w); };
     new ResizeObserver(go).observe(cv); return go;
   }
   /* Pictures as lists of [color, path], for both canvas and SVG. */
   const PATHS = new Map(), path = d => { let q = PATHS.get(d); if (!q) PATHS.set(d, q = new Path2D(d)); return q; };
   /* Drawing shapes afresh sixty times a second is slow, so each picture is drawn once at about the right size and then copied. */
-  let shelf = new Map(), stored = 0; const boxes = new Map();
+  let shelf = new Map(), exact = new Map(), sizes = new Map(), stored = 0, beat = 0; const forget = () => { exact = new Map(); sizes = new Map(); }; const boxes = new Map();
   /** How many pixels a unit takes up right now, also when things are turned around or mirrored. */
-  const scaleOf = c => { const t = c.getTransform(); return Math.sqrt(Math.max(t.a * t.a + t.b * t.b, t.c * t.c + t.d * t.d)); };
+  const scaleOf = t => { if (t.getTransform) t = t.getTransform(); return Math.sqrt(Math.max(t.a * t.a + t.b * t.b, t.c * t.c + t.d * t.d)); };
+  function drawn(e, box, draw) {
+    const w = Math.ceil(box[2] * e) + 2, h = Math.ceil(box[3] * e) + 2, q = document.createElement('canvas'), k = q.getContext('2d'); if (stored > 12e6) { shelf = new Map(); forget(); stored = 0; } stored += w * h; q.width = w; q.height = h;
+    k.lineCap = k.lineJoin = 'round'; k.setTransform(e, 0, 0, e, 1 - box[0] * e, 1 - box[1] * e); draw(k); q.e = e; return q;
+  }
   /** Draw a picture with its middle at x y and size z. box is [left, top, width, height] in its own units, and draw(c) makes it the first time. */
   function sprite(c, key, box, x, y, z, draw, flip, turn) {
-    const px = scaleOf(c) * z, b = Math.ceil(Math.log2(Math.max(4, px)) * 2) / 2, id = key + '@' + b; let q = shelf.get(id);
-    if (!q) {
-      const e = 2 ** b, w = Math.ceil(box[2] * e) + 2, h = Math.ceil(box[3] * e) + 2; if (stored > 12e6) { shelf = new Map(); stored = 0; } stored += w * h; q = document.createElement('canvas'); q.width = w; q.height = h;
-      const k = q.getContext('2d'); k.lineCap = k.lineJoin = 'round'; k.setTransform(e, 0, 0, e, 1 - box[0] * e, 1 - box[1] * e); draw(k); q.e = e; shelf.set(id, q);
+    const t = c.getTransform(), px = scaleOf(t) * z;
+    if (c.dense && !flip && !turn && !t.b && !t.c && t.a > 0 && Math.abs(t.a - t.d) < 1e-6) { // one that stays the same size for ten pictures in a row is kept at just that size: quicker to copy, and sharper
+      const id = key + '=' + Math.round(px * 64); let q = exact.get(id); if (!q) { if (exact.size > 3000) forget(); exact.set(id, q = { n: 0, at: 0 }); } if (!q.e && q.at !== beat) { q.n = q.at === beat - 1 ? q.n + 1 : 0; q.at = beat; const k = sizes.get(key) || 0; if (q.n > 8 && k < 12) { sizes.set(key, k + 1); q = drawn(px, box, draw); exact.set(id, q); } }
+      if (q.e) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(q, Math.round(t.e + x * t.a + box[0] * px - 1), Math.round(t.f + y * t.d + box[1] * px - 1)); c.setTransform(t); return; }
     }
+    const b = Math.ceil(Math.log2(Math.max(4, px)) * 2) / 2, id = key + '@' + b; let q = shelf.get(id); if (!q) { q = drawn(2 ** b, box, draw); shelf.set(id, q); }
     const e = q.e, X = box[0] - 1 / e, Y = box[1] - 1 / e; if (!flip && !turn) { c.drawImage(q, x + X * z, y + Y * z, q.width / e * z, q.height / e * z); return; }
     c.save(); c.translate(x, y); if (turn) c.rotate(turn); c.scale(flip ? -z : z, z); c.drawImage(q, X, Y, q.width / e, q.height / e); c.restore();
   }
@@ -190,8 +196,8 @@ var ZOG = (function () {
   }
   /** A round blob of one color. */
   const dot = (c, col, x, y, r) => sprite(c, 'dot' + col, [-1, -1, 2, 2], x, y, r, k => { k.fillStyle = col; k.beginPath(); k.arc(0, 0, 1, 0, 7); k.fill(); });
-  /** A picture as big as the board that only changes now and then. fill(c) draws it when it's new, or when its size or stamp changes. */
-  function layer(w, h, fill) { const q = document.createElement('canvas'), k = q.getContext('2d'); let was = ''; return (c, tag = '', more) => { const id = c.canvas.width + '|' + c.canvas.height + '|' + tag; if (id !== was) { was = id; q.width = c.canvas.width; q.height = c.canvas.height; const e = q.width / w; k.setTransform(e, 0, 0, e, 0, 0); k.lineCap = k.lineJoin = 'round'; fill(k); } if (more) more(k); c.drawImage(q, 0, 0, w, h); }; }
+  /** A picture as wide as the board that only changes now and then. fill(c) draws it when it's new, or when its size or stamp changes. */
+  function layer(w, h, fill) { const q = document.createElement('canvas'), k = q.getContext('2d'); let was = ''; return (c, tag = '', more) => { const id = c.canvas.width + '|' + c.canvas.height + '|' + tag; if (id !== was) { was = id; const e = c.canvas.width / w; q.width = c.canvas.width; q.height = Math.min(c.canvas.height, Math.ceil(h * e - .01)); k.setTransform(e, 0, 0, e, 0, 0); k.lineCap = k.lineJoin = 'round'; fill(k); } if (more) more(k); const t = c.getTransform(); if (t.b || t.c || Math.abs(t.a * w - q.width) > .01 || Math.abs(t.d - t.a) > 1e-6) return c.drawImage(q, 0, 0, w, q.height * w / q.width); c.setTransform(1, 0, 0, 1, Math.round(t.e), Math.round(t.f)); c.drawImage(q, 0, 0); c.setTransform(t); }; } // dot for dot is much quicker than resizing, and sharper
   const svg = art => art.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
   const oval = (x, y, a, b = a) => `M${x - a} ${y}a${a} ${b} 0 1 0 ${2 * a} 0a${a} ${b} 0 1 0 ${-2 * a} 0z`;
   /** Bold text with an outline, so it reads on anything. Built from ready-made letters, since the numbers change all the time. */

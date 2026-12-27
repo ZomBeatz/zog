@@ -53,13 +53,14 @@ const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 for (const g of ZOG.games) if (g.adopt && db.g[g.id]) try { g.adopt(db.g[g.id]); } catch (e) { /* leave the old save as it is */ }
 
 /* Boards are made ahead of time so the next one is usually ready. */
+let rush = null; // the board someone is waiting for, which everything else makes way for
 const making = {}, fresh = (g, b) => !b || (b.rev || 0) === (g.rev || 0) && b.v !== 0; // v: 0 marks boards spoiled by a short-lived bug
 function board(g, lv, num = numOf(g, lv)) {
   if (num !== numOf(g, lv)) return ZOG.generate(g, lv, num); // an earlier stage, played again
   const b = rec(g).boards[lv], k = [g.id, lv, num].join();
   if (b && b.num === num && fresh(g, b)) return Promise.resolve(b);
   if (b && !fresh(g, b)) delete rec(g).games[lv]; // the game was retuned, so its old board goes
-  return making[k] = making[k] || ZOG.generate(g, lv, num).then(p => { delete making[k]; rec(g).boards[lv] = p; save(); return p; });
+  return making[k] = making[k] || ZOG.generate(g, lv, num, () => rush && rush !== k).then(p => { delete making[k]; rec(g).boards[lv] = p; save(); return p; });
 }
 async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, lv); }
 
@@ -100,7 +101,7 @@ function dailyBoard(D, i) {
   const { g, lv } = picks(D.day)[i], b = D.boards[i], k = 'daily' + D.day + i;
   if (b && fresh(g, b)) return Promise.resolve(b);
   delete D.games[i];
-  return making[k] = making[k] || ZOG.generate(g, lv, 1e6 + D.day).then(p => { delete making[k]; D.boards[i] = p; save(); return p; });
+  return making[k] = making[k] || ZOG.generate(g, lv, 1e6 + D.day, () => rush && rush !== 'daily' + i).then(p => { delete making[k]; D.boards[i] = p; save(); return p; });
 }
 const DATE = (day, o) => new Date(day * 864e5).toLocaleDateString('en-US', Object.assign({ timeZone: 'UTC' }, o));
 const days = n => `${n}-day streak`;
@@ -328,8 +329,8 @@ async function play(g, lv, d, n) {
   const D = d === undefined ? null : daily();
   if (D && D.log[D.day][d] !== null) return history.back(); // already finished
   const me = nav, slow = setTimeout(() => { if (me === nav) $('wait').hidden = false; }, 120);
-  const L = g.levels[lv], num = n || numOf(g, lv), p = await (D ? dailyBoard(D, d) : board(g, lv, num));
-  clearTimeout(slow);
+  const L = g.levels[lv], num = n || numOf(g, lv), urgent = rush = D ? 'daily' + d : [g.id, lv, num].join(), p = await (D ? dailyBoard(D, d) : board(g, lv, num));
+  clearTimeout(slow); if (rush === urgent) rush = null;
   if (me !== nav) return; // backed out while waiting
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';

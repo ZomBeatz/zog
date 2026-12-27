@@ -85,7 +85,7 @@ ZOG.add({
   hint(p, s) {
     const key = JSON.stringify([p.cells, s.at, s.m]);
     if (!plan || plan.key !== key) plan = { key, path: solveNow(p, s.at, s.m) };
-    if (!plan.path) return { text: "It can't be finished from here. Undo a few rolls or clear." };
+    if (!plan.path) return { text: "It can't be finished from here.", lost: true };
     const d = plan.path[0], left = plan.path.slice(1), to = roll(neighbours(p), p.cells.length, s.at, s.m, d);
     return { text: `Roll ${DIR[d].n}. From here it takes ${plan.path.length} ${plan.path.length === 1 ? 'roll' : 'rolls'}.`, label: `Roll ${DIR[d].n}`, to: to[0],
       act: s => { s.at = to[0]; s.m = to[1]; s.rolls++; plan = { key: JSON.stringify([p.cells, s.at, s.m]), path: left }; } };

@@ -41,9 +41,12 @@ ZOG.add({
   status: (p, s) => !s.t ? 'Drag to swim. Eat numbers smaller than yours.' : s.n > p.goal ? 'You\'re bigger than the shark. Go and get it!' : s.t > p.hunt * 60 ? `The shark is hunting you! Get past ${p.goal}.` : `You're ${s.n}. Get past ${p.goal} to eat the shark.`,
   view(G) {
     const { p } = G; let said = '', clock = 0, way = null, base = [5, 9]; const weeds = Array.from({ length: 9 }, (_, i) => [(i * 1.27 + p.goal % 7 * .3) % 10, 1.2 + i * 7 % 5 * .35]);
+    const sea = ZOG.layer(W, H, c => {
+      const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4dbfe0'); g.addColorStop(1, '#1b6fa3'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,255,255,.07)'; for (const x of [1, 4, 7.5]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 1.1, 0); c.lineTo(x - .6, H); c.lineTo(x - 2.6, H); c.fill(); }
+      c.fillStyle = '#e8cf95'; c.beginPath(); c.moveTo(0, H); c.lineTo(0, H - .8); c.quadraticCurveTo(2.5, H - 1.4, 5, H - .8); c.quadraticCurveTo(7.5, H - .3, W, H - 1); c.lineTo(W, H); c.fill();
+    });
     const paint = sketch(G, W, H, c => {
-      const s = G.s, g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4dbfe0'); g.addColorStop(1, '#1b6fa3'); c.fillStyle = g; c.fillRect(0, 0, W, H); c.fillStyle = 'rgba(255,255,255,.07)'; for (const x of [1, 4, 7.5]) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 1.1, 0); c.lineTo(x - .6, H); c.lineTo(x - 2.6, H); c.fill(); }
-      c.fillStyle = '#e8cf95'; c.beginPath(); c.moveTo(0, H); c.lineTo(0, H - .8); c.quadraticCurveTo(2.5, H - 1.4, 5, H - .8); c.quadraticCurveTo(7.5, H - .3, W, H - 1); c.lineTo(W, H); c.fill(); c.fillStyle = '#2a9a6a'; for (const [x, h] of weeds) { const w = Math.sin(s.t * .03 + x) * .2; c.beginPath(); c.moveTo(x - .16, H - .5); c.quadraticCurveTo(x - .3 + w, H - .5 - h * .5, x + w, H - .5 - h); c.quadraticCurveTo(x + .3 + w, H - .5 - h * .5, x + .16, H - .5); c.fill(); }
+      const s = G.s; sea(c); c.fillStyle = '#2a9a6a'; for (const [x, h] of weeds) { const w = Math.sin(s.t * .03 + x) * .2; c.beginPath(); c.moveTo(x - .16, H - .5); c.quadraticCurveTo(x - .3 + w, H - .5 - h * .5, x + w, H - .5 - h); c.quadraticCurveTo(x + .3 + w, H - .5 - h * .5, x + .16, H - .5); c.fill(); }
       c.fillStyle = 'rgba(255,255,255,.35)'; c.beginPath(); for (let i = 0; i < 12; i++) { const x = i * 2.7 % 10, y = H - (s.t * (.012 + i % 3 * .006) + i * 3.1) % (H + 1), q = .07 + i % 3 * .04; c.moveTo(x + q, y); c.arc(x, y, q, 0, 7); } c.fill();
       const b = s.boss, names = []; if (!s.done) stamp(c, SHARK, b.x, b.y, 1.15, b.a < 0); // numbers go on top of every fish, and the shark's on top of those
       for (const f of s.f) { const up = f.n > s.n; stamp(c, FISH[f.c], f.x, f.y + Math.sin(s.t * .08 + f.c) * .05, f.r, f.dir < 0); if (up) stamp(c, ANGRY, f.x, f.y + Math.sin(s.t * .08 + f.c) * .05, f.r, f.dir < 0); names.push([f.n, f.x, f.y - f.r * .8 - .32, .56, p.tell && up ? '#ffa99c' : '#fff']); }

@@ -183,7 +183,7 @@ ZOG.add({
   },
   view(G) {
     const { p } = G; let said = '', clock = 0, aim = null, seen = null, ghosts = [], key = null, shown = 0, beat = 0;
-    const quietly = ZOG.still(), back = layer(W, H, c => scene(c, p.sun ? Math.round((1 - G.s.sun / p.sun) * 40) / 40 : .06)), front = layer(W, H, leaves), wide = () => (G.el.clientWidth || 370) / W / 37;
+    const quietly = ZOG.still(), back = layer(W, H, c => scene(c, p.sun ? Math.round((1 - G.s.sun / p.sun) * 40) / 40 : .06)), front = layer(W, 2.4, leaves), wide = () => (G.el.clientWidth || 370) / W / 37;
     const limb = (c, col, w, x0, y0, x1, y1, x2, y2) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(x1, y1, x2, y2); c.stroke(); };
     function llama(c, s, face) {
       const lag = near(-s.om * .1, -.75, .75), hot = Math.abs(s.om) > 4.2, turn = Math.abs(shown) < .12 ? .12 * (shown < 0 ? -1 : 1) : shown, trot = quietly ? 0 : Math.sin(s.t * .09) * .05, flap = lag * s.dir; c.save(); c.translate(s.x + Math.sin(s.th) * s.len, TOP + Math.cos(s.th) * s.len); c.rotate(-s.th); c.save(); c.scale(turn, 1);
