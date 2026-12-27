@@ -11,9 +11,11 @@ function splits(fits) {
   const order = range(16).sort((a, b) => bits(fits[a]) - bits(fits[b])), room = [4, 4, 4, 4]; let n = 0;
   (function go(k) { if (k === 16) { n++; return; } for (let t = 0; t < 4 && n < 2; t++) if (room[t] && fits[order[k]] >> t & 1) { room[t]--; go(k + 1); room[t]++; } })(0); return n;
 }
-function make(r, level) {
-  const V = LV[level], { list, near } = ZOG.topics, T = [], sly = range(list.length).filter(i => list[i].trick); let tries = 0;
-  while (T.length < 4) { if (++tries > 60) return null; const trick = T.length < V.tricks, pool = T.length && V.cross[0] ? near[T[int(r, T.length)]] : null, i = trick ? sly[int(r, sly.length)] : pool && pool.length && r() < .85 ? pool[int(r, pool.length)] : int(r, list.length); if (list[i].trick !== trick || T.includes(i) || !V.cross[1] && T.some(t => near[t].includes(i))) continue; T.push(i); }
+/** The topics for board number num: an eighth of them all, so whatever turns up now is gone for the next seven boards. They're shared out anew every 40 boards. */
+function shelf(level, num) { const { list } = ZOG.topics, r = ZOG.rng((Object.keys(LV).indexOf(level) + 1) * 7919 + Math.floor((num - 1) / 40)); return [false, true].flatMap(sly => shuffle(r, range(list.length).filter(i => !!list[i].trick === sly)).filter((_, k) => k % 8 === (num - 1) % 8)); }
+function make(r, level, _, num = 1) {
+  const V = LV[level], { list, both } = ZOG.topics, all = shelf(level, num), T = [], sly = all.filter(i => list[i].trick), near = i => all.filter(j => both(i, j)); let tries = 0;
+  while (T.length < 4) { if (++tries > 60) return null; const trick = T.length < V.tricks, pool = T.length && V.cross[0] ? near(T[int(r, T.length)]) : null, i = trick ? sly[int(r, sly.length)] : pool && pool.length && r() < .85 ? pool[int(r, pool.length)] : all[int(r, all.length)]; if (!!list[i].trick !== trick || T.includes(i) || !V.cross[1] && T.some(t => both(t, i))) continue; T.push(i); }
   shuffle(r, T); const L = T.map(i => list[i]), used = new Set(), w = [], a = [], other = (x, t) => L.some((u, j) => j !== t && u.has.has(x)); let want = V.cross[0] + int(r, V.cross[1] - V.cross[0] + 1);
   for (const q of range(4)) { // the words that could go two ways come first, shared out between the families
     const all = shuffle(r, L[q].words.slice()).filter(x => !used.has(x)), two = all.filter(x => other(x, q)), one = all.filter(x => !other(x, q)), n = Math.min(two.length, 3, Math.max(0, Math.ceil(want / (4 - q)))), mine = [...two.slice(0, n), ...one].slice(0, 4); if (mine.length < 4) return null; want -= mine.filter(x => two.includes(x)).length; mine.forEach(x => { used.add(x); w.push(x); a.push(q); });

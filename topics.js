@@ -335,11 +335,11 @@ Rhymes with MOON: SPOON NOON DUNE TUNE BALLOON RACCOON CARTOON BABOON JUNE | LAG
   const list = [...lines(PLAIN, false), ...lines(TRICKY, true)], all = [...new Set([...list.flatMap(t => t.words), ...LETTERS.flatMap(l => l[2].split(' ').filter(l[1]))])];
   for (const [name, test, words] of LETTERS) list.push({ name, words: words.split(' ').filter(test), has: new Set(all.filter(test)), trick: true });
   /* Worked out the first time a game asks, since there are a lot of pairs. */
-  let table = null, count = null, near = null;
+  let table = null, count = null;
   const work = () => { const n = list.length, at = new Map(all.map(w => [w, []])); table = new Uint8Array(n * n); list.forEach((t, k) => t.has.forEach(w => at.has(w) && at.get(w).push(k))); for (const L of at.values()) for (const a of L) for (const b of L) if (a !== b) table[a * n + b]++; count = new Map([...at].map(([w, L]) => [w, L.length])); };
   /** How many of the words that get dealt fit both of these topics. */
   const both = (i, j) => { if (!table) work(); return table[i * list.length + j]; };
   /** How many topics a word fits. */
   const fits = w => { if (!count) work(); return count.get(w) || 0; };
-  return { list, all, both, fits, get near() { return near = near || list.map((t, i) => list.map((u, j) => j).filter(j => both(i, j))); } };
+  return { list, all, both, fits };
 })();
