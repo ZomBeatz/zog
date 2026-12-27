@@ -49,6 +49,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Routerunner:** the internet is out, so a little router runs across town to find a signal. Jump the floppy disks, duck the pop-ups
 - **Javalanche:** bounce a coffee bean off your cup to smash sugar cubes. Whatever nothing holds up comes tumbling down
 - **Hippocopter:** a hippo who dreams of flying. Down the muddy hill, off the ramp, and a little farther every day, with gear bought for melon slices
+- **Flingdom:** a sandcastle by the sea, and every crab on the beach wants to live there. Pick them up, fling them away, and build a better castle every night
+- **Slothquake:** the temple is falling down, and for once in its life a sloth has to hurry. Turn, change lanes, jump and slide on the way to a quiet hammock
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**
