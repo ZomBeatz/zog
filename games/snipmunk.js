@@ -392,7 +392,7 @@ function view(G) {
 const won = (p, s) => good(p, s) && s.l >= CHEER, lost = (p, s) => s.e > 1 && s.l >= SAD && { 2: 'The wasp got to the acorn first.', 3: 'The acorn got stuck in the thorns.', 4: 'The acorn is gone. The chipmunk is still hungry.', 5: 'The weevil ran off with the acorn.' }[s.e];
 const HAD = ['No berries', 'One berry', 'Two berries', 'All three berries'];
 ZOG.add({
-  id: 'snipmunk', name: 'Snipmunk', kind: 'Snip the ropes', noTime: true, noBack: true, retry: true, quick: true, unit: 'snack',
+  id: 'snipmunk', main: 'tour', name: 'Snipmunk', kind: 'Snip the ropes', noTime: true, noBack: true, retry: true, quick: true, unit: 'snack',
   goal: 'Snip the ropes so the acorn drops, swings, and floats right into the chipmunk\'s cheeks. Grab the three berries on the way.',
   theme: { bg: '#fff0d6', rise: '#ffdca6', line: '#d99f5c', text: '#3b2314', dim: '#74502f', hot: '#a8391f', ink: '#ffffff' },
   art: '',

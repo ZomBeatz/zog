@@ -2,10 +2,10 @@
 {
 const { rng, shuffle, range } = ZOG;
 const LV = {
-  easy:   { draw: 1, max: 99, nodes: [0, 90], info: 'Turn 1 card, gentle deals' },
-  medium: { draw: 1, max: 99, nodes: [91, 1e9], info: 'Turn 1 card, trickier deals' },
-  hard:   { draw: 3, max: 99, nodes: [0, 1e9], info: 'Turn 3 cards' },
-  expert: { draw: 3, max: 3, nodes: [91, 1e9], info: 'Turn 3 cards, 3 times through the deck' }
+  easy:   { draw: 1, max: 99, nodes: [0, 90], name: 'Easy', info: 'Turn 1 card, gentle deals', off: true },
+  medium: { draw: 1, max: 99, nodes: [91, 1e9], name: 'Turn 1 card', info: 'Every deal can be won' },
+  hard:   { draw: 3, max: 99, nodes: [0, 1e9], name: 'Turn 3 cards', info: 'Every deal can be won' },
+  expert: { draw: 3, max: 3, nodes: [91, 1e9], name: 'Expert', info: 'Turn 3 cards, 3 times through the deck', off: true }
 };
 // Cards are 0-51: suit * 13 + rank. Suits 0 and 2 are dark, 1 and 3 are bright.
 const suit = c => Math.floor(c / 13), rank = c => c % 13, bright = c => suit(c) & 1;
@@ -115,12 +115,12 @@ const FACE = c => `<rect width="1" height="1.4" rx=".09" fill="#fbf5e6" stroke="
 const REAR = '<rect width="1" height="1.4" rx=".09" fill="#6b5aa8" stroke="#14251f" stroke-width=".025"/><rect x=".09" y=".09" width=".82" height="1.22" rx=".05" fill="none" stroke="#a897e0" stroke-width=".03"/><path d="M.32 1.02V.6a.18.18 0 0 1 .36 0v.42zM.24 1.02h.52" fill="#8a79c8" stroke="#a897e0" stroke-width=".03"/>';
 
 ZOG.add({
-  id: 'tombstack', name: 'Tombstack', kind: 'Spooky solitaire',
+  id: 'tombstack', name: 'Tombstack', kind: 'Spooky solitaire', unit: 'deal', pick: 'Cards to turn',
   goal: 'Build each suit from ace to king to lay it to rest. Stack cards downward in alternating colors to dig out the rest. Every deal can be won.',
   theme: { bg: '#1e3f38', rise: '#2d574d', line: '#437367', text: '#f3f0dc', dim: '#b5cfc1', hot: '#ffb13d', ink: '#1d2c26' },
   art: `<rect width="120" height="90" fill="#2d574d"/><circle cx="96" cy="20" r="13" fill="#f3f0dc"/><path d="M0 74q30-10 60-3t60-4v23H0z" fill="#173029"/><g transform="rotate(-9 30 50) translate(14 25) scale(31)">${FACE(0)}</g><g transform="rotate(5 60 50) translate(44 22) scale(31)">${FACE(25)}</g><g transform="rotate(12 90 60) translate(75 34) scale(31)">${REAR}</g>`,
   rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. On Expert you can go through the deck three times."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.info }])),
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off }])),
   make, start: begin, won: (p, s) => done(s),
   status(p, s) { const n = s.f.reduce((a, b) => a + b); return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
   hint(p, s) {

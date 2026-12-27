@@ -3,10 +3,10 @@
 const { shuffle, range } = ZOG;
 /* cells = loose spots, wide = how much looking ahead a deal takes: [at least, at most]. */
 const LV = {
-  easy: { name: 'Easy', info: '4 loose spots, gentle deals', cells: 4, wide: [0, 8] },
-  medium: { name: 'Medium', info: '4 loose spots, trickier deals', cells: 4, wide: [16, 1e9] },
-  hard: { name: 'Hard', info: '3 loose spots', cells: 3, wide: [16, 1e9] },
-  expert: { name: 'Expert', info: 'Only 2 loose spots', cells: 2, wide: [32, 1e9] }
+  easy: { name: 'Easy', info: '4 loose spots, gentle deals', off: true, cells: 4, wide: [0, 8] },
+  medium: { name: '4 free cells', info: 'Every deal can be won', cells: 4, wide: [16, 1e9] },
+  hard: { name: '3 free cells', info: 'Every deal can be won', cells: 3, wide: [16, 1e9] },
+  expert: { name: '2 free cells', info: 'Every deal can be won', cells: 2, wide: [32, 1e9] }
 };
 // Cards are numbered suit * 13 + rank.
 const rank = c => c % 13, suitOf = c => Math.floor(c / 13), warm = u => u & 1, top = a => a[a.length - 1];
@@ -95,13 +95,13 @@ const face = (c, id, x, y, z = 1) => { const u = suitOf(id), r = rank(id), col =
   if (r > 9) { box(k, .17, .5, .66, .76, .07, col); k.fillStyle = '#fff8e8'; k.beginPath(); if (r === 10) { k.roundRect(.37, .72, .26, .26, .05); k.rect(.33, .92, .34, .06); k.roundRect(.27, .99, .46, .1, .03); k.fill(); k.fillStyle = col; k.fillRect(.37, .86, .26, .045); k.fillStyle = '#fff8e8'; k.fillRect(.27, 1.12, .46, .035); } else if (r === 11) { k.ellipse(.5, .93, .27, .1, 0, 0, 7); k.fill(); k.beginPath(); k.arc(.5, .84, .15, Math.PI, 0); k.lineTo(.65, .93); k.lineTo(.35, .93); k.fill(); k.fillStyle = col; k.fillRect(.35, .85, .3, .045); k.beginPath(); k.arc(.66, .84, .055, 0, 7); k.fill(); } else { k.moveTo(.25, 1.08); k.lineTo(.22, .72); k.lineTo(.37, .86); k.lineTo(.5, .63); k.lineTo(.63, .86); k.lineTo(.78, .72); k.lineTo(.75, 1.08); k.closePath(); k.fill(); k.fillStyle = col; k.fillRect(.27, .98, .46, .04); } } else pip(k, u, col, .5, .88, .74); }); };
 
 ZOG.add({
-  id: 'suitcase', name: 'Suitcase', kind: 'FreeCell', unit: 'deal',
+  id: 'suitcase', name: 'Suitcase', kind: 'FreeCell', unit: 'deal', pick: 'Free cells',
   goal: 'FreeCell for the road. Every card is face up. Pack each suit away, from ace to king.',
   theme: { bg: '#4a2a1a', rise: '#6b4028', line: '#a3703f', text: '#fdf0dc', dim: '#e2c19c', hot: '#ffc24a', ink: '#3a2010' },
   art: `<rect width="120" height="90" fill="#1f7f86"/><path d="M45 28v-7q0-5 5-5h20q5 0 5 5v7" fill="none" stroke="#6b3a1c" stroke-width="5"/><rect x="12" y="26" width="96" height="70" rx="9" fill="#c98a45"/><path d="M12 42h96v4H12z" fill="#8f5527"/><path d="M26 26h9v64h-9zM85 26h9v64h-9z" fill="#8f5527"/><path d="M24 38h13v12H24zM83 38h13v12H83z" fill="#ffd98a"/><g transform="rotate(-8 54 58)"><rect x="41" y="41" width="22" height="31" rx="3" fill="#fff8e8"/><path transform="translate(52 57) scale(18)" d="${PIP[1]}" fill="#d0541b"/></g><circle cx="73" cy="58" r="8.5" fill="#fff8e8"/><path transform="translate(73 58) scale(13)" d="${PIP[0]}" fill="#24407a"/>`,
   rules: ['Every card is face up. Stack them downward in alternating colors: blue on red, red on blue.', 'The loose spots in the top left hold <b>one card each</b>. The more spots are free, the more cards you can move at once.', 'Pack each suit away in the top right, from ace up to king.', 'Tap a card to send it to the best spot, or drag it where you want it. Every deal can be won.'],
   options: [{ key: 'auto', label: 'Pack away cards you can\'t need any more', def: true }],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info }])), make, start, won: done,
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off }])), make, start, won: done,
   status: (p, s, G) => G && G.say || (n => n ? `${n} of 52 cards packed.` : 'Tap a card to move it, or drag it.')(s.f.reduce((a, b) => a + b)),
   hint(p, s) {
     const m = next(p, s); if (!m) return { text: 'I can\'t find a way to win from here. Undo a few moves and try another way.', lost: true }; const [a, b, n] = m;

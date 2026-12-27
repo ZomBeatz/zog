@@ -11,7 +11,7 @@ const LV = {
   counted1: { name: 'Medium', info: 'Make Neptune with 26 planets', head: 'Set number of planets', goal: 6, wide: 8.8, max: 26 },
   counted2: { name: 'Hard', info: 'Make Saturn with 72 planets', goal: 8, wide: 8.8, max: 72 },
   counted3: { name: 'Expert', info: 'Make Jupiter with 125 planets', goal: 9, wide: 8.8, max: 125 },
-  endless: { name: 'Endless', info: 'Score as much as you can', head: 'No goal', wide: 8.8, best: n => n ? `best ${n}` : '' }
+  endless: { name: 'Endless', info: 'Score as much as you can', wide: 8.8, best: n => n ? `best ${n}` : '' }
 };
 const NAMES = ['Pluto', 'the Moon', 'Mercury', 'Mars', 'Venus', 'Earth', 'Neptune', 'Uranus', 'Saturn', 'Jupiter', 'the Sun'], SIZE = [.34, .46, .6, .74, .9, 1.08, 1.26, 1.46, 1.7, 1.96, 2.25], ROCK = 11, ROCKY = .52, SUN = 10;
 const W = 10, TOP = 3.1, FLOOR = 13.3, H = 14.6, STEP = 1 / 60, SUB = 6, PULL = 34, radius = k => k === ROCK ? ROCKY : SIZE[k];
@@ -65,7 +65,7 @@ const planet = (c, k, x, y, r, turn = 0) => sprite(c, 'bp' + k, [-1.3, -1.3, 2.6
 const saucer = (c, x, y) => sprite(c, 'bpsaucer', [-1.5, -1, 3, 1.6], x, y, 1, q => { egg(q, 0, -.28, .62, .6, 'rgba(170,235,255,.55)'); ball(q, 0, -.22, .3, '#7ed957'); ball(q, -.11, -.28, .07, '#1c1430'); ball(q, .11, -.28, .07, '#1c1430'); q.strokeStyle = '#1c1430'; q.lineWidth = .035; q.beginPath(); q.arc(0, -.18, .1, .2, 2.94); q.stroke(); egg(q, 0, .1, 1.35, .3, '#7b6bd6'); egg(q, 0, .02, 1.35, .25, '#a99bf5'); for (const u of [-.95, -.48, 0, .48, .95]) ball(q, u, .06 + (.95 - Math.abs(u)) * .09, .075, '#ffe066'); egg(q, 0, .34, .42, .1, '#5a4bb0'); });
 
 ZOG.add({
-  id: 'bumpiter', name: 'Bumpiter', kind: 'Drop and merge', arcade: true, noTime: true, unit: 'jar',
+  id: 'bumpiter', main: 'endless', name: 'Bumpiter', kind: 'Drop and merge', arcade: true, noTime: true, unit: 'jar',
   goal: 'Drop planets into the jar. When two of a kind bump, they become the next bigger one. Can you work your way up to the Sun?',
   theme: { bg: '#1a1433', rise: '#2c2356', line: '#5b4aa0', text: '#f4efff', dim: '#bdb0ea', hot: '#ffd23f', ink: '#241a44' },
   art: `<rect width="120" height="90" fill="#241a4a"/>${[[12, 20], [104, 24], [95, 68], [16, 62], [60, 17], [110, 50], [7, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.2" fill="#fff"/>`).join('')}<circle cx="37" cy="50" r="22" fill="#e0a878"/><path d="M17 40q20 6 40 0M16 58q21 7 42 0" stroke="#c98a58" stroke-width="4.5" fill="none"/><ellipse cx="50" cy="58" rx="5" ry="3" fill="#c2442a"/><circle cx="81" cy="50" r="22" fill="#e0a878"/><path d="M61 40q20 6 40 0M60 58q21 7 42 0" stroke="#c98a58" stroke-width="4.5" fill="none"/><ellipse cx="70" cy="60" rx="5" ry="3" fill="#c2442a"/>${[37, 81].map(x => `<ellipse cx="${x - 7}" cy="48" rx="2.2" ry="3" fill="#241a33"/><ellipse cx="${x + 7}" cy="48" rx="2.2" ry="3" fill="#241a33"/><path d="M${x - 4} 53q4 3.5 8 0" stroke="#241a33" stroke-width="1.5" fill="none"/>`).join('')}<path d="M59 24l2 6 2-6zM59 76l2-6 2 6z" fill="#ffd23f"/>`,

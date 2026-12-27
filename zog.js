@@ -49,10 +49,13 @@ const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : g.levels[lv].stages
 /** Levels you play for a best score go on as long as you can, so counting them means nothing. */
 const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; return last && n > last ? 'All done' : 'Stage ' + n; };
 const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
-/** In a game with one Play button: which of its kinds is switched on. */
-const picked = g => { const lv = db.opt[g.id + '.pick']; return g.levels[lv] ? lv : Object.keys(g.levels).find(k => live(g, k)) || Object.keys(g.levels)[0]; };
+/* Games with one Play button come in two sorts. pick: Play, with a small switch under it for the kinds there are. main: Play goes to that level, and the others wait behind "More ways to play".
+   A level that's off isn't on the menu: it's there for the daily trials, and for boards that were half played when it was still listed. */
+const shown = g => Object.keys(g.levels).filter(lv => !g.levels[lv].off || live(g, lv));
+/** Which of its kinds is switched on. */
+const picked = g => { const lv = db.opt[g.id + '.pick'], L = Object.keys(g.levels).filter(k => !g.levels[k].off); return L.includes(lv) ? lv : L.find(k => live(g, k)) || L[0]; };
 /** What a board is called: its level and number, or just its number. */
-const called = (g, lv, num) => g.pick ? `${g.unit[0].toUpperCase() + g.unit.slice(1)}\u00a0${num}` : `${g.levels[lv].full}\u00a0${num}`;
+const called = (g, lv, num) => g.pick && !g.levels[lv].off ? `${g.unit[0].toUpperCase() + g.unit.slice(1)}\u00a0${num}` : `${g.levels[lv].full}\u00a0${num}`;
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 for (const g of ZOG.games) if (g.adopt && (db.g[g.id] || g.from && db.g[g.from])) try { g.adopt(rec(g), db); } catch (e) { /* leave the old save as it is */ }
@@ -69,7 +72,7 @@ function board(g, lv, num = numOf(g, lv)) {
   if (b && !fresh(g, b)) delete rec(g).games[lv]; // the game was retuned, so its old board goes
   return making[k] = making[k] || ZOG.generate(g, lv, num, () => rush && rush !== k).then(p => { delete making[k]; rec(g).boards[lv] = p; save(); return p; });
 }
-async function warm(g) { for (const lv of Object.keys(g.levels)) await board(g, lv); }
+async function warm(g) { for (const lv of shown(g)) await board(g, lv); }
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
@@ -199,7 +202,7 @@ async function unpack(code) {
 /* ---------- Moving between screens ---------- */
 let nav = 0, G = null, wantTab = null, hubY = 0;
 history.scrollRestoration = 'manual';
-const PAGES = ['hub', 'daily', 'keep', 'stats', 'menu', 'map', 'help', 'play'];
+const PAGES = ['hub', 'daily', 'keep', 'mail', 'stats', 'menu', 'map', 'help', 'play'];
 const ROOT = { bg: '#17151f', rise: '#25212f', line: '#3b3548', text: '#f1ede2', dim: '#aca4bd', hot: '#b4e04a', ink: '#17151f' };
 function theme(t) {
   for (const k in t) document.documentElement.style.setProperty('--' + k, t[k]);
@@ -212,15 +215,16 @@ const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
   if (!$('hub').hidden) hubY = scrollY;
   leave(); G = null; nav++; bright(false); $('wait').hidden = true;
-  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.stats ? 'stats' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
+  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.mail ? 'mail' : st && st.stats ? 'stats' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
   if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') hub();
   if (page === 'daily') dailyPage();
   if (page === 'stats') statsPage();
+  if (page === 'mail') mailPage(st.about);
   if (page === 'menu') menu(g);
   if (page === 'map' && st.past) past(g); else if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
-  if (page === 'help') { $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
+  if (page === 'help') { $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
   if (page === 'play') play(g, st.lv, st.d, st.n);
   else scrollTo(0, page === 'hub' ? hubY : 0);
 }
@@ -300,6 +304,37 @@ $('word').oninput = () => { const was = !query; query = $('word').value.trim(); 
 $('word').onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); seek(false); } };
 $('find').onsubmit = e => { e.preventDefault(); const L = query ? find(query) : []; $('word').blur(); if (L.length === 1 || L.length && ZOG.mouse()) go({ id: L[0].id }); };
 
+/* ---------- Feedback: a message to the makers. It becomes a card on their Zomello board, or an email while there's no board to send it to. ---------- */
+const POST = ZOG.post = { form: 'https://zomello-server-production.up.railway.app/form/0c1bd02796eee2d898da4661', mail: 'info@zombeatzmedia.com' }; // form: the board's public request form. mail: used while form is empty.
+const ABOUT = [['Problem', 'What went wrong?', 'What did you do, and what happened then?'], ['Idea', 'What would you like?', 'A new game, a new level, anything goes.'], ['Other', 'What would you like to say?', '']]; let about = 0, posting = false;
+/** What this copy of ZOG is, in a few words: its version, the kind of device and the size of the screen. No more than that goes along. */
+const whichZog = () => { const ua = navigator.userAgent, on = /Android/i.test(ua) ? 'Android' : /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'iPad' : /Windows/i.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'an unknown device'; return `ZOG ${$('version').dataset.v}, ${window.ZogApp ? 'the Android app' : matchMedia('(display-mode: standalone)').matches || navigator.standalone ? `installed from the website on ${on}` : `a browser on ${on}`}, screen ${innerWidth} by ${innerHeight}`; };
+function mailPage(id) {
+  const g = ZOG.get(id), kinds = () => { $('about').innerHTML = ABOUT.map(([n], i) => `<button aria-pressed="${i === about}">${n}</button>`).join(''); [...$('about').children].forEach((b, i) => { b.onclick = () => { about = i; kinds(); }; }); $('ask2').textContent = ABOUT[about][1]; $('say').placeholder = ABOUT[about][2]; }; kinds();
+  $('which').innerHTML = '<option value="">All of ZOG</option>' + ZOG.games.map(q => [q.name, q.id]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([n, k]) => `<option value="${k}">${n}</option>`).join(''); $('which').value = g ? id : ''; $('posted').textContent = letters().length ? waiting() : '';
+  $('fine').textContent = POST.form ? 'Along with your message goes the version of ZOG, your kind of device and screen size, and the level you last played of that game. Nothing else.' : 'This opens your email app with your message filled in, along with the version of ZOG, your kind of device and screen size, and the level you last played.';
+}
+const letters = () => Array.isArray(db.mail) ? db.mail : [], waiting = () => `${letters().length === 1 ? 'One message is' : letters().length + ' messages are'} waiting to go. ZOG sends ${letters().length === 1 ? 'it' : 'them'} as soon as there's a connection.`;
+/** Send what's waiting. A message stays on the device until the board has it. Tells how it went: sent, later, or why it was turned down. */
+async function deliver() {
+  if (posting || !POST.form || !letters().length) return 'later'; posting = true; let how = 'sent';
+  while (letters().length) {
+    const L = letters()[0], stop = new AbortController(), late = setTimeout(() => stop.abort(), 15e3); let r = null, a = {};
+    try { r = await fetch(POST.form.replace(/\/$/, '') + '/json', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(L), signal: stop.signal }); a = await r.json(); } catch (e) { /* no connection, or no answer */ } clearTimeout(late);
+    if (r && (r.status === 400 || r.status === 413)) how = a.error || 'It was turned down.'; else if (!r || !r.ok || !a.ok) { how = 'later'; break; } // busy or off: try again another time
+    db.mail = letters().slice(1); save();
+  }
+  posting = false; return how;
+}
+$('post').onclick = async () => {
+  const text = $('say').value.trim(), g = ZOG.get($('which').value), say = t => { $('posted').textContent = t; }; if (!text) { say('Write a few words first.'); return $('say').focus(); }
+  const first = text.replace(/\s+/g, ' '), what = `${ABOUT[about][0]}${g ? ` in ${g.name}` : ''}: ${first.length > 90 ? first.slice(0, 88).replace(/ \S*$/, '') + '\u2026' : first}`, last = g && (db.last || []).find(q => q[0] === g.id), at = last && g.levels[last[1]] ? `\nLast played: ${g.levels[last[1]].full} ${numOf(g, last[1])}` : '', details = `${text}\n\n${whichZog()}${at}`, name = $('who').value.trim();
+  if (!POST.form) { location.href = `mailto:${POST.mail}?subject=${encodeURIComponent('ZOG. ' + what)}&body=${encodeURIComponent(details + (name ? '\n' + name : ''))}`; return say(`Your email app should open now. If it doesn't, write to ${POST.mail}.`); }
+  if (letters().length > 9) return say(waiting()); db.mail = [...letters(), { name: name || 'A ZOG player', what, details }]; save(); $('post').disabled = true; say('Sending\u2026');
+  const how = await deliver(); $('post').disabled = false; if (how === 'sent' || how === 'later') $('say').value = ''; say(how === 'sent' ? 'Thank you! Your message has arrived.' : how === 'later' ? `Your message is safe. ${waiting()}` : how);
+};
+$('tell').onclick = () => go({ mail: 1 }); addEventListener('online', () => deliver()); setTimeout(deliver, 4000);
+
 /* ---------- Sounds on or off, from the home screen or a game's own page ---------- */
 const HUSH = on => `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12.500 19V5l-5 4.500z" fill="currentColor"/>${on ? '<path d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/>' : '<path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>'}</svg>`;
 function hush(flip) { if (flip) { db.mute = !db.mute; save(); } ZOG.sounds(!db.mute, flip); document.querySelectorAll('.hush').forEach(b => { b.innerHTML = HUSH(!db.mute); b.setAttribute('aria-pressed', !db.mute); b.setAttribute('aria-label', 'Sounds'); b.onclick = () => { hush(true); setTimeout(() => ZOG.noise('chime'), 60); }; }); }
@@ -342,17 +377,19 @@ function menu(g) {
   like(g); $('art').innerHTML = art(g); $('name').textContent = g.name; $('goal').textContent = g.goal;
   $('levels').innerHTML = ''; $('opts').innerHTML = ''; $('more').innerHTML = '';
   const R = rec(g);
-  for (const [lv, L] of Object.entries(g.levels).filter(q => !g.pick || q[0] === picked(g)).sort((a, b) => !!b[1].daily - !!a[1].daily)) {
-    const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
-    b.innerHTML = `<b>${g.pick ? 'Play' : L.name}</b><span>${L.daily ? L.info(num) : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+  const first = g.pick ? picked(g) : g.main, all = shown(g).filter(lv => !g.pick || lv === first || g.levels[lv].off), rest = g.main && document.createElement('details'); if (g.main) { rest.className = 'ways'; rest.open = all.some(lv => lv !== first && live(g, lv)); rest.innerHTML = '<summary>More ways to play</summary>'; }
+  for (const [lv, L] of all.map(lv => [lv, g.levels[lv]]).sort((a, b) => (b[0] === first) - (a[0] === first) || !!b[1].daily - !!a[1].daily)) {
+    const box = g.main && lv !== first ? rest : $('levels'), b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
+    if (lv === first) b.className = 'main'; b.innerHTML = `<b>${lv === first ? 'Play' : L.name}</b><span>${L.daily ? L.info(num) : g.main === lv && L.stages ? `${L.name}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? lv === first ? '' : 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`); if (won3(g, lv)) b.firstChild.nextSibling.append(` · ${won3(g, lv)} of ${(num - 1) * 3} stars`);
-    if (L.head) { const h = document.createElement('h3'); h.textContent = L.head; $('levels').append(h); }
+    if (L.head) { const h = document.createElement('h3'); h.textContent = L.head; box.append(h); }
     b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv });
-    $('levels').append(b);
+    box.append(b);
   }
+  if (g.main) $('levels').append(rest);
   if (g.pick) { // these have one Play button, and a small switch under it
-    const row = document.createElement('div'); row.className = 'choice'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', g.pick); row.innerHTML = Object.entries(g.levels).map(([lv, L]) => `<button aria-pressed="${lv === picked(g)}">${L.name}</button>`).join('');
-    [...row.children].forEach((b, i) => { b.onclick = () => { db.opt[g.id + '.pick'] = Object.keys(g.levels)[i]; save(); const y = scrollY; menu(g); scrollTo(0, y); $('levels').querySelector('.choice').children[i].focus({ preventScroll: true }); }; }); $('levels').append(row);
+    const row = document.createElement('div'); row.className = 'choice'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', g.pick); const kinds = Object.keys(g.levels).filter(lv => !g.levels[lv].off); row.innerHTML = kinds.map(lv => `<button aria-pressed="${lv === first}">${g.levels[lv].name}</button>`).join('');
+    [...row.children].forEach((b, i) => { b.onclick = () => { db.opt[g.id + '.pick'] = kinds[i]; save(); const y = scrollY; menu(g); scrollTo(0, y); $('levels').querySelector('.choice').children[i].focus({ preventScroll: true }); }; }); $('levels').append(row);
   }
   const many = g.looks || (g.options || []).length > 2, set = many ? document.createElement('details') : $('opts');
   if (many) { set.innerHTML = '<summary>Settings</summary>'; settings(g, set); } else settings(g, set);
@@ -361,6 +398,7 @@ function menu(g) {
     b.className = 'text'; b.textContent = 'How to play'; b.onclick = () => go({ id: g.id, help: 1 });
     $('opts').append(b);
   }
+  { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
   if (Object.keys(g.levels).some(lv => won3(g, lv))) { const b = document.createElement('button'); b.className = 'text'; b.textContent = olds(g); b.onclick = () => go({ id: g.id, map: 1, past: 1 }); $('opts').append(b); }
   if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many);
   if (g.stats) stats(g, R, $('more'));

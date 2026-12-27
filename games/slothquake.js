@@ -237,7 +237,7 @@ function view(G) {
     leave(id = 0) { touch.delete(id); }, key(k) { if (!KEYS[k]) return false; if (!go.going) { if (go.begin()) begun = true; } else act(p, G.s, KEYS[k]); return true; } };
 }
 ZOG.add({
-  id: 'slothquake', name: 'Slothquake', kind: 'Run, turn, jump', arcade: true, noTime: true, room: true, unit: 'run', tags: ['Limited'],
+  id: 'slothquake', main: 'endless', name: 'Slothquake', kind: 'Run, turn, jump', arcade: true, noTime: true, room: true, unit: 'run', tags: ['Limited'],
   goal: 'A sloth was having a lovely nap in an old temple, until it started to fall down. For once in its life, this sloth has to hurry.',
   theme: { bg: '#e9f2df', rise: '#cfe3c0', line: '#88b07a', text: '#2c2433', dim: '#54485c', hot: '#a8371f', ink: '#ffffff' }, art: '',
   keys: 'Use the arrow keys, or W A S D. Space jumps too.',
