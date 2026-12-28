@@ -42,7 +42,9 @@ const rec = g => db.g[g.id] = db.g[g.id] || { num: {}, best: {}, games: {}, boar
 const numOf = (g, lv) => g.levels[lv].daily ? today() : rec(g).num[lv] || 1;
 /** Has this player ever opened this game? */
 const tried = g => { const R = rec(g); return !!R.met || [R.num, R.best, R.games].some(o => Object.keys(o).length); };
-const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; return v === undefined ? g.options.find(o => o.key === k).def : v; };
+const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; if (v !== undefined) return v; const o = g.options.find(o => o.key === k); return db.school && o.school !== undefined ? o.school : o.def; };
+/** A card over the page, to read something on. The way back closes it too. */
+function card(title, html) { const d = $('card'); d.innerHTML = `<h2 id="cardname">${title}</h2>${html}<button class="go">Close</button>`; d.onclick = e => { if (e.target === d || e.target.matches('.go')) d.close(); }; d.showModal(); d.scrollTop = 0; }
 const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.length - 1) : 0, look = g => g.looks ? g.looks[lookOf(g)].theme : g.theme; // some games come in several colors
 /** Where a half-played board is kept. Daily puzzles have one place for each day, and an earlier board that's played again stays out of the way of the current one. */
 const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : g.levels[lv].stages || num === numOf(g, lv) ? lv : lv + '#';
@@ -282,7 +284,7 @@ function show(st) {
   ZOG.tilt.stop(); if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') { kind = st && st.kind || 'All'; hub(); }
   if (page === 'daily') dailyPage();
-  if (page === 'stats') statsPage();
+  if ($('card').open) $('card').close(); if (page === 'stats') statsPage();
   if (page === 'mail') mailPage(st.about);
   if (page === 'list') listPage(st.id);
   if (page === 'menu') menu(g);
@@ -801,7 +803,7 @@ function finish(good) {
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
   $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily && g.share) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
-  const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
+  const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { if (more.show) return card(...more.show); more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
   if (g.levels[lv].track) { const over = num >= g.levels[lv].last; $('next').textContent = over ? 'All done' : 'Next lesson'; $('next').onclick = () => over ? history.back() : onto(g, lv, num + 1); warm(g); return; }
   $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (again ? num !== numOf(g, lv) : to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
   warm(g);
