@@ -1,12 +1,18 @@
 # ZOG: Zom's Offline Games
 
-Endless puzzles and games, made on your device, with three daily trials to win a crown. Everything also works with the phone on its side. Star your favorites, search for a kind of game, and see all you've won on one page. No ads, no account, no internet needed.
+Endless puzzles and games, made on your device, with three daily trials to win a crown. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
 
 **[Play the demo](https://zombeatz.github.io/zog/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
 
 - **Emberlot:** one campfire per row, column and lot, never touching
 - **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from quick 6 by 6 boards up to Nightmare
 - **Tallymark:** killer sudoku. There are no starting numbers, only groups that add up to their totals
+- **Crabacus:** a crossword made of sums. Put the loose numbers in the gaps so every one works out, across and down, and in some games find the missing signs too
+- **Pigpenny:** fill the grid so that every pen of pigs adds, subtracts, multiplies or divides to its number
+- **Addergator:** put numbers together, two at a time, until you've made the one the gator is hungry for
+- **Guesstimoose:** a moose is thinking of a sum. Guess it in a few tries
+- **Pearweight:** all the scales balance. Work out what every fruit weighs, even when one of the scales is broken
+- **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute
 - **Tumbledye:** roll a wooden block until all six sides are dyed
 - **Marshwalk:** join the huts with boardwalks
 - **Foglight:** light the whole harbor without lamps facing each other
@@ -52,7 +58,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Javalanche:** bounce a coffee bean off your cup to smash sugar cubes. Whatever nothing holds up comes tumbling down
 - **Hippocopter:** a hippo who dreams of flying. Down the muddy hill, off the ramp, and a little farther every day, with gear bought for melon slices
 - **Flingdom:** a sandcastle by the sea, and every crab on the beach wants to live there. Pick them up, fling them away, and build a better castle every night
-- **Slothquake:** the temple is falling down, and for once in its life a sloth has to hurry. Turn, change lanes, jump and slide on the way to a quiet hammock
+- **Slothquake:** the temple is falling down, and for once in its life a sloth has to hurry. Tilt your phone to change lanes, and swipe to turn, jump and slide on the way to a quiet hammock
 - **Cabbage:** a taxi in a town where everybody is a vegetable, and everybody is late. Pick them up, drive like mad, and stop on the spot
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 

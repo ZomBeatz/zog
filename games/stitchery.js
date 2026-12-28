@@ -112,26 +112,31 @@ function sketch(r, name, w, h) {
 
 const runs = a => { const o = []; let n = 0; for (const v of [...a, 0]) if (v === 1) n++; else if (n) { o.push(n); n = 0; } return o; };
 const linesOf = p => [...range(p.h).map(y => ({ row: true, i: y, clue: p.rows[y], cells: range(p.w).map(x => y * p.w + x) })), ...range(p.w).map(x => ({ row: false, i: x, clue: p.cols[x], cells: range(p.h).map(y => y * p.w + x) }))];
-/** What every possible layout of one line agrees on. v: 0 unknown, 1 stitched, 2 empty. Null if nothing fits. */
+/** F[j][i]: the first j groups fit in the first i squares. v: 0 unknown, 1 stitched, 2 empty. */
+function reach(clue, v) {
+  const n = v.length, k = clue.length, F = range(k + 1).map(() => Array(n + 1).fill(false)); F[0][0] = true;
+  for (let j = 0; j <= k; j++) for (let i = 1; i <= n; i++) {
+    if (v[i - 1] !== 1 && F[j][i - 1]) F[j][i] = true;
+    else if (j) { const L = clue[j - 1], a = i - L; if (a >= 0 && !v.slice(a, i).includes(2) && (a === 0 ? j === 1 : v[a - 1] !== 1 && F[j - 1][a - 1])) F[j][i] = true; }
+  }
+  return F;
+}
+const both = (clue, v) => [reach(clue, v), reach(clue.slice().reverse(), v.slice().reverse())];
+/** Can group j start at square a? */
+const sits = (clue, v, F, B, j, a) => { const n = v.length, k = clue.length, b = a + clue[j]; return a >= 0 && b <= n && !v.slice(a, b).includes(2) && (a === 0 ? j === 0 : v[a - 1] !== 1 && F[j][a - 1]) && (b === n ? j === k - 1 : v[b] !== 1 && B[k - j - 1][n - b - 1]); };
+/** Which groups of a line are done: their stitches are all there, and they can't belong to any other number. Goes by what's stitched and marked in this line only. */
+function finished(clue, v) {
+  const done = clue.map(() => false); if (!v.includes(1)) return done; if (runs(v).join() === clue.join()) return done.map(() => true); const [F, B] = both(clue, v);
+  for (let a = 0; a < v.length; a++) { if (v[a] !== 1) continue; let b = a; while (v[b] === 1) b++; const can = range(clue.length).filter(j => range(Math.max(0, clue[j] - (b - a) + 1)).some(k => sits(clue, v, F, B, j, a - k))); if (can.length === 1 && clue[can[0]] === b - a) done[can[0]] = true; a = b; }
+  return done;
+}
+/** What every possible layout of one line agrees on. Null if nothing fits. */
 function settle(clue, v) {
-  const n = v.length, k = clue.length;
-  const reach = (clue, v) => { // F[j][i]: the first j groups fit in the first i squares
-    const F = range(k + 1).map(() => Array(n + 1).fill(false)); F[0][0] = true;
-    for (let j = 0; j <= k; j++) for (let i = 1; i <= n; i++) {
-      if (v[i - 1] !== 1 && F[j][i - 1]) F[j][i] = true;
-      else if (j) { const L = clue[j - 1], a = i - L; if (a >= 0 && !v.slice(a, i).includes(2) && (a === 0 ? j === 1 : v[a - 1] !== 1 && F[j - 1][a - 1])) F[j][i] = true; }
-    }
-    return F;
-  };
-  const F = reach(clue, v), B = reach(clue.slice().reverse(), v.slice().reverse());
+  const n = v.length, k = clue.length, [F, B] = both(clue, v);
   if (!F[k][n]) return null;
   const on = Array(n).fill(false), off = Array(n).fill(false);
   for (let i = 0; i < n; i++) if (v[i] !== 1) for (let j = 0; j <= k; j++) if (F[j][i] && B[k - j][n - i - 1]) { off[i] = true; break; }
-  for (let j = 0; j < k; j++) for (let a = 0; a + clue[j] <= n; a++) {
-    const b = a + clue[j]; if (v.slice(a, b).includes(2)) continue;
-    const left = a === 0 ? j === 0 : v[a - 1] !== 1 && F[j][a - 1], right = b === n ? j === k - 1 : v[b] !== 1 && B[k - j - 1][n - b - 1];
-    if (left && right) for (let i = a; i < b; i++) on[i] = true;
-  }
+  for (let j = 0; j < k; j++) for (let a = 0; a + clue[j] <= n; a++) if (sits(clue, v, F, B, j, a)) for (let i = a; i < a + clue[j]; i++) on[i] = true;
   return v.map((_, i) => on[i] && off[i] ? 0 : on[i] ? 1 : 2);
 }
 /** The line that settles the most squares right now. */
@@ -185,7 +190,7 @@ ZOG.add({
   goal: 'The numbers tell how many stitches sit side by side in each row and column, in order. Follow them to reveal a picture.',
   theme: { bg: '#f4e8d2', rise: '#e6d4b4', line: '#cdb68d', text: '#3a2740', dim: '#6d5868', hot: '#b3245a', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#efe0c4"/><path d="${range(10).map(i => `M${10 + i * 11} 0V90`).join('')}${range(8).map(i => `M0 ${8 + i * 11}H120`).join('')}" stroke="#d9c39b" stroke-width="1"/><circle cx="58" cy="44" r="43" fill="none" stroke="#a8763f" stroke-width="5"/><g transform="translate(10 8) scale(11)">${TILE.map((t, y) => [...t].map((c, x) => c === 'r' ? stitch(x, y + .5, C.red) : '').join('')).join('')}</g><path d="M66 76L104 34" stroke="#8b93a3" stroke-width="3.500" stroke-linecap="round"/><path d="M104 34q14-14 4-24t-20 4" fill="none" stroke="#d1344b" stroke-width="2.500"/>`.replace(/\.500/g, '.5'),
-  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "You never have to guess. Finish to see the picture in color."],
+  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "You never have to guess. Finish to see the picture in color."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h} stitches` }])),
   make,
   /** Boards that were made ahead with the old, mirrored pictures and haven't been started make way for new ones. */
@@ -204,7 +209,7 @@ ZOG.add({
     return { text: `${who} ${need}, ${say}`, aim: k.set.map(e => e[0]), look: k.L, label: 'Fill in', act: s => { k.set.forEach(([c, x]) => { s[c] = x; }); } };
   },
   view(G) {
-    const { p, el, pad } = G, { w, h } = p, U = .66, mx = Math.max(...p.rows.map(q => q.length)) * U + .25, my = Math.max(...p.cols.map(q => q.length)) * .82 + .2;
+    const { p, el, pad } = G, { w, h } = p, wide = n => n > 9 ? .98 : .66, mx = Math.max(...p.rows.map(q => q.reduce((a, n) => a + wide(n), 0)), .66) + .16, my = Math.max(...p.cols.map(q => q.length)) * .82 + .2;
     let marks = false, base = null;
     el.innerHTML = `<svg viewBox="${-mx} ${-my} ${w + mx + .1} ${h + my + .1}"><rect width="${w}" height="${h}" fill="#fffaf0"/><g></g></svg>`;
     const g = el.querySelector('g'), cell = (x, y) => { const a = Math.floor(x - mx), b = Math.floor(y - my); return a < 0 || b < 0 || a >= w || b >= h ? -1 : b * w + a; };
@@ -221,7 +226,7 @@ ZOG.add({
         if (!G.won) o += grid;
         const num = (x, y, n, done) => `<text x="${x}" y="${y}" fill="${done ? '#b7a382' : '#3a2740'}">${n}</text>`;
         o += '<g font-size=".74" font-weight="700" text-anchor="middle">';
-        for (const l of linesOf(p)) { const q = l.clue.length ? l.clue : [0], done = runs(l.cells.map(c => s[c])).join() === l.clue.join(); q.forEach((n, i) => { const back = q.length - i - .5; o += l.row ? num(-.12 - back * U, l.i + .77, n, done) : num(l.i + .5, -.1 - (back - .5) * .82, n, done); }); }
+        for (const l of linesOf(p)) { const q = l.clue.length ? l.clue : [0], v = l.cells.map(c => s[c]), done = l.clue.length ? finished(l.clue, v) : [!v.includes(1)]; q.forEach((n, i) => { const back = l.row ? q.slice(i + 1).reduce((a, m) => a + wide(m), 0) + wide(n) / 2 : q.length - i - .5; o += l.row ? num(-.08 - back, l.i + .77, n, done[i]) : num(l.i + .5, -.1 - (back - .5) * .82, n, done[i]); }); }
         o += '</g>';
         if (H) o += H.aim.map(c => `<rect x="${c % w + .07}" y="${Math.floor(c / w) + .07}" width=".86" height=".86" rx=".14" fill="none" stroke="#b3245a" stroke-width=".13"/>`).join('');
         g.innerHTML = o; [...pad.children].forEach((b, i) => { b.classList.toggle('on', marks === (i === 1)); b.disabled = G.won; });
@@ -238,5 +243,5 @@ ZOG.add({
     };
   }
 });
-ZOG.get('stitchery').parts = { ART, LV, C, draw, mirror };
+ZOG.get('stitchery').parts = { ART, LV, C, draw, mirror, finished, settle };
 }
