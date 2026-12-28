@@ -34,6 +34,10 @@ function enter(p, s, i) {
   if (i < 0) { if (!clear(p, s) || s.k <= p.boss) return false; s.k += p.boss; s.won = 1; s.at = -1; return true; }
   const v = s.h[i] < p.t[i].length && after(s.k, p.t[i][s.h[i]]); if (!v) return false; s.k = v; s.h[i]++; s.at = i; return true;
 }
+/** Go in, and remember it as a sum. */
+const go = (p, s, i) => { const k = s.k, q = i < 0 ? ['m', p.boss] : p.t[i][s.h[i]]; if (enter(p, s, i)) s.sum = `${k} ${q[0] === 'm' || q[0] === '+' ? '+' : q[0] === 'x' ? '×' : q[0] === '-' ? '−' : '÷'} ${q[1]} = ${q[0] === '/' && k % q[1] ? 'about ' : ''}${s.k}`; };
+/** What it takes for two and three stars: how close you get to the most anyone could bring to the dragon. */
+const goals = p => { const M = most(p.t, p.k), room = M - p.boss; return [M, M - Math.floor(room * .55), M - Math.floor(room * .15)]; };
 const ok = (p, s) => { const { N, B } = needs(p); return s.k >= N[s.h.reduce((c, h, i) => c + h * B[i], 0)]; };
 const choices = (p, s) => p.t.map((_, i) => i).filter(i => s.h[i] < p.t[i].length && after(s.k, p.t[i][s.h[i]]));
 const solve = (p, s) => {
@@ -77,18 +81,21 @@ ZOG.add({
   goal: 'The number tower from the ads, and you really get to play it. Beat smaller numbers to grow yours, in the right order, until you can take on the dragon.',
   theme: { bg: '#bfe3ff', rise: '#99cdf6', line: '#5a9fd6', text: '#17294d', dim: '#38507c', hot: '#2b4fc4', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#9ad3ff"/><path d="M0 74H120V90H0z" fill="#6bb55a"/><path d="M62 14H112V78H62z" fill="#e3cfae"/><path d="M58 14V4H68V9H76V4H86V9H92V4H102V9H106V4H116V14z" fill="#c7ad84"/><path d="M68 22H106V44H68zM68 51H106V74H68z" fill="#7d6547"/><g transform="translate(80 74) scale(19)">${FOES[0]}</g><g transform="translate(80 44) scale(19)">${FOES[2]}</g><g transform="translate(28 76) scale(33)">${KNIGHT}</g><g transform="scale(24)">${badge(1.17, 1.4, 12, '#2b4fc4', '#fff', .55)}${badge(4.1, 2.62, 9, '#e8453c', '#fff', .42)}${badge(4.08, 1.38, 30, '#e8453c', '#fff', .42)}</g>`,
-  keys: 'Number keys pick a tower.',
-  rules: ['Your number has to be <b>bigger</b> than a monster\'s to beat it. The same number isn\'t enough. When you win, their number is added to yours.', 'Tap a tower to go into its next room. Rooms open from the bottom up.', '<b>+</b> presents add to your number and <b>×</b> potions multiply it. Potions are worth more when your number is big.', '<b>−</b> spikes take some away, and <b>÷</b> curses divide it. Curses hurt less when your number is small.', 'You have to clear every room before you can face the dragon, and your number has to beat its number too.', 'There\'s always a way. If you run out of rooms you can beat, undo and try another order.'],
+  keys: 'Number keys pick a tower. 0 or Enter goes for the dragon.',
+  rules: ['Your number has to be <b>bigger</b> than a monster\'s to beat it. The same number isn\'t enough. When you win, their number is added to yours.', 'Tap a tower to go into its next room. Rooms open from the bottom up.', 'A monster\'s picture shows how strong it is next to you. A slime is less than half your number, and a mushroom is about your size. A goblin is stronger than you, and a stone giant is far too strong for now. They change as you grow.', '<b>+</b> presents add to your number and <b>×</b> potions multiply it. Potions are worth more when your number is big.', '<b>−</b> spikes take some away, and <b>÷</b> curses divide it. Curses hurt less when your number is small.', 'You have to clear every room before you can face the dragon, and your number has to beat its number too.', 'There\'s always a way. If you run out of rooms you can beat, undo and try another order.', 'You get stars for how big you are when you reach the dragon. The best order brings the biggest number.'],
+  options: [{ key: 'sums', label: 'Show the sum for each room', def: false, school: true }],
+  rate(p, s) { const [M, two, three] = goals(p), had = s.k - p.boss; return [had >= three ? 3 : had >= two ? 2 : 1, `The best order gets you there with ${M}. Reach ${three} for all three stars.`]; },
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: { easy: '3 small towers', medium: '3 towers and spikes', hard: '4 towers and curses', expert: '5 towers, hardly any slack' }[k] }])),
-  make, start, won: (p, s) => !!s.won, extra: brag,
-  status(p, s) {
-    if (clear(p, s)) return s.k > p.boss ? 'Every room is clear. Tap the dragon!' : `The dragon has ${p.boss} and you only have ${s.k}. Undo and try another order.`;
-    const c = choices(p, s); return !c.length ? 'Every room left is too strong. This is where the ad ends, but you can undo.' : s.at < 0 ? `You're ${s.k}, so you can beat anything up to ${s.k - 1}. Tap a tower to go in, and end up with more than ${p.boss}.` : `You're ${s.k}. The dragon is ${p.boss}.`;
+  make, start, won: (p, s) => !!s.won, extra: (p, s) => { const had = s.k - p.boss; return `You met the dragon with ${had}${had >= most(p.t, p.k) ? ', the most there is' : ''}.${had >= goals(p)[2] ? ' ' + brag(p) : ''}`; },
+  status(p, s, G) {
+    const sum = G && G.opt('sums') && s.sum ? s.sum + '. ' : '';
+    if (clear(p, s)) return s.k > p.boss ? `${sum}Every room is clear. Tap the dragon!` : `The dragon has ${p.boss} and you only have ${s.k}. Undo and try another order.`;
+    const c = choices(p, s); return !c.length ? 'Every room left is too strong. This is where the ad ends, but you can undo.' : s.at < 0 ? `You're ${s.k}, so you can beat anything up to ${s.k - 1}. Tap a tower to go in, and end up with more than ${p.boss}.` : sum ? `${sum}The dragon is ${p.boss}.` : `You're ${s.k}. The dragon is ${p.boss}.`;
   },
   hint(p, s, G) {
-    const i = help.next(p, s); if (i === null) return help.back(p, s, G); if (i < 0) return { i, text: `${s.k} beats ${p.boss}. Go for the dragon!`, label: 'Charge', act: s => { enter(p, s, i); } };
+    const i = help.next(p, s); if (i === null) return help.back(p, s, G); if (i < 0) return { i, text: `${s.k} beats ${p.boss}. Go for the dragon!`, label: 'Charge', act: s => { go(p, s, i); } };
     const q = p.t[i][s.h[i]], late = q[0] !== 'x' && p.t.some((t, j) => j !== i && s.h[j] < t.length && t[s.h[j]][0] === 'x');
-    return { i, label: 'Go in', act: s => { enter(p, s, i); }, text: q[0] === 'm' ? `You can beat the ${q[1]} here.${late ? ' Save the potion until your number is bigger.' : ''}` : q[0] === 'x' ? 'Drink this potion now.' : q[0] === '+' ? 'Open this present next.' : q[0] === '-' ? 'Get these spikes out of the way now.' : 'Take this curse now, before your number gets any bigger.' };
+    return { i, label: 'Go in', act: s => { go(p, s, i); }, text: q[0] === 'm' ? `You can beat the ${q[1]} here.${late ? ' Save the potion until your number is bigger.' : ''}` : q[0] === 'x' ? 'Drink this potion now.' : q[0] === '+' ? 'Open this present next.' : q[0] === '-' ? 'Get these spikes out of the way now.' : 'Take this curse now, before your number gets any bigger.' };
   },
   view(G) {
     const { p, el } = G, n = p.t.length, tall = Math.max(...p.t.map(t => t.length)), FH = 1.72, W = 10, cw = W / n, w = Math.min(2.5, cw - .3), top = 3, floor = top + tall * FH + .55, H = floor + 1.75;
@@ -109,11 +116,11 @@ ZOG.add({
       },
       tap(x, y) {
         const s = G.s, i = y < top - .15 ? -1 : Math.floor(x / cw); if (i >= n || i >= 0 && s.h[i] >= p.t[i].length) return;
-        const q = JSON.parse(JSON.stringify(s)); if (enter(p, q, i)) G.commit(s => { enter(p, s, i); }); else shake(i < 0 ? lair : hero.firstChild);
+        const q = JSON.parse(JSON.stringify(s)); if (enter(p, q, i)) G.commit(s => { go(p, s, i); }); else shake(i < 0 ? lair : hero.firstChild);
       },
-      key(k) { const i = k === '0' ? -1 : +k - 1; if (!(i >= -1 && i < n) || k === ' ') return false; this.tap(i < 0 ? 5 : X(i), i < 0 ? 1 : floor - 1); return true; }
+      key(k) { const i = k === '0' || k === 'Enter' ? -1 : +k - 1; if (!(i >= -1 && i < n) || k === ' ') return false; this.tap(i < 0 ? 5 : X(i), i < 0 ? 1 : floor - 1); return true; }
     };
   }
 });
-ZOG.get('knightsum').parts = { enter, choices, clear, most, needs, after, start };
+ZOG.get('knightsum').parts = { goals, go, enter, choices, clear, most, needs, after, start };
 }
