@@ -5,36 +5,36 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 **[Play the demo](https://zombeatz.github.io/zog/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
 
 - **Emberlot:** one campfire per row, column and lot, never touching
-- **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from quick 6 by 6 boards up to Nightmare
+- **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from 4 by 4 boards with pictures up to Nightmare. Short lessons teach the tricks
 - **Tallymark:** killer sudoku. There are no starting numbers, only groups that add up to their totals
 - **Crabacus:** a crossword made of sums. Put the loose numbers in the gaps so every one works out, across and down, and in some games find the missing signs too
 - **Pigpenny:** fill the grid so that every pen of pigs adds, subtracts, multiplies or divides to its number
-- **Addergator:** put numbers together, two at a time, until you've made the one the gator is hungry for
+- **Addergator:** put numbers together, two at a time, until you've made the one the gator is hungry for. Pick which signs you want, or make 24 every day
 - **Guesstimoose:** a moose is thinking of a sum. Guess it in a few tries
-- **Pearweight:** all the scales balance. Work out what every fruit weighs, even when one of the scales is broken
+- **Pearweight:** all the scales balance. Work out what every fruit weighs, even when one of the scales is broken. You can take the same thing off both sides, and see the scales as sums
 - **Kittenbox:** drag a box around kittens that add up to ten. Everyone needs a box, or there are only so many boxes to pack
 - **Tenants:** ten-ants check out in pairs that match or make ten, as long as nobody stands between them
-- **Sumflower:** a crossword of sums, where every row and column has to add up to the number on its sunflower
+- **Sumflower:** a crossword of sums, where every row and column has to add up to the number on its sunflower, with a new garden every day
 - **Biggerbite:** fill the grid so that every gator opens wide for the bigger number
 - **Foldilocks:** cut a sheet of card into shapes that each fold up into a box, with a bear in every one and no scraps left over
-- **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute
+- **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute. It remembers the ones you find tricky
 - **Tumbledye:** roll a wooden block until all six sides are dyed
 - **Marshwalk:** join the huts with boardwalks
 - **Foglight:** light the whole harbor without lamps facing each other
 - **Rootwork:** turn the roots until every flower gets water
 - **Molehush:** dig up the lawn without waking the moles, no guessing
-- **Vaultword:** crack the safe by guessing its secret word
+- **Vaultword:** crack the safe by guessing its secret word. There's a daily word, and you can use your own word list
 - **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword
-- **Skyspell:** find words hidden among the stars
+- **Skyspell:** find words hidden among the stars, with a theme you pick or a word list of your own
 - **Stitchery:** follow the number clues to stitch a hidden picture
 - **Tombstack:** spooky solitaire where every deal can be won, or shuffled at random if you like
 - **Spider:** the classic Spider solitaire with one, two or four suits. Every deal can be won
-- **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won
+- **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won, and has a number to share
 - **Cardigan:** word solitaire. File word cards by topic, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Wafflock:** fit funny-shaped fillings into a waffle, and get every strawberry eaten
-- **Toadstool:** hop the toads from stool to stool until every stool holds one color
+- **Toadstool:** hop the toads from stool to stool until every stool holds one color, with a new pond every day
 - **Shellmates:** take matching finds off a pile of beach treasure, two by two
 - **Bumpiter:** drop planets into a jar, and bump two of a kind together to make the next bigger one
 - **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out
@@ -57,7 +57,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up to the ceiling, catch the presents that fall out, and mind the pieces, because every balloon bursts into two smaller ones
 - **Llamaslam:** a llama piñata came alive, and it won't give up its candy without a fight. Swing a big foam hand: the faster the slap, the more falls out
 - **Octopool:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
-- **Armadodge:** a baby armadillo running home through seven kinds of rooms full of burrs that sweep, spin, and breathe. One touch and it's back to the start of the room
+- **Armadodge:** a baby armadillo running home across four deserts full of burrs that sweep, spin, and breathe. No two journeys are the same, and one touch sends it back to the start of the room
 - **Flapjackal:** a jackal pup with enormous ears, flapping between towering stacks of flapjacks, with kettles that carry it up on their steam
 - **Routerunner:** the internet is out, so a little router runs across town to find a signal. Jump the floppy disks, duck the pop-ups
 - **Javalanche:** bounce a coffee bean off your cup to smash sugar cubes. Whatever nothing holds up comes tumbling down
