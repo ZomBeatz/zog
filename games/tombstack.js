@@ -1,6 +1,6 @@
 /* Tombstack: spooky solitaire. A solver plays every deal first, so each one can be won, unless you'd rather have them as they come. */
 {
-const { rng, shuffle, range } = ZOG;
+const { rng, shuffle, range, many } = ZOG;
 const LV = {
   easy:   { draw: 1, max: 99, nodes: [0, 90], name: 'Easy', info: 'Turn 1 card, and a deal that\'s kind to you', little: true },
   medium: { draw: 1, max: 99, nodes: [91, 1e9], name: 'Turn 1 card', info: 'Every deal can be won' },
@@ -138,9 +138,10 @@ ZOG.add({
   art: `<rect width="120" height="90" fill="#2d574d"/><circle cx="96" cy="20" r="13" fill="#f3f0dc"/><path d="M0 74q30-10 60-3t60-4v23H0z" fill="#173029"/><g transform="rotate(-9 30 50) translate(14 25) scale(31)">${FACE(0)}</g><g transform="rotate(5 60 50) translate(44 22) scale(31)">${FACE(25)}</g><g transform="rotate(12 90 60) translate(75 34) scale(31)">${REAR()}</g>`,
   rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. If you'd rather have them shuffled at random, like a real deck, you can switch that off on the game's page.", "To play the same deal as a friend, pick the same level and then the same <b>deal number</b>."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off, luck: v.any, little: v.little }])),
+  keys: 'The arrows go from pile to pile, and Enter picks a card up. Go to another pile and press Enter to put it down, or press Enter twice for the best place. Up and down take more or fewer cards, and space turns the deck.',
   options: [{ key: 'sure', label: 'Only winnable deals', def: true }], shows: (lv, opt) => !LV[lv].any === !!opt('sure'),
   make, start: begin, won: (p, s) => done(s),
-  status(p, s) { const n = s.f.reduce((a, b) => a + b); if (!p.path && !done(s) && !plays(p, s).length) return 'No moves left that help. Undo a few, or take a new deal.'; return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
+  status(p, s, G) { if (G && G.say) return G.say; const n = s.f.reduce((a, b) => a + b); if (!p.path && !done(s) && !plays(p, s).length) return 'No moves left that help. Undo a few, or take a new deal.'; return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
   hint(p, s) {
     const m = next(p, s); if (!m) return { text: "I can't find a way to win from here. Undo a few moves and try another way.", lost: true };
     const [a, b, n] = m, c = a === 7 ? top(s.w) : a < 7 ? s.t[a][s.t[a].length - n] : null, on = b < 7 ? top(s.t[b]) : null;
@@ -150,7 +151,7 @@ ZOG.add({
   room: true,
   view(G) {
     const { p, el, pad } = G, X = 1.09, W = 7 * X - .09, H = ZOG.filled(G, W, 7.8, 12.6, 9.4), CH = H < 9.6 ? 1.4 : +Math.min(1.68, 1.4 + (H - 9.4) * .15).toFixed(2), TOP = CH + .32, BACK = CH > 1.5 ? .23 : .19, SPREAD = Math.max(.47, Math.min(CH > 1.5 ? .5 + (CH - 1.4) * 1.1 : .5, H * .062));
-    let held = null, was = {}, first = true;
+    let held = null, was = {}, first = true, last = '', told = '';
     el.innerHTML = `<svg viewBox="-.03 -.03 ${W + .06} ${H + .06}"><g></g><g></g><g></g></svg>`;
     const [base, deck, over] = el.querySelectorAll('g'), node = range(52).map(() => document.createElementNS('http://www.w3.org/2000/svg', 'g'));
     pad.innerHTML = '<button class="key on" hidden>Finish the rest</button>';
@@ -167,10 +168,28 @@ ZOG.add({
     }
     const hit = (x, y) => { let r = null; for (const q of layout(G.s)) if (x >= q[1] && x <= q[1] + 1 && y >= q[2] && y <= q[2] + CH) r = q; return r; };
     const nope = c => { if (node[c].animate) node[c].firstChild.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-.06px)' }, { transform: 'translateX(.06px)' }, { transform: 'translateX(0)' }], 180); };
+    const note = t => { G.say = t; const el = document.getElementById('note'); if (el && !el.querySelector('button')) el.textContent = t; }, up = t => t.replace('the', 'The');
+    /** Makes a move, and says in words what happened. */
+    const cardOf = (s, a, n) => a === 7 ? top(s.w) : a > 7 ? (a - 8) * 13 + s.f[a - 8] - 1 : s.t[a][s.t[a].length - n], tale = (s, [a, b, n]) => { if (a === 12) return ''; const c = cardOf(s, a, n), e = b < 7 ? top(s.t[b]) : undefined; return b > 7 ? `You laid ${say(c)} to rest.` : `You moved ${say(c)}${n > 1 ? ` and ${n - 1} more` : ''} ${e === undefined ? 'to the empty column' : 'onto ' + say(e)}.`; };
+    const go = m => { told = tale(G.s, m); G.commit(s => apply(p, s, m)); }, turn = () => { if (legal(p, G.s, [12, 7, 1])) go([12, 7, 1]); else { G.hint = null; G.draw(); note(G.s.w.length ? 'That was the last time through the deck.' : 'The deck is empty.'); } };
+    const choose = (a, n) => { const s = G.s, c = cardOf(s, a, n); return [[a, 8 + suit(c), 1], ...range(7).filter(b => s.t[b].length).map(b => [a, b, n]), ...(a < 7 && n === s.t[a].length ? [] : range(7).filter(b => !s.t[b].length).map(b => [a, b, n]))].find(m => (m[1] < 8 || n === 1) && legal(p, s, m)); };
+    const no = (c, t) => { G.hint = null; G.draw(); note(t); nope(c); };
+    const kb = ZOG.piles(G, {
+      piles: () => {
+        const s = G.s, L = layout(s), w = L.filter(q => q[4] === 7).pop(), col = a => { const A = L.filter(q => q[4] === a), n = A.length, C = s.t[a].slice(s.d[a]).reverse(); return { id: a, first: !a, max: n - s.d[a], say: `Column ${a + 1}: ${n ? C.map(say).join(', then ') : 'empty'}${s.d[a] ? `, and ${s.d[a]} face down` : ''}.`, box: k => n ? [a * X, A[n - Math.min(k, n)][2], 1, A[n - 1][2] - A[n - Math.min(k, n)][2] + CH] : [a * X, TOP, 1, CH] }; };
+        return [{ id: 12, max: 0, go: turn, say: s.st.length ? `The deck, with ${many(s.st.length, 'card')}.` : s.w.length ? 'The deck is empty. Turn it over to go through it again.' : 'The deck is empty.', box: () => [0, 0, 1, CH] }, ...(w ? [{ id: 7, max: 1, say: `Turned over: ${say(top(s.w))}.`, box: () => [w[1], 0, 1, CH] }] : []), ...range(4).map(u => ({ id: 8 + u, max: s.f[u] ? 1 : 0, say: `Laid to rest, ${SUITS[u]}: ${s.f[u] ? `up to ${say(u * 13 + s.f[u] - 1)}` : 'none yet'}.`, box: () => [(3 + u) * X, 0, 1, CH] })), ...range(7).map(col)];
+      },
+      put(a, b, n) {
+        const s = G.s, c = cardOf(s, a, n); if (b > 7 && b < 12) b = 8 + suit(c); if (legal(p, s, [a, b, n])) return go([a, b, n]);
+        no(c, b === 7 ? 'Cards can\'t go back there.' : b > 7 ? n > 1 ? 'Lay them to rest one at a time.' : `${up(say(c))} can't be laid to rest yet. ${s.f[suit(c)] ? `The next one there is ${say(suit(c) * 13 + s.f[suit(c)])}` : 'Its ace goes first'}.` : s.t[b].length ? `${up(say(c))} doesn't go on ${say(top(s.t[b]))}.` : 'Only a king can go in an empty column.');
+      },
+      best(a, n) { const m = a < 8 && choose(a, n); if (m) go(m); else no(cardOf(G.s, a, n), a < 8 ? 'There\'s no place for that yet.' : ''); },
+      name: (a, n) => { const c = say(cardOf(G.s, a, n)); return n > 1 ? `${n} cards, from ${c} down to ${say(top(G.s.t[a]))}` : c; }
+    });
     return {
-      w: W + .06, h: H + .06,
+      w: W + .06, h: H + .06, spots: () => kb.spots(), key(k) { if (k !== ' ') return kb.key(k); turn(); return true; },
       draw() {
-        const s = G.s, m = G.hint && G.hint.m, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+        const s = G.s, m = G.hint && G.hint.m, still = matchMedia('(prefers-reduced-motion:reduce)').matches, key = JSON.stringify(s), u = kb.held; if (key !== last) { if (last) G.say = told; last = key; told = ''; }
         base.innerHTML = slot(0, s.w.length && s.n < p.max ? '<path d="M.72.5A.28.28 0 1 0 .78.78M.76.32v.22H.54" fill="none" stroke="#6fa294" stroke-width=".08" stroke-linecap="round" stroke-linejoin="round"/>' : '') + range(4).map(u => `<g transform="translate(${(3 + u) * X} 0)">${slot(0, `<g opacity=".35">${at(.5, CH / 2, .62, PIP[u].replace(/#3a3152/g, '#8fb8ab'))}</g>`)}</g>`).join('') + range(7).map(a => `<rect x="${a * X}" y="${TOP}" width="1" height="${CH}" rx=".09" fill="#1a3831"/>`).join('');
         const now = {}; let ring = '';
         for (const [c, x0, y0, face, pile, n] of layout(s)) {
@@ -181,6 +200,7 @@ ZOG.add({
           if (m && (m[0] === pile && (pile === 12 || n === m[2]))) ring = `<rect x="${x - .02}" y="${y - .02}" width="1.04" height="${CH + .04 + (pile < 7 ? (layout(s).filter(q => q[4] === pile).pop()[2] - y) : 0)}" rx=".1" fill="none" stroke="#ffb13d" stroke-width=".09"/>`;
         }
         if (m) { if (m[0] === 12 && !s.st.length) ring = `<rect width="1" height="${CH}" rx=".1" fill="none" stroke="#ffb13d" stroke-width=".09"/>`; if (m[0] !== 12) { const b = m[1], e = b < 7 ? layout(s).filter(q => q[4] === b).pop() : null; ring += `<rect x="${b < 7 ? b * X : (b - 5) * X}" y="${b < 7 ? e ? e[2] : TOP : 0}" width="1" height="${CH}" rx=".1" fill="none" stroke="#fff" stroke-width=".07"/>`; } }
+        if (u) { const A = layout(s).filter(q => q[4] === u.a), x = A[A.length - u.k][1], y = A[A.length - u.k][2], w = 1, h = A[A.length - 1][2] - y + CH; ring += `<rect x="${x - .02}" y="${y - .02}" width="${w + .04}" height="${h + .04}" rx=".1" fill="none" stroke="#7fd0ff" stroke-width=".08"/>`; }
         if (!held) over.innerHTML = ring;
         was = now; first = false;
         pad.firstChild.hidden = G.won || s.st.length + s.w.length > 0 || s.d.some(Boolean) && true;
@@ -188,10 +208,9 @@ ZOG.add({
       },
       tap(x, y) {
         const s = G.s;
-        if (x <= 1 && y <= CH) { if (legal(p, s, [12, 7, 1])) G.commit(s => apply(p, s, [12, 7, 1])); return; }
+        if (x <= 1 && y <= CH) { if (legal(p, s, [12, 7, 1])) go([12, 7, 1]); return; }
         const q = hit(x, y); if (!q) return; let [c, , , face, a, n] = q; if (!face || a > 7) return; if (a === 7) { c = top(s.w); n = 1; }
-        const go = [[a, 8 + suit(c), 1], ...range(7).filter(b => s.t[b].length).map(b => [a, b, n]), ...(a < 7 && n === s.t[a].length ? [] : range(7).filter(b => !s.t[b].length).map(b => [a, b, n]))].find(m => (m[1] < 8 || n === 1) && legal(p, s, m));
-        if (go) G.commit(s => apply(p, s, go)); else nope(c);
+        const m = choose(a, n); if (m) go(m); else nope(c);
       },
       drag(x, y, x0, y0, begin) {
         if (begin) { const q = hit(x0, y0); if (!q || !q[3] || !q[5]) return false; const L = layout(G.s).filter(r => r[4] === q[4]); held = { a: q[4], n: q[5], cards: L.slice(-q[5]).map(r => r[0]), x: q[1], y: q[2] }; G.hint = null; }
@@ -201,7 +220,7 @@ ZOG.add({
         const h = held; held = null; if (!h) return;
         const cx = h.x + h.dx + .5, cy = h.y + h.dy, b = Math.max(0, Math.min(6, Math.floor(cx / X))), near = cy < 1.2 ? [8 + suit(h.cards[0]), b] : [b, Math.max(0, Math.min(6, cx / X % 1 < .5 ? b - 1 : b + 1))];
         const to = (cy < 1.2 && b < 2 ? [] : near).find(b => legal(p, G.s, [h.a, b, h.n]));
-        if (to !== undefined) { G.snap(); apply(p, G.s, [h.a, to, h.n]); }
+        if (to !== undefined) { const m = [h.a, to, h.n]; told = tale(G.s, m); G.snap(); apply(p, G.s, m); }
       }
     };
   }

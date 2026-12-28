@@ -113,6 +113,7 @@ ZOG.add({
   theme: { bg: '#4a2a1a', rise: '#6b4028', line: '#a3703f', text: '#fdf0dc', dim: '#e2c19c', hot: '#ffc24a', ink: '#3a2010' },
   art: `<rect width="120" height="90" fill="#1f7f86"/><path d="M45 28v-7q0-5 5-5h20q5 0 5 5v7" fill="none" stroke="#6b3a1c" stroke-width="5"/><rect x="12" y="26" width="96" height="70" rx="9" fill="#c98a45"/><path d="M12 42h96v4H12z" fill="#8f5527"/><path d="M26 26h9v64h-9zM85 26h9v64h-9z" fill="#8f5527"/><path d="M24 38h13v12H24zM83 38h13v12H83z" fill="#ffd98a"/><g transform="rotate(-8 54 58)"><rect x="41" y="41" width="22" height="31" rx="3" fill="#fff8e8"/><path transform="translate(52 57) scale(18)" d="${PIP[1]}" fill="#d0541b"/></g><circle cx="73" cy="58" r="8.5" fill="#fff8e8"/><path transform="translate(73 58) scale(13)" d="${PIP[0]}" fill="#24407a"/>`,
   rules: ['Every card is face up. Stack them downward in alternating colors: blue on red, red on blue. <b>Suns and balloons are red, anchors and palms are blue.</b>', 'The loose spots in the top left hold <b>one card each</b>. The more spots are free, the more cards you can move at once.', 'Pack each suit away in the top right, from ace up to king.', 'Tap a card to send it to the best spot, or drag it where you want it. Every deal can be won.', 'To play the same deal as a friend, pick the same number of free cells and then the same <b>deal number</b>.'],
+  keys: 'The arrows go from pile to pile, and Enter picks a card up. Go to another pile and press Enter to put it down, or press Enter twice for the best place. Up and down take more or fewer cards.',
   options: [{ key: 'auto', label: 'Pack away cards you can\'t need any more', def: true }],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, little: v.little }])), make, start, won: done,
   status: (p, s, G) => G && G.say || (n => n ? `${n} of 52 cards packed.` : G && G.hist.length ? 'Tap a card to move it, or drag it.' : 'Suns and balloons are red, anchors and palms are blue. Stack red on blue, and blue on red.')(s.f.reduce((a, b) => a + b)),
@@ -137,7 +138,7 @@ ZOG.add({
       const s = G.s, t = now(), L = layout(s), late = []; c.clearRect(0, 0, W, H); back(c); const put = (q, x, y) => face(c, q[0], x, y, CH);
       for (const q of L) { const g = glide.length && glide.find(g => g.c === q[0]), h = held && held.cards.includes(q[0]); if (h) { late.push([q, q[1] + held.dx, q[2] + held.dy]); continue; } if (g && t < g.t + g.ms) { const u = Math.max(0, (t - g.t) / g.ms), e = 1 - (1 - u) ** 3; late.push([q, g.x + (q[1] - g.x) * e, g.y + (q[2] - g.y) * e]); continue; } const j = shaky && shaky.cards.includes(q[0]) ? Math.sin((t - shaky.t) / 22) * .06 : 0; put(q, q[1] + j, q[2]); }
       const m = G.hint && G.hint.m; if (m) { const [a, b, k] = m, from = L.filter(q => q[3] === a), one = from[from.length - (a < CELL ? k : 1)]; ring(c, one[1], one[2], from[from.length - 1][2] - one[2] + CH, '#ffc24a'); const e = L.filter(q => q[3] === b).pop(); if (b === HOME) ring(c, homeX(suitOf(one[0])), 0, CH, '#fff'); else if (b >= CELL) ring(c, x0(b - CELL), 0, CH, '#fff'); else ring(c, x0(b), e ? e[2] : TOP, CH, '#fff'); }
-      for (const [q, x, y] of late) put(q, x, y);
+      for (const [q, x, y] of late) put(q, x, y); const u = kb.held; if (u) { const A = L.filter(q => q[3] === u.a), one = A[A.length - u.k]; ring(c, one[1], one[2], A[A.length - 1][2] - one[2] + CH, '#7fd0ff'); }
     });
     G.el.firstChild.style.borderRadius = 0; const run = () => { cancelAnimationFrame(raf); const step = () => { const t = now(); glide = glide.filter(g => t < g.t + g.ms); if (shaky && t > shaky.t + 260) shaky = null; paint(); if (G.alive() && (glide.length || shaky)) raf = requestAnimationFrame(step); }; step(); };
     const note = t => { G.say = t; const el = document.getElementById('note'); if (el && !el.querySelector('button')) el.textContent = t; }, nope = (cards, t) => { if (!ZOG.still()) shaky = { cards, t: now() }; G.hint = null; if (t) { G.draw(); G.say = t; note(t); } run(); };
@@ -146,6 +147,18 @@ ZOG.add({
     /** Where a tapped card goes: packed away first, then anywhere it fits, an empty column, and last a loose spot. */
     const choose = (a, k) => { const s = G.s, L = [[a, HOME, 1]]; L.push(...range(8).filter(b => s.t[b].length).sort((x, y) => tail(p, s, y) - tail(p, s, x)).map(b => [a, b, k])); if (a >= CELL || k < s.t[a].length) L.push(...range(8).filter(b => !s.t[b].length).map(b => [a, b, k])); if (a < CELL && k === 1) L.push(...s.c.map((_, i) => [a, CELL + i, 1])); return L.find(m => (m[1] !== HOME || k === 1) && legal(p, s, m)); };
     pad.firstChild.onclick = () => G.commit(s => { for (let go = true; go;) { go = false; for (const a of [...range(8), ...range(p.cells).map(i => CELL + i)]) if (legal(p, s, [a, HOME, 1])) { apply(p, s, [a, HOME, 1]); go = true; } } });
+    const kb = ZOG.piles(G, {
+      piles: () => {
+        const s = G.s, L = layout(s), col = a => { const A = L.filter(q => q[3] === a), n = A.length, C = s.t[a].slice().reverse(); return { id: a, first: !a, max: n ? tail(p, s, a) : 0, say: `Column ${a + 1}: ${n ? C.map(say).join(', then ') : 'empty'}.`, box: k => n ? [x0(a), A[n - Math.min(k, n)][2], 1, A[n - 1][2] - A[n - Math.min(k, n)][2] + CH] : [x0(a), TOP, 1, CH] }; };
+        return [...range(p.cells).map(i => ({ id: CELL + i, max: s.c[i] >= 0 ? 1 : 0, say: s.c[i] >= 0 ? `Loose spot ${i + 1}: ${say(s.c[i])}.` : `Loose spot ${i + 1}: free.`, box: () => [x0(i), 0, 1, CH] })), { id: HOME, max: 0, say: `Packed away: ${s.f.map((n, u) => `${n} ${SUITS[u]}`).join(', ')}.`, box: () => [homeX(0), 0, homeX(3) + 1 - homeX(0), CH] }, ...range(8).map(col)];
+      },
+      put(a, b, k) {
+        if (legal(p, G.s, [a, b, k])) return go([a, b, k]); const s = G.s, C = a < CELL ? s.t[a].slice(-k) : [s.c[a - CELL]], c = C[0], up = c => say(c).replace('the', 'The');
+        nope(C, b === HOME ? k > 1 ? 'Pack them away one at a time.' : `${up(c)} can't be packed yet. ${s.f[suitOf(c)] ? `The next one there is ${say(suitOf(c) * 13 + s.f[suitOf(c)])}` : 'Its ace goes first'}.` : b >= CELL ? s.c[b - CELL] >= 0 ? 'That loose spot is taken.' : 'A loose spot holds one card only.' : k > room(p, s, b) ? `You can only move ${room(p, s, b)} at once right now. Free up a loose spot.` : `${up(c)} doesn't go on ${say(top(s.t[b]))}.`);
+      },
+      best(a, k) { const m = choose(a, k); if (m) go(m); else nope(a < CELL ? G.s.t[a].slice(-k) : [G.s.c[a - CELL]], 'There\'s no place for that yet.'); },
+      name: (a, k) => { if (a >= CELL) return say(G.s.c[a - CELL]); const A = G.s.t[a], c = say(A[A.length - k]); return k > 1 ? `${k} cards, from ${c} down to ${say(top(A))}` : c; }
+    });
     /** Nothing is in the way any more: every column already runs downward. */
     const easy = s => s.t.every(A => A.every((c, i) => !i || rank(c) <= rank(A[i - 1]))) && s.f.some(v => v < 13);
     return {
@@ -155,6 +168,7 @@ ZOG.add({
         if (spots.size && !ZOG.still() && !held) { for (const q of L) { const o = spots.get(q[0]); if (o && Math.hypot(o[0] - q[1], o[1] - q[2]) > .02) glide.push({ c: q[0], x: o[0], y: o[1], t, ms: 190 }); } } spots = new Map(L.map(q => [q[0], [q[1], q[2]]]));
         const show = !G.won && easy(s); if ((pad.style.display === 'none') === show) pad.style.display = show ? '' : 'none'; run();
       },
+      spots: () => kb.spots(), key: k => kb.key(k),
       tap(x, y) { const q = hit(x, y); if (!q || q[3] >= HOME) return; const k = q[4], a = q[3]; if (a < CELL && k > tail(p, G.s, a)) return nope(cardsAt(q), 'Those cards don\'t hang together, so they can\'t move at once.'); const m = choose(a, k); if (m) go(m); else nope(cardsAt(q), k > room(p, G.s, -1) ? `You can only move ${room(p, G.s, -1)} at once right now. Free up a loose spot.` : ''); },
       drag(x, y, ax, ay, first) { if (first) { const q = hit(ax, ay); if (!q || q[3] >= HOME) return false; if (q[3] < CELL && q[4] > tail(p, G.s, q[3])) { nope(cardsAt(q)); return false; } G.hint = null; held = { a: q[3], k: q[4], cards: cardsAt(q), x: q[1], y: q[2], dx: 0, dy: 0 }; } if (!held) return false; held.dx = x - ax; held.dy = y - ay; if (!raf || !glide.length) paint(); return true; },
       drop() {

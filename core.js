@@ -131,6 +131,27 @@ var ZOG = (function () {
     const top = Math.max(goal || 0, 1, ...L.map(q => q[1])), tall = v => Math.round(62 * v / top);
     return `<div class="cols" role="img" aria-label="${title}: ${L.map(q => `${q[0]}, ${q[1]}`).join('; ')}"><p>${title}</p><div>${goal ? `<s style="bottom:${tall(goal) + 18}px"><span>${goal}${unit}</span></s>` : ''}${L.map(([n, v]) => `<i><b>${v}</b><u style="height:${tall(v)}px"></u><em>${n}</em></i>`).join('')}</div></div>`;
   }
+  /** Card tables without a mouse: arrows go from pile to pile, Enter picks cards up and puts them down, and up and down take more or fewer of them.
+     piles() lists { id, max, box(k), say, go }: how many cards can be picked up there, the frame [x, y, w, h] around the last k of them, and go() for a pile that does something else, like a deck.
+     put(a, b, k) moves them or says why it can't, best(a, k) does what a tap does, and name(a, k) says which cards they are. The game's status has to show G.say. */
+  function piles(G, { piles, put, best, name }) {
+    let has = null, many = {}, n = 0; const heard = t => { document.getElementById('heard').textContent = t; }, fresh = () => { if (n !== G.hist.length) { n = G.hist.length; has = null; many = {}; } if (!G.say || !G.keys()) has = null; }, size = q => has ? has.a === q.id ? has.k : 1 : Math.max(1, Math.min(q.max, many[q.id] || q.max));
+    const hold = () => { G.say = `You're holding ${name(has.a, has.k)}. Go to another pile and press Enter, or press Enter again for the best place.`; G.draw(); };
+    const use = q => {
+      fresh(); if (q.go) { has = null; return q.go(); } if (!has) { if (!q.max) return; has = { a: q.id, k: size(q) }; G.hint = null; hold(); return; }
+      const { a, k } = has; has = null; G.say = ''; if (a === q.id) best(a, k); else put(a, q.id, k); G.draw();
+    };
+    return {
+      /** The cards that are picked up, as { a: which pile, k: how many }. */
+      get held() { fresh(); return has; },
+      spots() { fresh(); return piles().map(q => { const [x, y, w, h] = q.box(size(q)); return { id: q.id, x, y, w, h, say: q.say, first: q.first, go: () => use(q) }; }); },
+      key(k) {
+        fresh(); if (k === 'Backspace' && has) { G.say = ''; G.draw(); return true; } const up = /^(ArrowUp|w)$/i.test(k); if (!up && !/^(ArrowDown|s)$/i.test(k) || !G.keys()) return false;
+        const q = piles().find(q => q.id === G.at()); if (!q || q.go || q.max < 2 || has && has.a !== q.id) return false; const to = size(q) + (up ? 1 : -1); if (to < 1 || to > q.max) return false;
+        if (has) { has.k = to; hold(); } else { many[q.id] = to; heard(name(q.id, to)); G.draw(); } return true;
+      }
+    };
+  }
   /** Hints for games where you can get stuck. solve(p, s) lists moves that win from s, or gives null; play(p, s, move) makes one. Ways already found are remembered. */
   function guide(solve, play, start) {
     const memo = new WeakMap(), put = (s, q) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, JSON.parse(JSON.stringify(q))); };
@@ -355,6 +376,6 @@ var ZOG = (function () {
       d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go('learn', i + 1); }); box.append(d);
     }
   });
-  return { columns, lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { columns, piles, lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;
