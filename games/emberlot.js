@@ -302,28 +302,38 @@ function names(p, us) {
   return t === 'lot' ? `the ${list} lots` : `${t === 'row' ? 'rows' : 'columns'} ${list}`;
 }
 const L4 = Engine.LEVELS;
+/* Lessons: what each one teaches, its lots and where the fires go (row by row), what to say, and a spot that's lit from the start. */
+const LESSONS = [
+  ['No touching, even at the corners', '0001021122312333', '1302', () => "One fire is already lit. Fires never touch, not even at the corners, so the dotted spots around it are out. So is the rest of its row and column. That leaves one spot in the second row."  , 1],
+  ['Only one spot left', '0000012203222032444344443', '30241', p => `The ${lot(p, 1)[0]} lot is a single spot, so its fire has to go there. Then see which row, column or lot has only one spot left.`],
+  ['A lot that sits in one column', '1000012000222243342434444', '20314', p => `Wherever the fire of the ${lot(p, 1)[0]} lot goes, it's in the first column. So the other lots can't have theirs in that column: rule those spots out.`]
+];
+const LEARN = ZOG.lessons(LESSONS.map(q => q[0]));
+const lesson = num => { const i = (num - 1) % LESSONS.length, [, reg, cols, , lit] = LESSONS[i]; return { n: cols.length, reg: [...reg].map(Number), cols: [...cols].map(Number), tier: 1, lesson: i, ...(lit === undefined ? {} : { lit }) }; };
 
 ZOG.add({
   id: 'emberlot', name: 'Emberlot', kind: 'Campfire logic',
-  keys: 'Arrow keys pick a square, and Enter or Space changes it.',
+  keys: 'Arrow keys pick a square, and Enter or Space changes it. F, or Shift and Enter, lights a fire there right away.',
   goal: 'One campfire for every row, column and colored lot. Fires never touch.',
   theme: { bg: '#141b22', rise: '#1f2a33', line: '#33424d', text: '#ece6d8', dim: '#9fb0b8', hot: '#ff9a3d', ink: '#10161b' },
   art: `<rect width="120" height="90" fill="#141b22"/><g><path fill="#3f9c93" d="M15 0h30v30H15zM45 0h30v30H45zM75 30h30v30H75z"/><path fill="#365591" d="M75 0h30v30H75zM105 0h15v90h-15z"/><path fill="#dba93b" d="M0 0h15v60H0zM15 30h30v30H15z"/><path fill="#b5553a" d="M45 30h30v60H45zM75 60h30v30H75z"/><path fill="#7b4a88" d="M0 60h45v30H0z"/></g><path d="M15 0v30M75 0v30h30v60M105 0v30M15 30h60M45 30v60M0 60h45M75 30v30h30" stroke="#10161b" stroke-width="2.5" fill="none"/><g transform="translate(46.5 1.5) scale(.84)">${FIRE}</g><g transform="translate(16.5 31.5) scale(.84)">${FIRE}</g><g transform="translate(76.5 61.5) scale(.84)">${FIRE}</g>`,
-  levels: Object.fromEntries(Object.entries(L4).map(([k, v]) => [k, { name: v.name, info: `${v.n} × ${v.n}${v.info ? ', ' + v.info : ''}` }])),
-  options: [{ key: 'dim', label: 'Dot ruled-out spots', def: true }],
+  levels: Object.fromEntries(Object.entries(L4).map(([k, v]) => [k, { name: v.name, info: `${v.n} × ${v.n}${v.info ? ', ' + v.info : ''}` }]).concat([['daily', ZOG.daily('Daily lot')], ['learn', LEARN.level]])),
+  options: [{ key: 'dots', label: 'Dots around a fire', def: '', list: [['', 'Fewer on Easy'], ['near', 'Only the spots that touch it'], ['all', 'Every spot it rules out'], ['no', 'None']] }],
+  log: LEARN.log, page: LEARN.page,
   rules: ['Light one campfire in every row, every column and every colored lot.', "Fires can't touch each other, not even at the corners.",
     'Tap a spot once to rule it out, again to light a fire, and a third time to empty it.', 'Drag across spots to rule out several at once.',
     'Every board has exactly one solution, and you never need to guess.', 'Only Impossible boards need you to light a fire in your head and see where it leads.'],
   /** Expert used to need what-ifs. Those boards are Impossible now, so everything done on them moves there. */
-  adopt(R) {
+  adopt(R, db) {
+    if (db.opt['emberlot.dim'] === false && db.opt['emberlot.dots'] === undefined) db.opt['emberlot.dots'] = 'no'; delete db.opt['emberlot.dim'];
     const b = R.boards.expert; if (!b) { delete R.games.expert; return; } if (b.tier !== 4 || R.boards.impossible) return;
     for (const k of ['num', 'best', 'games', 'boards']) if (R[k].expert !== undefined) { R[k].impossible = R[k].expert; delete R[k].expert; }
   },
   seed: Engine.seedFor,
-  make: (r, lv) => Engine.attempt(r, lv),
-  start: p => Array(p.n * p.n).fill(0), // 0 empty, 1 ruled out, 2 fire
+  make: (r, lv, breathe, num) => lv === 'learn' ? lesson(num) : Engine.attempt(r, lv === 'daily' ? ZOG.dayLevel(num) : lv),
+  start: p => Array(p.n * p.n).fill(0).map((v, c) => c === p.lit ? 2 : 0), // 0 empty, 1 ruled out, 2 fire
   won: (p, s) => s.filter(v => v === 2).length === p.n && !clashes(p, s).size,
-  status: (p, s) => clashes(p, s).size ? 'Those fires clash.' : `${s.filter(v => v === 2).length} of ${p.n} fires lit`,
+  status: (p, s) => clashes(p, s).size ? 'Those fires clash.' : p.lesson !== undefined ? LESSONS[p.lesson][3](p) : `${s.filter(v => v === 2).length} of ${p.n} fires lit`,
   hint(p, st) {
     const g = geo(p), isFire = c => p.cols[Math.floor(c / p.n)] === c % p.n, cellsOf = us => us.flatMap(u => u.cells);
     const wrong = st.findIndex((v, c) => v === 2 && !isFire(c)), miss = st.findIndex((v, c) => v === 1 && isFire(c));
@@ -378,10 +388,11 @@ ZOG.add({
     return {
       w: n, h: n, cursor: () => ({ cols: n, rows: n }),
       draw() {
-        const st = G.s, bad = clashes(p, st), out = new Set(), h = G.hint, dim = G.opt('dim');
-        if (dim) st.forEach((v, c) => {
+        const st = G.s, bad = clashes(p, st), out = new Set(), h = G.hint, dots = p.lesson === 0 ? 'near' : G.opt('dots') || (n < 7 ? 'near' : 'all'), next = (c, d) => Math.max(Math.abs(Math.floor(c / n) - Math.floor(d / n)), Math.abs(c % n - d % n)) < 2;
+        if (dots !== 'no') st.forEach((v, c) => {
           if (v !== 2) return;
           g.sees[c].forEach(d => {
+            if (dots === 'near' && !next(c, d)) return;
             // Dots spread outward from the fire that was just lit.
             if (!out.has(d) && !cells[d].classList.contains('out')) {
               const far = Math.max(Math.abs(Math.floor(c / n) - Math.floor(d / n)), Math.abs(c % n - d % n));
@@ -400,6 +411,7 @@ ZOG.add({
         });
       },
       tap(x, y) { const c = at(x, y); if (c >= 0) G.commit(s => { s[c] = (s[c] + 1) % 3; }); },
+      altKey: 'f', alt(x, y) { const c = at(x, y); if (c >= 0) G.commit(s => { s[c] = s[c] === 2 ? 0 : 2; }); },
       drag(x, y, x0, y0, first) {
         const c = at(x, y), c0 = at(x0, y0);
         if (c < 0 || (first && c === c0)) return !first;

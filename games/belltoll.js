@@ -8,7 +8,7 @@ const LV = {
   hard:   { bells: 7, rounds: [4, -4, 5, -4, 6, -5], pace: .7, lives: 4 },
   expert: { bells: 9, rounds: [5, -4, 6, -5, 6, -6], pace: .65, lives: 4 }
 };
-const ENDLESS = 'endless', LEAD = .6, REST = 1, OOPS = 1.5, ROWS = { 4: [2, 2], 6: [2, 2, 2], 7: [2, 3, 2], 9: [3, 3, 3] };
+const ENDLESS = 'endless', LEAD = .6, REST = 1.5, SLOW = 1.6, OOPS = 1.5, ROWS = { 4: [2, 2], 6: [2, 2, 2], 7: [2, 3, 2], 9: [3, 3, 3] };
 function tune(r, bells, len) { const a = []; while (a.length < len) { const b = int(r, bells); if (b !== a[a.length - 1] && !(a.length > 2 && b === a[a.length - 2] && a[a.length - 1] === a[a.length - 3])) a.push(b); } return a; }
 const climb = i => i % 2 ? -(2 + Math.floor((i + 1) / 2)) : 3 + Math.floor(i / 2); // 3, 3 back, 4, 4 back...
 const roundOf = (p, i) => { if (!p.endless) return p.rounds[Math.min(i, p.rounds.length - 1)]; const n = climb(i); return { seq: tune(rng(p.seed + i * 7919), p.bells, Math.abs(n)), back: n < 0 }; };
@@ -37,7 +37,7 @@ async function make(r, level) {
 }
 
 /* Sound: a struck bell is a few tones that fade at different speeds. */
-const TONES = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66], Bell = {
+const NOTES = ['G', 'A', 'C', 'D', 'E', 'G', 'A', 'C', 'D'], TONES = [392, 440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66], Bell = {
   ctx: null, wake() { try { const C = window.AudioContext || window.webkitAudioContext; if (C && !this.ctx) this.ctx = new C(); if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); } catch (e) { /* no sound here */ } },
   ring(f, long = 1.3, parts = [[1, .2], [2, .11], [2.76, .06], [5.4, .025]]) {
     const c = this.ctx; if (!c || ZOG.quiet()) return; const now = c.currentTime;
@@ -54,8 +54,8 @@ ZOG.add({
   theme: { bg: '#a9d6f5', rise: '#d6edfc', line: '#79b2da', text: '#10304a', dim: '#345872', hot: '#b93a0c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8cc4ec"/><path d="M22 90V30L60 4l38 26v60z" fill="#8a94a3"/><path d="M14 34L60 2l46 32z" fill="#5a4a68"/><path d="M32 90V52a28 28 0 0 1 56 0v38z" fill="#2c3a52"/><circle cx="60" cy="58" r="21" fill="#fff3a0"/><g transform="translate(60 60) scale(17)">${BELL('#e8b90f')}</g><g transform="translate(41 82) scale(9)">${BELL('#e0483e')}</g><g transform="translate(79 82) scale(9)">${BELL('#2f7de0')}</g>`,
   keys: 'Number keys ring the bells.',
-  rules: ['The bells ring one at a time. Watch and listen.', 'When the sign says <b>Your turn</b>, tap the bells in the same order.', 'When the sign says <b>Backwards</b>, start with the last bell you heard and work back to the first.', 'A wrong bell costs you one of the small bells at the bottom, then you\'ll hear the same tune again.', 'There\'s no rush once it\'s your turn.', '<b>Long Toll</b> never ends. Tunes keep getting longer until your three small bells are gone.', 'Tip: hear the tune in groups of two or three, or trace the shape it makes.', 'You can play with the sound off, since each bell also lights up.'],
-  options: [{ key: 'sound', label: 'Bell sounds', def: true }],
+  rules: ['The bells ring one at a time. Watch and listen.', 'When the sign says <b>Your turn</b>, tap the bells in the same order.', 'When the sign says <b>Backwards</b>, start with the last bell you heard and work back to the first.', 'A wrong bell costs you one of the small bells at the bottom, then you\'ll hear the same tune again.', 'There\'s no rush once it\'s your turn.', '<b>Long Toll</b> never ends. Tunes keep getting longer until your three small bells are gone.', 'Tip: hear the tune in groups of two or three, or trace the shape it makes.', 'After each tune, a line shows the shape it made. It starts at the ring and ends at the arrow.', '<b>Slower tunes</b> leaves more time between the bells, and <b>Note names</b> writes the name of its note on every bell.', 'You can play with the sound off, since each bell also lights up.'],
+  options: [{ key: 'sound', label: 'Bell sounds', def: true }, { key: 'slow', label: 'Slower tunes', def: false }, { key: 'names', label: 'Note names', def: false }],
   levels: { easy: { name: 'Easy', info: '4 bells, up to 5 in a tune' }, medium: { name: 'Medium', info: '6 bells, one tune backwards' }, hard: { name: 'Hard', info: '7 bells, half backwards' }, expert: { name: 'Expert', info: '9 bells, long tunes' }, [ENDLESS]: { name: 'Long Toll', info: 'Endless, 3 mistakes', best: n => `best: ${n} bells` } },
   make, start, won: (p, s) => p.endless ? s.lit <= 0 : s.lit > 0 && s.i >= p.rounds.length, clock: (p, s) => p.endless ? `Tune ${s.i + 1}` : `${Math.min(p.rounds.length, s.i + 1)} of ${p.rounds.length}`,
   lost: (p, s) => !p.endless && s.lit <= 0 && `That was your last small bell, on tune ${s.i + 1} of ${p.rounds.length}. The next one was the bell that's lit.`,
@@ -66,10 +66,17 @@ ZOG.add({
     return s.ph === 'play' ? q.back ? `Listen to ${n} bells. You'll play them backwards.` : `Listen to ${n} bells.` : s.ph === 'turn' ? q.back ? 'Now backwards. Start with the last bell.' : 'Your turn. Start with the first bell.' : s.ph === 'rest' ? 'That\'s it!' : 'It was the lit one. Listen again.';
   },
   view(G) {
-    const { p, el } = G, at = spots(p.bells), still = matchMedia('(prefers-reduced-motion:reduce)').matches; let q = null, on = -1, of = null, heard = -1, mine = -1, glow = 0, shown = '';
-    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M.1 2.3L5 .1 9.9 2.3z" fill="#5a4a68"/><path d="M.6 2.3H9.4V${H}H.6z" fill="#8a94a3"/><path d="M1 10.1V3.9Q1 2.7 5 2.7T9 3.9V10.1z" fill="#2c3a52"/>${at.map(([x, y, k], i) => `<g class="bell" transform="translate(${x} ${y}) scale(${k})"><circle r="1.05" fill="none"/><g>${BELL(COLORS[i])}</g></g>`).join('')}<g class="sign"></g><g class="pips"></g><g class="lives"></g><g class="veil"></g></svg>`;
-    const $ = c => el.querySelector(c), bells = [...el.querySelectorAll('.bell')], sign = $('.sign'), pips = $('.pips'), lives = $('.lives'), veil = $('.veil');
-    const load = () => { if (G.s === of && G.s.i === on) return; of = G.s; on = G.s.i; q = roundOf(p, on); heard = -1; mine = -1; shown = ''; };
+    const { el } = G, p = G.opt('slow') ? { ...G.p, pace: G.p.pace * SLOW } : G.p, at = spots(p.bells), still = matchMedia('(prefers-reduced-motion:reduce)').matches; let q = null, on = -1, of = null, heard = -1, mine = -1, glow = 0, shown = '', keys = ZOG.mouse();
+    el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><path d="M.1 2.3L5 .1 9.9 2.3z" fill="#5a4a68"/><path d="M.6 2.3H9.4V${H}H.6z" fill="#8a94a3"/><path d="M1 10.1V3.9Q1 2.7 5 2.7T9 3.9V10.1z" fill="#2c3a52"/>${at.map(([x, y, k], i) => `<g class="bell" transform="translate(${x} ${y}) scale(${k})"><circle r="1.05" fill="none"/><g>${BELL(COLORS[i])}</g></g>`).join('')}<g class="shape"></g><g class="tags"></g><g class="sign"></g><g class="pips"></g><g class="lives"></g><g class="veil"></g></svg>`;
+    const $ = c => el.querySelector(c), bells = [...el.querySelectorAll('.bell')], sign = $('.sign'), pips = $('.pips'), lives = $('.lives'), veil = $('.veil'), shape = $('.shape'), tags = $('.tags'), names = G.opt('names');
+    /* What's written on the bells: the note, and the key that rings it once there's a keyboard in play. */
+    const label = () => { tags.innerHTML = at.map(([x, y, k], i) => (names ? `<text x="${x}" y="${(y + k * .4).toFixed(2)}" font-size="${(k * .62).toFixed(2)}" font-weight="800" text-anchor="middle" fill="#fff" stroke="#10304a" stroke-width=".13" paint-order="stroke">${NOTES[p.bells - 1 - i]}</text>` : '') + (keys ? `<circle cx="${(x - k * .82).toFixed(2)}" cy="${(y - k * .5).toFixed(2)}" r=".34" fill="#10304a" stroke="#fff" stroke-width=".06"/><text x="${(x - k * .82).toFixed(2)}" y="${(y - k * .5 + .17).toFixed(2)}" font-size=".48" font-weight="700" text-anchor="middle" fill="#fff">${i + 1}</text>` : '')).join(''); }; label();
+    /** The tune as a line from bell to bell, a little bent so that ways there and back stay apart. */
+    const trail = () => {
+      const P = q.seq.map(b => at[b]), k = p.bells > 6 ? .36 : .44; let d = ''; P.forEach(([x, y], i) => { if (!i) { d = `M${x.toFixed(2)} ${y.toFixed(2)}`; return; } const [a, b] = P[i - 1], l = Math.hypot(x - a, y - b), nx = (b - y) / l * .55, ny = (x - a) / l * .55, end = i === P.length - 1 ? 1 - .3 / l : 1; d += `Q${((a + x) / 2 + nx).toFixed(2)} ${((b + y) / 2 + ny).toFixed(2)} ${(a + (x - a) * end).toFixed(2)} ${(b + (y - b) * end).toFixed(2)}`; });
+      const [x, y] = P[P.length - 1], [a, b] = P[P.length - 2], l = Math.hypot(x - a, y - b), t = Math.atan2(y - (a === undefined ? 0 : (b + y) / 2 + (x - a) / l * .55), x - ((a + x) / 2 + (b - y) / l * .55)) * 180 / Math.PI, line = (w, col) => `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" pathLength="1"${still ? '' : ' class="drawn"'}/>`;
+      return line(.34, '#10304a') + line(.18, '#fff3a0') + `<circle cx="${P[0][0]}" cy="${P[0][1]}" r="${k}" fill="none" stroke="#10304a" stroke-width=".28"/><circle cx="${P[0][0]}" cy="${P[0][1]}" r="${k}" fill="none" stroke="#fff3a0" stroke-width=".15"/><path transform="translate(${x} ${y}) rotate(${t.toFixed(1)})" d="M.12 0L-.5-.42V.42z" fill="#fff3a0" stroke="#10304a" stroke-width=".1" stroke-linejoin="round"/>`;
+    };    const load = () => { if (G.s === of && G.s.i === on) return; of = G.s; on = G.s.i; q = roundOf(p, on); heard = -1; mine = -1; shown = ''; };
     function sound(b) { if (G.opt('sound')) Bell.ring(TONES[p.bells - 1 - b]); if (!still && bells[b].lastChild.animate) bells[b].lastChild.animate([{ transform: 'none' }, { transform: 'rotate(16deg)' }, { transform: 'rotate(-13deg)' }, { transform: 'rotate(6deg)' }, { transform: 'none' }], 420); }
     function look() {
       load(); const s = G.s, n = note(p, q, s), ringing = run.going && n >= 0 && n < q.seq.length && s.t - LEAD - n * p.pace < p.pace * .66 ? q.seq[n] : -1, lit = s.ph === 'oops' || s.lit <= 0 ? next(q, s) : glow > 0 ? mine : ringing;
@@ -79,6 +86,7 @@ ZOG.add({
       sign.innerHTML = `<rect x="2.1" y=".9" width="5.8" height="1.25" rx=".3" fill="${hot ? '#b93a0c' : '#fff'}"/><text x="5" y="1.8" font-size=".82" font-weight="800" text-anchor="middle" fill="${hot ? '#fff' : '#10304a'}">${text}</text>`;
       const len = q.seq.length, w = Math.min(.75, 8 / len); pips.innerHTML = range(len).map(i => { const full = s.ph === 'rest' || G.won && s.lit > 0 || (q.back ? i >= len - s.at : i < s.at); return `<circle cx="${(5 + (i - (len - 1) / 2) * w).toFixed(2)}" cy="10.7" r="${(w * .34).toFixed(2)}" fill="${full ? '#fff3a0' : '#5d6878'}"/>`; }).join('');
       lives.innerHTML = range(p.lives).map(i => `<g transform="translate(${5 + (i - (p.lives - 1) / 2) * 1.05} 11.85) scale(.46)" ${i < s.lit ? '' : 'opacity=".35"'}>${BELL(i < s.lit ? '#ffcf33' : '#10304a')}</g>`).join('');
+      const draws = s.ph === 'rest' || G.won && s.lit > 0; if (!draws) shape.innerHTML = ''; else if (!shape.firstChild) shape.innerHTML = trail();
       veil.innerHTML = run.going || G.won || s.ph === 'turn' ? '' : ZOG.veil(W, 4.8, s.i || s.lit < p.lives ? 'Tap to go on' : 'Tap to start', q.back ? 'Backwards' : `${len} bells`, '#10304a', '#fff', '#d6edfc');
     }
     function step(dt) {
@@ -95,7 +103,7 @@ ZOG.add({
     }
     return { w: W, h: H, step, draw() { shown = ''; look(); }, q: () => q, at, ring,
       tap(x, y) { let best = -1, d = 2.6; at.forEach(([a, b], i) => { const e = (a - x) * (a - x) + (b - y) * (b - y); if (e < d) { d = e; best = i; } }); ring(best); },
-      key(k) { if (k >= '1' && k <= String(p.bells)) { ring(+k - 1); return true; } if (k !== ' ' && k !== 'Enter' || run.going) return false; begin(); return true; } };
+      key(k) { if (k >= '1' && k <= String(p.bells)) { if (!keys) { keys = true; label(); } ring(+k - 1); return true; } if (k !== ' ' && k !== 'Enter' || run.going) return false; begin(); return true; } };
   }
 });
 ZOG.get('belltoll').parts = { tune, climb, roundOf, next, press, tick, done, LV, ROWS };

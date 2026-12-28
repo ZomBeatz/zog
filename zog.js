@@ -197,7 +197,7 @@ async function brag(D, P) {
   $('bragged').textContent = await copied(text) ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.';
 }
 /** A daily puzzle's result as text: how it went, but not the answer. */
-const share = (g, p, s, good) => [`ZOG ${g.name}, ${DATE(p.num, { month: 'long', day: 'numeric' })}`, g.share(p, s, good), 'zog.zombeatzmedia.com'].join('\n');
+const share = (g, p, s, good, secs, hints) => [`ZOG ${g.name}, ${DATE(p.num, { month: 'long', day: 'numeric' })}`, g.share ? g.share(p, s, good, secs) : good ? `✅ Solved in ${time(secs)}${hints ? `, with ${ZOG.many(hints, 'hint')}` : ' without hints'}` : '❌ Not solved', 'zog.zombeatzmedia.com'].join('\n');
 const pass1 = async (b, text) => { b.textContent = await copied(text) ? 'Copied!' : 'It couldn\'t be copied'; };
 /** Put some text where it can be pasted. Says whether that worked. */
 async function copied(text) {
@@ -810,12 +810,12 @@ function finish(good) {
   if (g.levels[lv].daily) { const D = R.days = R.days || {}, was = D[num]; D[num] = good ? Math.min(was > 0 ? was : Infinity, Math.max(1, G.secs)) : was || -1; if (was < 0) D[num] = was; }
   if (good && g.stats) { const q = (R.sum = R.sum || {})[lv] = (R.sum || {})[lv] || [0, 0]; q[0]++; q[1] += G.secs; }
   if (mark) { const S = R.got = R.got || {}, T = S[lv] = S[lv] || {}; T[num] = Math.max(T[num] || 0, mark[0]); }
-  if (g.log) g.log(R, { lv, p, s, good, fresh: fresh1, hints, secs: G.secs, num }); if (g.levels[lv].daily && g.share) R.share = [num, share(g, p, s, good)];
+  if (g.log) g.log(R, { lv, p, s, good, fresh: fresh1, hints, secs: G.secs, num }); if (g.levels[lv].daily) R.share = [num, share(g, p, s, good, G.secs, hints)];
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   const aside = g.aside && g.aside(p, s, good, R); G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
   $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily && g.share) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
   if (aside) $('note').querySelector('.row').insertAdjacentHTML('beforebegin', `<div class="aside">${aside}</div>`); // a quieter word under the result
-  const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { if (more.show) return card(...more.show); more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
+  const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { if (more.act) return more.act(b); if (more.show) return card(...more.show); more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
   if (g.levels[lv].track) { const over = num >= g.levels[lv].last; $('next').textContent = over ? 'All done' : 'Next lesson'; $('next').onclick = () => over ? history.back() : onto(g, lv, num + 1); warm(g); return; }
   $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (again ? num !== numOf(g, lv) : to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
   warm(g);
@@ -905,7 +905,7 @@ const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arca
 /** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
 const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k) || cursorKey(k); };
 /* Grid games without keys of their own get a square picked with the arrow keys. view.cursor() says where the grid sits, in board units: cols, rows, its corner x and y,
-   the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it.
+   the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it. view.alt(x, y) is the other thing to do there, with Shift and Enter or with the letter in view.altKey.
    A grid whose rows aren't all alike also has row(j), which gives the cols and x of row j. */
 let K = null; const lane = (c, j) => c.row ? { ...c, ...c.row(j) } : c, side = (c, i) => (c.x || 0) + i * (c.cw || 1);
 /** One row up or down. In a row that starts somewhere else, that's the square nearest to the one you came from. */
@@ -913,8 +913,8 @@ function climb(c, d) { K.j = Math.min(K.j, c.rows - 1); const a = lane(c, K.j), 
 function cursorKey(k) {
   const v = G.view, c = v.cursor && v.cursor(), d = DIRS[k]; if (!c || !c.cols || !c.rows) return false;
   if (d) { if (!K || K.G !== G) K = { G, i: 0, j: 0 }; else if (d[1]) climb(c, d[1]); else { const n = lane(c, K.j = Math.min(K.j, c.rows - 1)).cols; K.i = (Math.min(K.i, n - 1) + d[0] + n) % n; } }
-  else if (!K || K.G !== G || !(k === 'Enter' || k === ' ' || /^x$/i.test(k) && v.hold)) return false;
-  else { K.j = Math.min(K.j, c.rows - 1); const q = lane(c, K.j), cw = c.cw || 1, ch = c.ch || 1, x = side(q, K.i = Math.min(K.i, q.cols - 1)) + (c.gw || cw) / 2, y = (c.y || 0) + K.j * ch + (c.gh || ch) / 2; if (/^x$/i.test(k)) v.hold(x, y); else if (v.tap) v.tap(x, y); }
+  else if (!K || K.G !== G || !(k === 'Enter' || k === ' ' || /^x$/i.test(k) && v.hold || v.alt && (k === 'alt' || k.toLowerCase() === v.altKey))) return false;
+  else { K.j = Math.min(K.j, c.rows - 1); const q = lane(c, K.j), cw = c.cw || 1, ch = c.ch || 1, x = side(q, K.i = Math.min(K.i, q.cols - 1)) + (c.gw || cw) / 2, y = (c.y || 0) + K.j * ch + (c.gh || ch) / 2; if (v.alt && (k === 'alt' || k.toLowerCase() === v.altKey)) v.alt(x, y); else if (/^x$/i.test(k)) v.hold(x, y); else if (v.tap) v.tap(x, y); }
   aim(); return true;
 }
 /** Draws the square that the arrow keys picked, over the board. */
@@ -934,6 +934,7 @@ document.onkeydown = e => {
   if (e.key === '/' && !$('hub').hidden) { e.preventDefault(); return seek(true); }
   if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()], on = document.activeElement, button = on && on !== document.body && on.closest('button,a,summary');
   if (button && (k === 'Enter' || k === ' ' || k === 'Tab') || k === 'Tab' && e.shiftKey) return; // Tab goes from button to button as always. Only on the board itself a game can use it to pick the next piece, and Shift and Tab gets out of there
+  if (!G.won && e.shiftKey && G.view.alt && (k === 'Enter' || k === ' ') && cursorKey('alt')) return e.preventDefault();
   if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
 };
 document.addEventListener('keyup', e => { const like = LIKE[(e.key || '').toLowerCase()]; if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); });

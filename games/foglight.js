@@ -4,6 +4,7 @@ const { shuffle, range } = ZOG;
 /* tier = how it can be worked out. 1: a post or a dark spot has only one way left. 2: also spots where a lamp would leave a post or a dark spot without a way, which you can see right there. 3: also following what a lamp would lead to, a few steps on. Only Expert asks for that: up to Hard nobody ever has to try something out.
    looks = how many spots of the second sort it takes, at least and at most */
 const LV = {
+  tiny:   { w: 5, h: 5, walls: .22, keep: .8, tier: [1, 1] },
   easy:   { w: 7, h: 7, walls: .24, keep: .75, tier: [1, 1] },
   medium: { w: 8, h: 9, walls: .23, keep: .3, tier: [2, 2], looks: [1, 3] },
   hard:   { w: 9, h: 10, walls: .22, keep: 0, tier: [2, 2], looks: [5, 99] },
@@ -69,8 +70,18 @@ function grade(p, max) {
   return L.open.every(c => isLit(L, s, c)) && broken(p, L, s) < 0 ? { t, s, n } : null;
 }
 
-async function make(r, level, breathe) {
-  const { w, h, walls, keep, tier, looks } = LV[level], N = w * h, wall = Array(N).fill(OPEN);
+/* Lessons: what each one teaches, how wide the board is, the board (# = a post without a number) and what to say. */
+const LESSONS = [
+  ['A post that needs every side', 4, '.#....#..4....3.', 'A post with a 4 touches four lamps, and this one has just four open sides. So all four of them get a lamp. The 3 at the edge works the same way.'],
+  ['A post with a 0', 4, '0.....2..2.....0', 'No lamp may sit beside a 0. So how can the spots next to it get their light? Look along the edge for the one place left.'],
+  ['A dark spot that one lamp can reach', 5, '..#..0........1..2..', "The 0 in the second row keeps lamps away from its sides. So for the top left corner, there's only one spot left that can light it."],
+  ["Where a lamp can't go", 4, '.#....1..#....2.', "Try a lamp in your head. If it would leave a post without enough sides, it can't be there. Mark a spot like that as empty by tapping it twice."]
+];
+const LEARN = ZOG.lessons(LESSONS.map(q => q[0]));
+function lesson(num) { const i = (num - 1) % LESSONS.length, [, w, t] = LESSONS[i], p = { w, h: t.length / w, wall: [...t].map(c => c === '.' ? OPEN : c === '#' ? BLANK : +c) }, g = grade(p, 2); return { ...p, sol: g.s.map(v => v === 1 ? 1 : 0), tier: g.t, lesson: i }; }
+async function make(r, level, breathe, num) {
+  if (level === 'learn') return lesson(num);
+  if (level === 'daily') level = ZOG.dayLevel(num); const { w, h, walls, keep, tier, looks } = LV[level], N = w * h, wall = Array(N).fill(OPEN);
   // Posts are placed in opposite pairs so the harbor looks balanced.
   let left = Math.round(N * walls);
   for (const c of shuffle(r, range(N))) { if (left <= 0) break; if (wall[c] === OPEN) { wall[c] = BLANK; left--; if (wall[N - 1 - c] === OPEN) { wall[N - 1 - c] = BLANK; left--; } } }
@@ -103,8 +114,12 @@ ZOG.add({
   theme: { bg: '#c3ced9', rise: '#dbe3ea', line: '#98a8b7', text: '#1d2733', dim: '#455464', hot: '#9c5300', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8b9cae"/><path d="M0 34h120v26H0zM46 0h28v90H46z" fill="#ffe489"/><path d="M0 0h16v30H0zM104 64h16v26h-16z" fill="#a4b3c2"/><g fill="#26313f"><rect x="16" y="4" width="27" height="27" rx="4"/><rect x="77" y="63" width="27" height="27" rx="4"/></g><g font-family="Roboto,system-ui,sans-serif" font-size="19" font-weight="800" text-anchor="middle" fill="#ffe489"><text x="29.5" y="24.5">2</text><text x="90.5" y="83.5">1</text></g><g transform="translate(60 47) scale(46)">${LAMP}</g>`,
   rules: ["Put out lamps until every open square is lit.", "A lamp shines up, down, left and right until a post blocks it.", "No lamp may shine on another lamp.", "A number on a post is how many lamps sit right beside it. Diagonals don't count.", "Up to Hard you never have to guess. When no spot is certain, look for one where a lamp can't go: it would leave a post short, or a dark spot with nothing left to light it."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}${{ medium: ', with fewer numbers to go by', hard: ', and it takes some working out', expert: ', and you have to think a few steps ahead' }[k] || ''}` }])),
-  options: [],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, k === 'tiny' ? { name: 'Starter', info: '5 × 5, to learn how it works', little: true } : { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}${{ medium: ', with fewer numbers to go by', hard: ', and it takes some working out', expert: ', and you have to think a few steps ahead' }[k] || ''}` }]).concat([['daily', ZOG.daily('Daily harbor')], ['learn', LEARN.level]])),
+  options: [], log: LEARN.log, page: LEARN.page,
+  print(p) {
+    const { w, h } = p, grid = (size, key) => `<svg viewBox="-.03 -.03 ${w + .06} ${h + .06}" width="${w * size}" height="${h * size}">${p.wall.map((v, c) => { const x = c % w, y = Math.floor(c / w); return `<rect x="${x}" y="${y}" width="1" height="1" fill="${v === OPEN ? '#fff' : '#222'}" stroke="#000" stroke-width=".03"/>${v >= 0 && v < BLANK ? `<text x="${x + .5}" y="${y + .71}" font-family="Roboto,Arial,sans-serif" font-size=".6" font-weight="700" text-anchor="middle" fill="#fff">${v}</text>` : key && p.sol[c] ? `<circle cx="${x + .5}" cy="${y + .5}" r=".3" fill="#000"/>` : ''}`; }).join('')}</svg>`;
+    return `<h1>Foglight</h1><p class="who"><span>Draw a circle for each lamp until every white square is lit.</span><span>Name: ______________________</span></p>${grid(Math.min(56, 620 / w, 660 / h))}<p>A lamp shines up, down, left and right until a dark post blocks it. No lamp may shine on another one. A number says how many lamps sit right beside that post.</p><div class="key2">Answers${grid(Math.min(190 / w, 18), true)}</div><p class="foot">Made with ZOG, zog.zombeatzmedia.com</p>`;
+  },
   make,
   /** Boards that were made ahead when Hard still took some trying out, and haven't been started, make way for new ones. */
   adopt(R) { const p = (R.boards || {}).hard; if (p && p.tier > 2 && !(R.games || {}).hard) delete R.boards.hard; },
@@ -114,7 +129,7 @@ ZOG.add({
     const L = layout(p), dark = L.open.filter(c => !isLit(L, s, c)).length;
     if (glare(L, s).size) return 'Two lamps shine on each other.';
     if (p.wall.some((v, c) => v >= 0 && v < BLANK && count(p, L, s, c)[0] > v)) return 'A post has too many lamps.';
-    if (!dark) return 'All lit, but a numbered post needs more lamps.';
+    if (p.lesson !== undefined && dark) return LESSONS[p.lesson][3]; if (!dark) return 'All lit, but a numbered post needs more lamps.';
     return s.some(v => v === 1) ? `${dark} ${dark === 1 ? 'spot' : 'spots'} still dark` : 'Tap once for a lamp, twice to mark a spot as empty.';
   },
   hint(p, st) {

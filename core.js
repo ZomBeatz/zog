@@ -341,6 +341,15 @@ var ZOG = (function () {
   const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
   function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = L.tag !== undefined ? L.tag : n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
-  return { tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  /** Short lessons on boards of their own. names = what each one teaches. A game puts level in its levels as `learn`, and its log and page call the ones here. p.lesson counts from 0. */
+  const lessons = names => ({
+    level: { name: 'Lesson', info: 'One trick at a time', track: true, off: true, last: names.length, called: n => `Lesson ${n}: ${names[(n - 1) % names.length]}` },
+    log(R, { lv, num, good }) { if (lv === 'learn' && good) (R.learned = R.learned || {})[(num - 1) % names.length] = 1; },
+    page(R, box, { go }) {
+      const had = R.learned || {}, n = Object.keys(had).length, d = document.createElement('details'); d.className = 'ways track'; d.innerHTML = `<summary>Learn the tricks<small>${n ? `${n} of ${names.length}` : `${names.length} short lessons`}</small></summary>${names.map((t, i) => `<button><i>${i + 1}</i>${t}${had[i] ? '<svg viewBox="0 0 20 20" role="img" aria-label="Done"><path d="M3 10.5l5 5L17.5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}`;
+      d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go('learn', i + 1); }); box.append(d);
+    }
+  });
+  return { lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

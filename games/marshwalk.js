@@ -2,6 +2,7 @@
 {
 const { int, pick, range } = ZOG;
 const LV = {
+  tiny:   { w: 5, h: 5, k: 6, tier: [1, 1], single: true }, // no double walks yet
   easy:   { w: 6, h: 7, k: 11, tier: [1, 1] },
   medium: { w: 7, h: 9, k: 17, tier: [2, 2] },
   hard:   { w: 8, h: 10, k: 23, tier: [3, 3], full: true },
@@ -99,9 +100,9 @@ function crowded(r, { w, h, k, tier, deep = 0 }) {
   }
   return null;
 }
-function make(r, level) {
-  if (LV[level].full) return crowded(r, LV[level]);
-  const { w, h, k, tier } = LV[level], grid = Array(w * h).fill(0), huts = [], D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+function make(r, level, breathe, num) {
+  if (level === 'daily') level = ZOG.dayLevel(num); if (LV[level].full) return crowded(r, LV[level]);
+  const { w, h, tier, single } = LV[level], k = LV[level].k - (single ? int(r, 2) : 0), grid = Array(w * h).fill(0), huts = [], D = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const add = (x, y) => { huts.push([x, y, 0]); grid[y * w + x] = huts.length; };
   const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
   add(int(r, w), int(r, h));
@@ -109,7 +110,7 @@ function make(r, level) {
     const i = int(r, huts.length), [x, y] = huts[i], [dx, dy] = pick(r, D), far = 2 + int(r, 4);
     let a = x, b = y, len = 0;
     while (len < far && inside(a + dx, b + dy) && !grid[(b + dy) * w + a + dx]) { a += dx; b += dy; len++; }
-    const nx = a + dx, ny = b + dy, hit = inside(nx, ny) ? grid[ny * w + nx] : 0, n = r() < .42 ? 2 : 1;
+    const nx = a + dx, ny = b + dy, hit = inside(nx, ny) ? grid[ny * w + nx] : 0, n = r() < .42 && !single ? 2 : 1;
     if (len >= 1 && len < far && hit > 0 && r() < .5) { // reach an existing hut: adds a loop
       for (let q = 1; q <= len; q++) grid[(y + dy * q) * w + x + dx * q] = -1;
       huts[i][2] += n; huts[hit - 1][2] += n; continue;
@@ -134,12 +135,13 @@ const walk = (x0, y0, x1, y1) => { // one lane of planks
 
 ZOG.add({
   id: 'marshwalk', name: 'Marshwalk', kind: 'Village boardwalks',
-  keys: 'Arrow keys pick a square, and Enter or Space on the gap between two huts adds a boardwalk there.',
+  keys: 'Arrow keys pick a square, and Enter or Space on the gap between two huts adds a boardwalk there. Where two could cross, Enter builds the one across, and Shift and Enter the one up and down.',
   goal: 'Join every hut into one village. Each hut shows how many boardwalks reach it. Walks run straight, never cross, and at most two join the same pair.',
   theme: { bg: '#0f5f5c', rise: '#166d68', line: '#31908a', text: '#effbf0', dim: '#cdeae0', hot: '#ffcf5a', ink: '#0c3b3a' },
   art: `<rect width="120" height="90" fill="#157a74"/><path d="M8 22q5-4 10 0t10 0M70 52q5-4 10 0t10 0M40 82q5-4 10 0t10 0M94 14q5-4 10 0t10 0" fill="none" stroke="#4fb5a8" stroke-width="2" stroke-linecap="round"/><g transform="scale(26)">${walk(.9, 1.2, .9, 2.8)}${walk(.9, 1.05, 3.6, 1.05)}${walk(.9, 1.3, 3.6, 1.3)}${walk(3.6, 1.2, 3.6, 2.8)}</g><g transform="scale(30)">${hut(.78, 1, 3, '#fff3d6', '#0c3b3a')}${hut(3.12, 1, 3, '#ffcf5a', '#0c3b3a')}${hut(.78, 2.45, 1, '#ffcf5a', '#0c3b3a')}${hut(3.12, 2.45, 2, '#fff3d6', '#0c3b3a')}</g><path d="M58 90V64M63 90V58M68 90V67" stroke="#a5cf5f" stroke-width="2"/><path d="M58 66v-9M63 60V50M68 69v-8" stroke="#6b3a1e" stroke-width="4" stroke-linecap="round"/>`,
   rules: ["Join the huts with boardwalks so you can walk between any two of them.", "The number on a hut is how many boardwalks touch it.", "Boardwalks run straight across or straight up and down, and never cross.", "Two huts can share one or two boardwalks, but not more.", "Drag from one hut toward another to build. Do it again for a second boardwalk, and once more to clear them."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.k} huts${v.deep ? ', and plenty of what-ifs' : ''}` }])),
+  options: [{ key: 'left', label: 'Dots for the walks still missing', def: false }],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, v.single ? { name: 'Starter', info: '5 or 6 huts, and never two walks side by side', little: true } : { name: k[0].toUpperCase() + k.slice(1), info: `${v.k} huts${v.deep ? ', and plenty of what-ifs' : ''}` }]).concat([['daily', ZOG.daily('Daily marsh')]])),
   make,
   start: p => ({ b: layout(p).E.map(() => 0) }),
   won(p, s) { const L = layout(p); return p.huts.every((h, i) => count(L, s, i) === h[2]) && groups(p, L, k => s.b[k] > 0).length === 1; },
@@ -181,7 +183,7 @@ ZOG.add({
           const at = n === 2 ? [-.13, .13] : [0];
           o += `<g${old && old[k] !== n ? ' class="pop"' : ''}>${at.map(d => e.v ? walk(e.x0 + .5 + d, e.y0 + .5, e.x0 + .5 + d, e.y1 + .5) : walk(e.x0 + .5, e.y0 + .55 + d, e.x1 + .5, e.y0 + .55 + d)).join('')}</g>`;
         });
-        p.huts.forEach((q, i) => { const c = count(L, s, i); o += hut(q[0] + .5, q[1] + .5, q[2], c === q[2] ? '#ffcf5a' : c > q[2] ? '#c62a1c' : '#fff3d6', c > q[2] ? '#fff' : '#0c3b3a'); });
+        p.huts.forEach((q, i) => { const c = count(L, s, i); o += hut(q[0] + .5, q[1] + .5, q[2], c === q[2] ? '#ffcf5a' : c > q[2] ? '#c62a1c' : '#fff3d6', c > q[2] ? '#fff' : '#0c3b3a'); const more = q[2] - c; if (more > 0 && G.opt('left')) o += ZOG.range(more).map(d => `<circle cx="${(q[0] + .5 + (d - (more - 1) / 2) * Math.min(.13, .78 / more)).toFixed(3)}" cy="${q[1] + .885}" r="${more > 6 ? .042 : .052}" fill="#fff" stroke="#0b4644" stroke-width=".03"/>`).join(''); });
         old = s.b.slice(); g.innerHTML = o;
       },
       drag(x, y, x0, y0, first) {
@@ -192,11 +194,13 @@ ZOG.add({
         if (k !== undefined) cycle(k);
         return true;
       },
-      tap(x, y) { // tap between two huts
+      alt(x, y) { this.tap(x, y, true); },
+      tap(x, y, up) { // tap between two huts. up = rather the one that goes up and down, from the keyboard
+        const keys = !document.getElementById('kcur').hidden;
         x -= pad + .5; y -= pad + .5; let best = -1, bd = .45;
         L.E.forEach((e, k) => {
           const d = e.v ? (y > e.y0 + .4 && y < e.y1 - .4 ? Math.abs(x - e.x0) : 9) : x > e.x0 + .4 && x < e.x1 - .4 ? Math.abs(y - e.y0) : 9;
-          const score = d - (G.s.b[k] ? .3 : 0); if (d < .45 && score < bd) { bd = score; best = k; }
+          const score = d - (G.s.b[k] ? .3 : 0) - (keys && e.v === !!up ? .2 : 0); if (d < .45 && score < bd) { bd = score; best = k; }
         });
         if (best >= 0) cycle(best);
       }

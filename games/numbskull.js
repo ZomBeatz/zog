@@ -125,6 +125,7 @@ function rulers(n, v, cells, c, d) {
   while (open.length) { const L = range(n * n).filter(x => v[x] === d && open.some(e => peers[x].includes(e))).map(x => { const same = open.filter(e => peers[x].includes(e)); return [x, same, same.filter(e => e % n === x % n || Math.floor(e / n) === Math.floor(x / n))]; }).sort((a, b) => b[1].length - a[1].length || b[2].length - a[2].length); if (!L.length) break; const [x, hit, line] = L[0]; why.push(x); for (const f of [e => e % n === x % n, e => Math.floor(e / n) === Math.floor(x / n)]) { const M = line.filter(f); if (M.length) rays.push([x, M.reduce((a, b) => Math.abs(b - x) > Math.abs(a - x) ? b : a)]); } open = open.filter(e => !hit.includes(e)); }
   return { why, rays };
 }
+const LEARN = ZOG.lessons(LESSONS.map(L => L[1]));
 ZOG.add({
   id: 'numbskull', name: 'Numbskull', kind: 'Classic sudoku',
   goal: 'Regular sudoku, just the way you know it. Fill every row, column and box with the numbers 1 to 9.',
@@ -136,14 +137,10 @@ ZOG.add({
   levels: {
     tiny: { name: 'Tiny', info: '4 × 4, to learn how it works', little: true }, easy: { name: 'Easy', info: 'Lots of numbers to start with' }, medium: { name: 'Medium', info: 'Fewer numbers' }, hard: { name: 'Hard', info: 'Notes will help' }, expert: { name: 'Expert', info: 'Every trick in the book' }, nightmare: { name: 'Nightmare', info: 'Tricks the book left out' },
     quick: { name: 'Quick', info: '6 × 6, for a short break' }, picture: { name: 'Picture', info: 'The first numbers make a shape' }, daily: { name: 'Daily sudoku', daily: true, info: day => `The same for everyone. Today's is ${dayLevel(day)}` },
-    learn: { name: 'Lesson', info: 'One trick at a time', track: true, off: true, last: LESSONS.length, called: n => `Lesson ${n}: ${LESSONS[(n - 1) % LESSONS.length][1]}` }
+    learn: LEARN.level
   },
   make, start(p) { const s = start(p.n || 9); s.v = p.g.slice(); if (p.lesson > 1) s.m = S9.known(p.g).m.map((m, c) => p.g[c] ? 0 : m); return s; }, won: (p, s) => s.v.every((d, c) => d === p.v[c]),
-  log(R, { lv, num, good }) { if (lv === 'learn' && good) (R.learned = R.learned || {})[(num - 1) % LESSONS.length] = 1; },
-  page(R, box, { go }) {
-    const had = R.learned || {}, n = Object.keys(had).length, d = document.createElement('details'); d.className = 'ways track'; d.innerHTML = `<summary>Learn the tricks<small>${n ? `${n} of ${LESSONS.length}` : `${LESSONS.length} short lessons`}</small></summary>${LESSONS.map((L, i) => `<button><i>${i + 1}</i>${L[1]}${had[i] ? '<svg viewBox="0 0 20 20" role="img" aria-label="Done"><path d="M3 10.5l5 5L17.500 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'.replace('.500', '.5') : ''}</button>`).join('')}`;
-    d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go('learn', i + 1); }); box.append(d);
-  },
+  log: LEARN.log, page: LEARN.page,
   status: (p, s, G) => (G.opt('clash') || !s.v.includes(0)) && (p.n === 4 && G.opt('pics') ? repeats(4, s.v).size && 'The same picture is there twice. Every row, column and box has each one once.' : twice(p.n || 9, s)) || p.lesson !== undefined && (s.v.join() === p.g.join() ? LESSONS[p.lesson][2] : s.v.every((d, c) => !d || d === p.v[c]) && s.v.filter((d, c) => d && !p.g[c]).length < 3 && 'That\'s it! Now the rest falls into place.') || p.n === 4 && s.v.join() === p.g.join() && `Every row, column and small box gets ${G.opt('pics') ? 'each picture once' : 'the numbers 1 to 4, once each'}.` || (p.pic !== undefined && s.v.join() === p.g.join() ? `It's ${PICS[p.pic].what}! ` : '') + `${s.v.filter(Boolean).length} of ${s.v.length} cells filled. Tap a cell, then a ${p.n === 4 && G.opt('pics') ? 'picture' : 'number'}.`,
   hint(p, s, G) {
     const n = p.n || 9, pics = n === 4 && G && G.opt && G.opt('pics'), it = pics ? 'picture' : 'number', w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: `This ${it} isn't right.`, aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };
