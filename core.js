@@ -239,7 +239,7 @@ var ZOG = (function () {
     const memo = {};
     function houses(n) {
       if (memo[n]) return memo[n];
-      const bh = n === 6 ? 2 : 3, bw = 3, h = [];
+      const bh = n < 9 ? 2 : 3, bw = n === 4 ? 2 : 3, h = [];
       for (let i = 0; i < n; i++) h.push({ name: 'row ' + (i + 1), c: range(n).map(x => i * n + x) });
       for (let i = 0; i < n; i++) h.push({ name: 'column ' + (i + 1), c: range(n).map(y => y * n + i) });
       if (boxes) for (let i = 0; i < n; i++) {
@@ -285,7 +285,7 @@ var ZOG = (function () {
     function board(G, n, o) {
       const { el, pad } = G, { peers, h: HOUSES } = houses(n), [INK, PEN, LEAD, RED] = o.colors || ['#1d2b26', '#1f4fa3', '#1d2b26', '#c4160a']; let sel = -1, notes = false, held = 0, long = 0, full = null;
       el.innerHTML = `<svg viewBox="0 0 ${n} ${n}">${o.back}<g class="sel"></g>${o.lines}<g class="top"></g><g class="glow"></g></svg>`; const [under, top, glow] = ['.sel', '.top', '.glow'].map(q => el.querySelector(q));
-      pad.innerHTML = `<div class="pens">${[['u', 'Undo'], ['0', 'Erase'], ['f', 'Fill notes'], ['n', 'Notes'], ['h', 'Hint']].map(([d, t]) => `<button data-d="${d}"><svg viewBox="0 0 24 24">${PENS[d]}</svg><span>${t}</span>${d === 'n' ? '<em></em>' : d === 'h' ? '<em class="cost"></em>' : ''}</button>`).join('')}</div><div class="digits" style="grid-template-columns:repeat(${n},1fr)">${range(n).map(i => `<button class="key" data-d="${i + 1}"><b>${i + 1}</b><small></small></button>`).join('')}</div>`;
+      pad.innerHTML = `<div class="pens">${[['u', 'Undo'], ['0', 'Erase'], ['f', 'Fill notes'], ['n', 'Notes'], ['h', 'Hint']].map(([d, t]) => `<button data-d="${d}"><svg viewBox="0 0 24 24">${PENS[d]}</svg><span>${t}</span>${d === 'n' ? '<em></em>' : d === 'h' ? '<em class="cost"></em>' : ''}</button>`).join('')}</div><div class="digits" style="grid-template-columns:repeat(${n},1fr)">${range(n).map(i => `<button class="key" data-d="${i + 1}"><b>${i + 1}</b><small></small></button>`).join('')}</div>`; let faces = false;
       const count = d => G.s.v.filter(v => v === d).length, can = (s, c) => [...peers[c], ...(o.more ? o.more(c) : [])].reduce((m, e) => s.v[e] && e !== c ? m & ~(1 << (s.v[e] - 1)) : m, (1 << n) - 1), bare = s => s.v.some((d, c) => !d && !s.m[c]);
       /** Write number d in cell c, or pencil it in, or take it out if it's there already. */
       const write = (c, d) => { G.commit(s => { s.at = c; if (notes) { if (!s.v[c]) s.m[c] ^= 1 << (d - 1); } else if (s.v[c] === d) s.v[c] = 0; else o.put(s, c, d, G.opt('rub')); }); if (held && !notes && count(held) >= n) { held = 0; if (!G.won) G.draw(); } };
@@ -305,12 +305,14 @@ var ZOG = (function () {
         w: n, h: n,
         draw() {
           G.at = sel; const s = G.s, h = G.hint, bad = G.opt('clash') || !s.v.includes(0) ? o.bad(s) : new Set(), box = (c, f, a) => `<rect x="${c % n}" y="${Math.floor(c / n)}" width="1" height="1" fill="${f}" opacity="${a}"/>`; let u = '', t = o.top ? o.top(s) : ''; const show = G.won || h ? 0 : held || (sel >= 0 ? s.v[sel] : 0);
-          if (h) u += h.look.map(c => box(c, o.look || '#fff', .75)).join('') + box(h.aim, '#f0a500', .8);
+          const pics = !!o.face && o.face.on(); if (pics !== faces) { faces = pics; pad.querySelectorAll('.digits b').forEach((b, i) => { b.innerHTML = pics ? `<svg viewBox="0 0 1 1">${o.face(i + 1)}</svg>` : i + 1; }); }
+          if (h) u += h.look.map(c => box(c, o.look || '#fff', .75)).join('') + (h.rays || []).map(([a, b]) => `<path d="M${a % n + .5} ${Math.floor(a / n) + .5}L${b % n + .5} ${Math.floor(b / n) + .5}" stroke="#f0a500" stroke-width=".42" stroke-linecap="round" opacity=".38"/>`).join('') + (h.why || []).map(c => `<rect x="${c % n + .06}" y="${Math.floor(c / n) + .06}" width=".88" height=".88" rx=".44" fill="#ffc62e"/>`).join('') + (h.aim >= 0 ? box(h.aim, '#f0a500', .8) : '');
           else if (!G.won) u += (sel >= 0 && G.opt('near') ? peers[sel].map(c => box(c, '#f0a500', .13)).join('') : '') + (show && G.opt('same') ? s.v.map((d, c) => d === show && c !== sel ? box(c, '#f0a500', .4) : '').join('') : '') + (sel >= 0 ? box(sel, '#f0a500', .75) : '') + [...bad].filter(c => c !== sel).map(c => box(c, '#ff3b2a', .28)).join('');
           s.v.forEach((d, c) => {
             const x = c % n, y = Math.floor(c / n);
-            if (d) t += `<text x="${x + .53}" y="${y + (o.drop || .8)}" font-size=".62" text-anchor="middle" font-weight="${o.given.has(c) ? 800 : 500}" fill="${bad.has(c) ? RED : o.given.has(c) ? INK : PEN}">${d}</text>`;
-            else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) { const [a, b, z] = o.marks(k), on = k + 1 === show && G.opt('same'); t += `<text x="${(x + a).toFixed(2)}" y="${(y + b).toFixed(2)}" font-size="${on ? z * 1.2 : z}" text-anchor="middle" ${on ? 'font-weight="800"' : ''} fill="${on ? PEN : LEAD}">${k + 1}</text>`; }
+            if (d && pics) t += `${o.given.has(c) ? `<rect x="${x + .07}" y="${y + .07}" width=".86" height=".86" rx=".16" fill="${INK}" opacity=".13"/>` : ''}<g transform="translate(${x + .14} ${y + .14}) scale(.72)"${bad.has(c) ? ' opacity=".45"' : ''}>${o.face(d)}</g>`;
+            else if (d) t += `<text x="${x + .53}" y="${y + (o.drop || .8)}" font-size=".62" text-anchor="middle" font-weight="${o.given.has(c) ? 800 : 500}" fill="${bad.has(c) ? RED : o.given.has(c) ? INK : PEN}">${d}</text>`;
+            else if (s.m[c]) for (let k = 0; k < n; k++) if ((s.m[c] >> k) & 1) { const [a, b, z] = o.marks(k), on = k + 1 === show && G.opt('same'); t += pics ? `<g transform="translate(${(x + a - z * .55).toFixed(2)} ${(y + b - z * .85).toFixed(2)}) scale(${on ? z * 1.25 : z * 1.05})">${o.face(k + 1)}</g>` : `<text x="${(x + a).toFixed(2)}" y="${(y + b).toFixed(2)}" font-size="${on ? z * 1.2 : z}" text-anchor="middle" ${on ? 'font-weight="800"' : ''} fill="${on ? PEN : LEAD}">${k + 1}</text>`; }
           });
           under.innerHTML = u; top.innerHTML = t;
           // a row, column or box that has just been filled glows for a moment

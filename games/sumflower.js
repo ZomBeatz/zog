@@ -3,8 +3,8 @@
 const { int, pick, shuffle, range, bits } = ZOG;
 /* w, h = squares across and down, dark = share of sunflowers inside, most = longest run, clever = how often you have to work one run out exactly. At 0, comparing the numbers that the sums across and down could take is always enough. */
 const LV = {
-  tiny: { w: 4, h: 4, dark: .3, most: 3, clever: 0, top: 5 },
-  easy: { w: 4, h: 4, dark: .28, most: 3, clever: 0 }, medium: { w: 6, h: 6, dark: .33, most: 4, clever: 0 }, hard: { w: 7, h: 8, dark: .33, most: 5, clever: 3 }, expert: { w: 8, h: 10, dark: .31, most: 7, clever: 7 }, master: { w: 9, h: 12, dark: .29, most: 9, clever: 12 }
+  tiny: { sizes: [[4, 4], [5, 4], [4, 5]], most: 3, clever: 0, top: 5 },
+  easy: { sizes: [[4, 4], [4, 4], [5, 4], [4, 5]], w: 4, h: 4, dark: .28, most: 3, clever: 0 }, medium: { w: 6, h: 6, dark: .33, most: 4, clever: 0 }, hard: { w: 7, h: 8, dark: .33, most: 5, clever: 3 }, expert: { w: 8, h: 10, dark: .31, most: 7, clever: 7 }, master: { w: 9, h: 12, dark: .29, most: 9, clever: 12 }
 };
 /* The daily garden gets harder through the week, starting on Sunday. */
 const WEEK = ['easy', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'], dayLevel = day => WEEK[(day + 4) % 7];
@@ -24,6 +24,14 @@ function shape(r, L) {
   for (let i = 0; i < N / 2; i++) if (r() < L.dark) g[i] = g[N - 1 - i] = 0; let now = cost(); const end = N * 14;
   for (let t = 0; t < end; t++) { const i = int(r, N), j = N - 1 - i; g[i] ^= 1; if (j !== i) g[j] ^= 1; const q = cost(); if (q <= now || r() < Math.exp((now - q) / (1.6 * (1 - t / end) + .01))) now = q; else { g[i] ^= 1; if (j !== i) g[j] ^= 1; } if (now < 1.3 && t > end / 3) break; }
   return now < 1.9 ? g : null;
+}
+/** A little garden, in any shape at all: scatter some sunflowers, dig out squares that ended up alone, and keep it if it hangs together and fills its corner of the field. */
+function patch(r, { sizes, most }) {
+  for (let k = 0; k < 500; k++) {
+    const [w, h] = pick(r, sizes), g = range(w * h).map(() => r() < .22 ? 0 : 1); let R, one; while ((one = (R = runsOf(w, h, g)).filter(q => q.c.length < 2)).length) one.forEach(q => { g[q.c[0]] = 0; });
+    const n = g.reduce((a, b) => a + b, 0); if (n < w * h * .55 || R.some(q => q.c.length > most) || range(w).some(x => !range(h).some(y => g[y * w + x])) || range(h).some(y => !g.slice(y * w, y * w + w).includes(1))) continue;
+    const T = [g.indexOf(1)], seen = new Set(T); for (const c of T) for (const e of [c % w ? c - 1 : -1, c % w < w - 1 ? c + 1 : -1, c - w, c + w]) if (g[e] && !seen.has(e)) { seen.add(e); T.push(e); } if (T.length === n) return { w, h, g };
+  } return null;
 }
 /* ---------- Logic: S = { m: numbers each square could still hold, done: settled squares } ---------- */
 const links = new WeakMap(), linked = p => { let q = links.get(p); if (!q) { q = p.g.map(() => []); p.runs.forEach((k, i) => k.c.forEach(c => q[c].push(i))); links.set(p, q); } return q; };
@@ -66,7 +74,7 @@ function sow(r, p, v, list) {
   })({ k: 0 });
 }
 async function make(r, level, breathe, num) {
-  const L = LV[level === 'daily' ? dayLevel(num) : level], g = shape(r, L); if (!g) return null; const p = { w: L.w, h: L.h, g, runs: runsOf(L.w, L.h, g) }; if (L.top) p.top = L.top; const whites = range(g.length).filter(i => g[i]), v = g.map(() => 0), near = linked(p); if (!sow(r, p, v, whites)) return null;
+  const L = { ...LV[level === 'daily' ? dayLevel(num) : level] }; let g; if (L.sizes && !(num >= 1e6 && num < 1020850)) { const q = patch(r, L); if (!q) return null; ({ w: L.w, h: L.h, g } = q); } else g = shape(r, L); if (!g) return null; const p = { w: L.w, h: L.h, g, runs: runsOf(L.w, L.h, g) }; if (L.top) p.top = L.top; const whites = range(g.length).filter(i => g[i]), v = g.map(() => 0), near = linked(p); if (!sow(r, p, v, whites)) return null;
   const look = () => { p.runs.forEach(k => { k.t = k.c.reduce((a, c) => a + v[c], 0); }); const S = flow(p, fresh(p), L.clever); return whites.filter(c => !S.done[c]); };
   let open = look(); for (let t = 0; t < 260 && open.length; t++) { if (breathe) await breathe(); // change a few of the numbers that can't be worked out, and keep the change when that helps
     const left = new Set(open), c = pick(r, open), some = new Set([c]); for (const i of near[c]) for (const e of p.runs[i].c) if (left.has(e) ? r() < .6 : r() < .15) some.add(e); const was = v.slice(); if (!sow(r, p, v, [...some])) { was.forEach((d, i) => { v[i] = d; }); continue; }
@@ -113,7 +121,7 @@ ZOG.add({
     const whites = p.g.filter(Boolean).length, done = s.v.filter(Boolean).length, { bad, over } = check(p, s), show = G.opt('clash') || done === whites;
     if (show && bad.size) { const at = bad.has(s.at) ? s.at : [...bad][0], k = p.runs[linked(p)[at].find(i => p.runs[i].c.some(e => e !== at && s.v[e] === s.v[at]))]; return `There are two ${s.v[at]}s in the ${k.t} ${way(k)}. A sum can't use a number twice.`; }
     if (show && over.size) { const k = p.runs[[...over].find(i => p.runs[i].c.includes(s.at)) ?? [...over][0]], n = sum(s, k); return full(s, k) ? `The ${k.t} ${way(k)} adds up to ${n} right now.` : `The ${k.t} ${way(k)} is already at ${n}, with squares still to fill.`; }
-    if (G.sum >= 0) return ways(p, s, p.runs[G.sum], 8); const small = p.w * p.h <= 16;
+    if (G.sum >= 0) return ways(p, s, p.runs[G.sum], 8); const small = p.w * p.h <= 20;
     if (G.at >= 0 && !s.v[G.at] && (small || G.opt('list'))) return linked(p)[G.at].map(i => ways(p, s, p.runs[i])).join(' '); return done ? `${done} of ${whites} squares filled.` : small ? 'Tap a white square to see how its two sums can be made.' : 'Tap a white square to fill it in. Tap a sunflower to see how its sum can be made.';
   },
   hint(p, s) { const w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } }; const q = next(p, s); return { text: q.text, aim: q.c, look: q.look, label: 'Fill it in', act: s => write(p, s, q.c, q.d) }; },
