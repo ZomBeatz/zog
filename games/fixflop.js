@@ -1,30 +1,34 @@
 /* Fixflop: the freezing cottage from the ads. Pick the right tool at the right time, and enjoy what happens when you don't. */
 {
 const { int, shuffle, brag, move, shake } = ZOG;
-/* Every job: what's wrong, the tool that fixes it, what you see when it works, and what goes wrong if you do it before another job. */
+/* Every job: what's wrong, the tool that fixes it, what you see when it works, and what goes wrong if you do it before another job.
+   Every "before" has to be something you could have thought of yourself by looking at the cottage. Where people would think either way (the cat or the soup first?), both are fine.
+   In the dark nobody can work indoors. The chimney and the roof are outside. */
 const JOBS = {
-  window: { wrong: 'The window is broken.', tool: 'Boards', yes: 'Boarded up. The wind stays outside now.', first: {} },
+  window: { wrong: 'The window is broken.', tool: 'Boards', yes: 'Boarded up. The wind stays outside now.', first: { lamp: 'Ow! In the dark, the hammer found your thumb.' } },
   nest: { wrong: "There's a nest in the chimney.", tool: 'Long broom', yes: 'The nest is safely in a tree, and the chimney is clear.', first: {} },
-  pipe: { wrong: 'The pipe is leaking.', tool: 'Wrench', yes: 'One good twist and the leak stops.', first: {} },
-  roof: { wrong: "There's a hole in the roof.", tool: 'Roof patch', yes: 'No more snow in the living room.', first: { nest: 'The bird chased you back down the ladder. Deal with the nest first.' } },
-  puddle: { wrong: 'The floor is flooded.', tool: 'Mop', yes: 'Dry as a biscuit.', first: { pipe: 'You mopped it up, and the pipe filled it right back in.', roof: 'You mopped it up, and more snow fell in and melted.' } },
-  lamp: { wrong: "It's pitch dark.", tool: 'Light bulb', yes: 'Let there be light!', first: { puddle: 'ZAP! Changing a bulb in a puddle was a bad idea.' } },
-  logs: { wrong: 'The fireplace is empty.', tool: 'Logs', yes: 'The logs are stacked and ready.', first: { puddle: "The logs fell in the puddle. Wet wood won't burn." } },
-  fire: { wrong: "The fire isn't lit.", tool: 'Matches', yes: 'Whoosh! A real fire at last.', first: { logs: "There's nothing in the fireplace to burn.", window: 'The wind blew the match straight out.', nest: 'Smoke everywhere! Something is blocking the chimney.' } },
+  pipe: { wrong: 'The pipe is leaking.', tool: 'Wrench', yes: 'One good twist and the leak stops.', first: { lamp: "You can't see the pipe in the dark. You tightened the doorknob." } },
+  roof: { wrong: "There's a hole in the roof.", tool: 'Roof patch', yes: 'No more snow in the living room.', first: {} },
+  puddle: { wrong: 'The floor is flooded.', tool: 'Mop', yes: 'Dry as a biscuit.', first: { lamp: 'It was so dark that you mopped the cat.', pipe: 'You mopped it up, and the pipe filled it right back in.', roof: 'You mopped it up, and more snow fell in and melted.' } },
+  lamp: { wrong: "It's pitch dark.", tool: 'Light bulb', yes: 'Let there be light!', first: {} },
+  logs: { wrong: 'The fireplace is empty.', tool: 'Logs', yes: 'The logs are stacked and ready.', first: { lamp: 'You stacked the logs in the dark. On Grandma.', puddle: "The logs are standing in water now. Wet wood won't burn." } },
+  fire: { wrong: "The fire isn't lit.", tool: 'Matches', yes: 'Whoosh! A real fire at last.', first: { lamp: 'The match went out before you found the fireplace in the dark.', logs: "There's nothing in the fireplace to burn.", puddle: 'The logs are standing in water. They only hissed.', window: 'The wind blew the match straight out.', nest: 'Smoke everywhere! Something is blocking the chimney.' } },
   cat: { wrong: 'The cat is hungry.', tool: 'Fish', yes: 'The cat forgives everyone.', first: { lamp: 'You tripped over the cat in the dark. It ran off with your sock.' } },
-  soup: { wrong: 'Everyone is hungry.', tool: 'Soup pot', yes: 'Hot soup all round.', first: { fire: 'Cold soup. Grandma is not impressed.', cat: 'The hungry cat got to the soup first.' } },
-  cold: { wrong: 'Grandma is shivering.', tool: 'Blanket', yes: 'Grandma is as snug as a bug.', first: { window: 'The wind took the blanket for a walk.', roof: 'Snow fell on the blanket. Now it is a cold, wet blanket.' } }
+  soup: { wrong: 'Everyone is hungry.', tool: 'Soup pot', yes: 'Hot soup all round.', first: { lamp: 'In the dark, the soup went everywhere but the bowls.', fire: 'Cold soup. Grandma is not impressed.' } },
+  cold: { wrong: 'Grandma is shivering.', tool: 'Blanket', yes: 'Grandma is as snug as a bug.', first: { lamp: 'It was so dark that you tucked in the cat.', roof: 'Snow fell on the blanket. Now it is a cold, wet blanket.' } }
 };
+/** A sensible way through, for the hints: light, then what lets the weather and the water in, then warmth, then food. */
+const PLAN = ['lamp', 'nest', 'roof', 'window', 'pipe', 'puddle', 'cold', 'logs', 'fire', 'cat', 'soup'];
 const DUDS = { Fan: 'A fan. In a snowstorm. Really?', Ice: "They've got plenty of ice already.", Umbrella: "It's bad luck indoors, and no use either.", Banana: 'Somebody slipped on it.', Balloon: 'Pop. Was that the whole plan?', Sunglasses: 'Very stylish. Still freezing.', Trumpet: 'Loud. Not helpful. The cat left.', 'Rubber duck': 'It squeaked. Nothing else happened.', Cactus: 'Ouch. Why would you do that?' };
-const LV = { easy: { n: 5, duds: 3, links: 2 }, medium: { n: 7, duds: 3, links: 5 }, hard: { n: 9, duds: 5, links: 9 }, expert: { n: 10, duds: 5, links: 10 } }, LIVES = 3;
+const LV = { easy: { n: 5, duds: 3, links: 2 }, medium: { n: 7, duds: 3, links: 5 }, hard: { n: 9, duds: 5, links: 7 }, expert: { n: 10, duds: 5, links: 8 } }, LIVES = 3;
 const ID = Object.keys(JOBS), of = tool => ID.find(j => JOBS[j].tool === tool);
 /** The job that has to come before this one, if any. */
 const early = (p, s, j) => Object.keys(JOBS[j].first).find(k => p.jobs.includes(k) && !s.d.includes(k));
 const start = () => ({ d: [], x: [], bad: 0, m: '' }), won = (p, s) => s.d.length === p.jobs.length;
 function use(p, s, tool) { const j = of(tool); if (!j) { s.x.push(tool); s.bad++; s.m = DUDS[tool]; return false; } const k = early(p, s, j); if (k) { s.bad++; s.m = JOBS[j].first[k]; return false; } s.d.push(j); s.m = JOBS[j].yes; return true; }
 function make(r, level) {
-  const L = LV[level], jobs = shuffle(r, ID.slice()).slice(0, L.n), links = jobs.reduce((t, j) => t + Object.keys(JOBS[j].first).filter(k => jobs.includes(k)).length, 0);
-  if (links < L.links || jobs.includes('logs') && !jobs.includes('fire')) return null; // an empty fireplace can't have a fire in it already
+  const L = LV[level], jobs = shuffle(r, ID.slice()).slice(0, L.n), links = jobs.reduce((t, j) => t + Object.keys(JOBS[j].first).filter(k => k !== 'lamp' && jobs.includes(k)).length, 0); // the dark doesn't count, or the hard ones would all be dark
+  if (links < L.links || !jobs.includes('fire') && Object.keys(JOBS.fire.first).some(k => k !== 'lamp' && jobs.includes(k))) return null; // with a flood, a nest or a broken window, there can't be a fire burning already
   return { jobs, tools: shuffle(r, [...jobs.map(j => JOBS[j].tool), ...shuffle(r, Object.keys(DUDS)).slice(0, L.duds)]) };
 }
 
@@ -73,13 +77,13 @@ ZOG.add({
   goal: "Grandma's cottage is freezing, and the ad always picks the wrong tool. Can you fix everything in an order that makes sense?",
   theme: { bg: '#24395f', rise: '#34507f', line: '#5674ab', text: '#f2f7ff', dim: '#bccdea', hot: '#ffb52e', ink: '#1a2745' },
   art: `<g transform="translate(-14 -2) scale(14.8)">${room(j => ['window', 'fire', 'cold', 'soup'].includes(j))}</g>`,
-  rules: ['Tap a tool to use it. Each real problem has one tool that fixes it.', 'The order matters. Mopping is no use while the pipe still leaks, and a match won\'t stay lit in the wind.', 'Some of the tools are no help at all.', 'Three wrong picks and it\'s over, just like in the ad. The difference is that you can try again.', 'Look closely at the cottage. Everything that\'s wrong is in the picture.'],
+  rules: ['Tap a tool to use it. Each real problem has one tool that fixes it.', 'The order matters, and common sense gets you there. If it\'s dark, light comes first, because nobody can work indoors in the dark. The chimney and the roof are outside.', 'Mopping is no use while the pipe still leaks, and a match won\'t stay lit in the wind.', 'When two things don\'t get in each other\'s way, either one can go first.', 'Some of the tools are no help at all.', 'Three wrong picks and it\'s over, just like in the ad. The difference is that you can try again.', 'Look closely at the cottage. Everything that\'s wrong is in the picture.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.n} problems, ${v.n + v.duds} tools` }])),
   make, start, won, rate: (p, s) => [Math.max(1, 3 - s.bad), 'Not one wrong pick gets you all three stars.'],
   extra: (p, s) => (s.bad ? `${ZOG.many(s.bad, 'wrong pick')}. ` : 'Not one wrong pick! ') + brag(p),
   lost: (p, s) => s.bad >= LIVES && !won(p, s) && `${s.m} That's three wrong picks, which is exactly how the ad ends.`,
   status: (p, s) => s.m ? `${s.m}${won(p, s) ? '' : ` ${p.jobs.length - s.d.length} to go.`}` : `${p.jobs.length} things are wrong here. What would you fix first?`,
-  hint(p, s) { const j = p.jobs.find(j => !s.d.includes(j) && !early(p, s, j)); return { tool: JOBS[j].tool, label: 'Use it', text: `${JOBS[j].wrong} Nothing stops you fixing that now, so use the ${JOBS[j].tool.toLowerCase()}.`, act: s => { use(p, s, JOBS[j].tool); } }; },
+  hint(p, s) { const j = PLAN.find(j => p.jobs.includes(j) && !s.d.includes(j) && !early(p, s, j)), next = p.jobs.filter(k => !s.d.includes(k) && JOBS[k].first[j]).length; return { tool: JOBS[j].tool, label: 'Use it', text: `${JOBS[j].wrong} Nothing gets in the way of fixing that now${next ? `, and ${next === 1 ? 'another job has' : `${next} other jobs have`} to wait for it` : ''}. Use the ${JOBS[j].tool.toLowerCase()}.`, act: s => { use(p, s, JOBS[j].tool); } }; },
   view(G) {
     const { p, el } = G, n = p.tools.length, per = n > 12 ? 5 : 4, rows = Math.ceil(n / per), cw = 10 / per, ch = 1.95, top = 7.15, H = top + rows * ch; let old = null;
     el.innerHTML = `<svg viewBox="0 0 10 ${H}"><g class="room"></g><g class="lives"></g><g class="tools"></g></svg>`; const $ = c => el.querySelector(c), cell = i => [(i % per + .5) * cw, top + (Math.floor(i / per) + .5) * ch];
@@ -96,5 +100,5 @@ ZOG.add({
     };
   }
 });
-ZOG.get('fixflop').parts = { use, early, JOBS, DUDS, of };
+ZOG.get('fixflop').parts = { use, early, JOBS, DUDS, of, PLAN };
 }
