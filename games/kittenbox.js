@@ -5,7 +5,7 @@ const { int, pick, shuffle, range } = ZOG, TEN = 10;
    For the games with only so many boxes: boxes = how many there are, slack = how far under the best known packing the goal is. */
 const LV = {
   easy: { w: 4, h: 5, most: 4, big: .25, clever: [0, 0] }, medium: { w: 6, h: 6, most: 4, big: .35, clever: [0, 2] }, hard: { w: 7, h: 8, most: 5, big: .45, clever: [3, 99] }, expert: { w: 8, h: 10, most: 6, big: .55, clever: [8, 99] }, master: { w: 9, h: 12, most: 8, big: .65, clever: [16, 99] },
-  fmedium: { w: 6, h: 6, boxes: 5, slack: .2 }, fhard: { w: 7, h: 8, boxes: 7, slack: .07 }, fexpert: { w: 8, h: 10, boxes: 9, slack: 0 }
+  fmedium: { w: 6, h: 6, boxes: 5, slack: .1 }, fhard: { w: 7, h: 8, boxes: 7, slack: .05 }, fexpert: { w: 8, h: 10, boxes: 9, slack: 0 }
 };
 /** Every box that adds up to ten, once for each group of kittens: [left, top, right, bottom, kittens], drawn as tight as it goes. gaps = whether empty spots may be inside. */
 function boxes(w, h, g) {
@@ -111,7 +111,7 @@ ZOG.add({
         if (p.max) pad.firstChild.innerHTML = range(p.max).map(i => `<g transform="translate(${i * 1.2 + .1} .1)" ${i < n ? 'opacity=".5"' : ''}>${crate(0, 0, 1, .85)}${i < n ? `<text x=".5" y=".66" font-size=".55" text-anchor="middle" fill="#fff" ${T}>${s.b[i][4]}</text>` : ''}</g>`).join(''); paint();
       },
       drag(x, y, x0, y0, first) { if (first) { tug = true; from = cell(x0, y0); G.hint = null; msg = ''; G.draw(); } const c = cell(x, y); if (!to || c[0] !== to[0] || c[1] !== to[1]) { to = c; paint(); } return true; },
-      drop() { tug = false; shut(); }, tap(x, y) { cur = null; mark(cell(x, y)); },
+      drop() { tug = false; if (from && to && from[0] === to[0] && from[1] === to[1]) { const c = from; from = to = null; return mark(c); } shut(); }, tap(x, y) { cur = null; mark(cell(x, y)); },
       key(k) { if (/^Arrow/.test(k)) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k]; cur = cur ? [(cur[0] + dx + W) % W, (cur[1] + dy + H) % H] : [0, 0]; if (from) to = cur; paint(); return true; } if ((k === 'Enter' || k === ' ') && cur) { mark(cur); return true; } return false; }
     };
   }
