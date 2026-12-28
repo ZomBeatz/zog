@@ -94,6 +94,24 @@ function think(p, s, deep, slip, r) {
 /** Play on from here with no helpers. Returns the slides it took to win, or 0. */
 function playout(p, s, deep, most) { const q = JSON.parse(JSON.stringify(s)); while (!won(p, q)) { if (q.k >= most) return 0; const d = think(p, q, deep, 0)[1]; if (d < 0) return 0; turn(p, q, d); } return q.k; }
 
+/** What a slide would do, as the most useful thing about it. Returns { say(past), score }: the words for it, and how much it counts. */
+function because(p, s, d) {
+  const m = slide(s.c, s.a, d, p.w, p.h); if (!m) return null; const hits = m.hits.map(e => m.c[e]), freed = range(s.a.length).filter(i => s.a[i] && !m.a[i]).map(i => worthOf(s.c[i])), q = copy(s), out = []; settle(p, q, m, out); const of = k => out.filter(o => o[0] === k), n = k => ['', 'one', 'two', 'three', 'four', 'five', 'six'][k] || k, the = L => list(L.map(v => 'the ' + v)), an = v => (v === 8 ? 'an ' : 'a ') + v;
+  const O = of('order').map(o => worthOf(o[3])), M = of('mold').length, H = of('hit').reduce((a, o) => a + o[2], 0), K = of('rock').length, big = Math.max(0, ...hits), score = O.reduce((a, v) => a + 6 + Math.log2(v) * 6, 0) + M * 9 + freed.length * 26 + (H ? 6 + H / p.boss.hp * 70 : 0) + K * 2 + hits.reduce((a, v) => a + v, 0);
+  const is = (now, then) => ({ say: past => past ? then : now, score }), join = (...L) => is(list(L.filter(Boolean).map(t => t[0])), list(L.filter(Boolean).map(t => t[1])));
+  if (O.length || M || H || freed.length) return join(O.length && [`makes ${the(O)} for your orders`, `made ${the(O)} for your orders`], freed.length && [`frees ${the(freed)} from the amber`, `freed ${the(freed)} from the amber`], M && [`scrubs ${n(M)} moldy ${M === 1 ? 'spot' : 'spots'}`, `scrubbed ${n(M)} moldy ${M === 1 ? 'spot' : 'spots'}`], H && [`hits the Gloop for ${H}`, `hit the Gloop for ${H}`]);
+  if (K) return join([`cracks ${n(K)} ${K === 1 ? 'rock' : 'rocks'}`, `cracked ${n(K)} ${K === 1 ? 'rock' : 'rocks'}`]);
+  if (big) { const more = hits.length > 1 ? `${n(hits.length)} pairs at once, up to ${an(worthOf(big))}` : ''; return more ? is(`merges ${more}`, `merged ${more}`) : is(`turns two ${worthOf(big - 1)}s into ${an(worthOf(big))}`, `turned two ${worthOf(big - 1)}s into ${an(worthOf(big))}`); }
+  let pair = 0; for (const e of [0, 1, 2, 3]) { const z = slide(q.c, q.a, e, p.w, p.h); if (z) for (const i of z.hits) pair = Math.max(pair, z.c[i] - 1); } if (pair) return is(`lines up your two ${worthOf(pair)}s, so they can merge next`, `lined up two ${worthOf(pair)}s`);
+  const t = top(q), corner = [0, p.w - 1, q.c.length - p.w, q.c.length - 1].some(i => q.c[i] === t); return corner && t > 2 ? is(`keeps your ${worthOf(t)} in the corner, out of the way`, `kept the ${worthOf(t)} in the corner`) : is('keeps the most room', 'kept the most room');
+}
+/** Keep the slide that did the most, and the one that lost the most ground next to the best one there was. */
+function remember(p, s, d) {
+  const V = [0, 1, 2, 3].map(e => { const m = slide(s.c, s.a, e, p.w, p.h); if (!m) return -1e9; const q = copy(s); settle(p, q, m, []); return won(p, q) ? 1e6 : value(p, q); }), e = V.indexOf(Math.max(...V)), b = because(p, s, d), lost = V[e] - V[d]; return { best: b && b.score > 3 && (!s.best || b.score > s.best[0]) ? [+b.score.toFixed(1), s.k + 1, d, b.say(true)] : s.best, miss: lost > 9 && lost < 1e5 && (!s.miss || lost > s.miss[0]) && because(p, s, e).score > 5 ? [+lost.toFixed(1), s.k + 1, d, e, because(p, s, e).say(true)] : s.miss };
+}
+/** Every merge of a slide, written as a sum. */
+const sums = (p, s, d) => { const m = slide(s.c, s.a, d, p.w, p.h); return m ? m.hits.map(e => worthOf(m.c[e])).sort((a, b) => b - a).map(v => `${v / 2} + ${v / 2} = ${v}`) : []; };
+
 const LANDS = ['Kitchen Sink', 'Potion Shelf', 'Moldy Cellar', 'Amber Mine', 'Rock Pool', 'Gloop Gutter'];
 const landName = c => LANDS[c % 6] + (c > 5 ? ' ' + (Math.floor(c / 6) + 1) : '');
 const NEWS = { 1: 'Swipe to tilt the dish. Two slimes with the same number ooze together and double.', 2: 'New goal: orders. When you make a slime that\'s on the list, it gets scooped up.', 3: 'New: pegs. Slimes slide up against them and stop.', 4: 'New goal: mold. Merge slimes on a moldy spot to scrub it clean.',
@@ -169,21 +187,23 @@ ZOG.add({
   keys: 'Arrow keys or WASD slide.',
   rules: ["Swipe to tilt the dish. Every slime slides as far as it will go.", "Two slimes with the same number ooze into one that's worth double. A small new slime appears after every slide.", "Each dish has a goal and a number of slides, shown above it. Every dish can be won.",
     ...[[slime(5), 'Orders', 'Make the slimes on the list. Each one is scooped up as soon as you make it.'], [moldy(0, 0, 1), 'Mold', 'Merge two slimes on a moldy spot to scrub it. Dark mold needs two scrubs.'], [slime(4) + amberOf(0, 0), 'Amber', 'A slime in amber is stuck. Slide a matching slime into it to set it free.'], [rock(0, 0), 'Rocks', 'They block the way. Merge slimes right next to one to crack it.'], [`<g transform="scale(.5)">${gloop(0, 0)}</g>`, 'The Gloop', 'Merge slimes right next to it to hurt it. A bigger merge hurts more. It spits out rocks.']].map(([a, n, t]) => `<svg viewBox="0 0 1 1" width="46" height="46" style="float:left;margin:0 12px 2px 0" aria-hidden="true">${a}</svg><div style="overflow:hidden"><b>${n}</b><br>${t}</div>`),
-    "Out of slides or jammed? Tap Undo to back up as far as you like, or Clear to start over.", "<b>The Drip</b><br>Endless dishes, with a boss every ten stages. Win for one star, finish within the slide goal for another, and use no Undo or hints for a third. New stars pay bubbles, which buy upgrades.", "<b>Helpers</b><br>Only in the Drip. Pop bursts a slime or rock, Swap trades two slimes, and Feed doubles one, which counts as a merge. They don't use up a slide.", "Quick dishes and daily trials don't use helpers or upgrades. Classic is a plain dish with no limit on slides."],
+    "Out of slides or jammed? Tap Undo to back up as far as you like, or Clear to start over.", "<b>The Drip</b><br>Endless dishes, with a boss every ten stages. Win for one star, finish within the slide goal for another, and use no Undo or hints for a third. New stars pay bubbles, which buy upgrades.", "<b>Helpers</b><br>Only in the Drip. Pop bursts a slime or rock, Swap trades two slimes, and Feed doubles one, which counts as a merge. They don't use up a slide.", "<b>Write each merge as a sum</b> shows what every slide added up, like 16 + 16 = 32. In school mode it's on.", "Quick dishes and daily trials don't use helpers or upgrades. Classic is a plain dish with no limit on slides."],
   levels: { [DRIP]: { name: 'The Drip', info: 'A long trip, with a boss every ten dishes', stages: true }, easy: { name: 'Easy', info: 'A quick dish with slides to spare' }, medium: { name: 'Medium', info: 'Trickier goals, fewer spare slides' }, hard: { name: 'Hard', info: 'Bosses, and tighter still' }, expert: { name: 'Expert', info: 'Hardly a slide to waste' }, [CLASSIC]: { name: 'Classic', info: 'A plain dish. Grow a 2048' } },
+  options: [{ key: 'sums', label: 'Write each merge as a sum', def: false, school: true }],
+  aside: (p, s) => [s.best && `<b>Your best slide</b> was number ${s.best[1]}, ${WAY[s.best[2]]}. It ${s.best[3]}.`, s.miss && `Slide ${s.miss[1]} cost you the most: going ${WAY[s.miss[3]]} would have ${s.miss[4]}.`].filter(Boolean).join(' '),
   make, start, won, clock: () => '',
   stars: (p, s) => 1 + (s.k <= p.par) + !s.help,
   land: landName, coin: BUBBLE, coins: 'bubbles', shops: ZOG.shops({ kit: KIT, wear: WEAR, coin: BUBBLE, face: i => `<svg viewBox="-.02 -.2 1.04 1.14" aria-hidden="true">${slime(6, 0, 0, i)}</svg>` }),
   extra: (p, s) => p.stage ? `Done in ${many(s.k, 'slide')}, goal ${p.par}. ${s.help ? `Undo and hints: ${s.help}.` : 'No Undo or hints.'}` : p.slides ? `Done in ${many(s.k, 'slide')}, with ${p.slides - s.k} to spare.` : `You grew the ${worthOf(p.want)} in ${many(s.k, 'slide')}!`,
-  status(p, s) {
-    const left = limit(p, s) - s.k, jam = jammed(p, s), aid = s.use.some(Boolean);
+  status(p, s, G) {
+    const told = G && G.sums && G.sums.k === s.k && G.opt('sums') ? G.sums.L : null, left = limit(p, s) - s.k, jam = jammed(p, s), aid = s.use.some(Boolean);
     if (left <= 0) return 'Out of slides. Tap Undo to back up, or Clear to start over.'; if (jam) return `The dish is jammed. ${aid ? 'Use a helper, or tap Undo to back up.' : 'Tap Undo to back up, or Clear to start over.'}`;
-    if (p.tip && s.k < 4) return p.tip; if (p.stage && !s.k) return `${goalText(p)} Star goals: ${p.par} slides, and no Undo or hints.`;
+    if (told && told.length) return `${list(told)}.${p.slides && left < 6 ? ` Only ${many(left, 'slide')} left.` : ''}`; if (p.tip && s.k < 4) return p.tip; if (p.stage && !s.k) return `${goalText(p)} Star goals: ${p.par} slides, and no Undo or hints.`;
     return p.slides && left < 6 && s.k ? `Only ${many(left, 'slide')} left. ${goalText(p)}` : p.slides ? goalText(p) : `Biggest slime: ${worthOf(top(s))}. Grow a ${worthOf(p.want)}.`;
   },
   /** A hint always leads to a win: either on from here, or from the last point where that was still possible. */
   hint(p, s, G) {
-    const most = limit(p, s), go = d => ({ text: `Slide ${WAY[d]}.${p.slides ? ' You can still win from here.' : ' It keeps the most room.'}`, d, label: `Slide ${WAY[d]}`, act: q => { turn(p, q, d); q.help++; } });
+    const most = limit(p, s), go = d => ({ text: `Slide ${WAY[d]}. It ${because(p, s, d).say()}.${p.slides ? ' You can still win from here.' : ''}`, d, label: `Slide ${WAY[d]}`, act: q => { turn(p, q, d); q.help++; } });
     if (!p.slides) { const d = think(p, s, s.c.filter(v => !v).length > 5 ? 1 : 2, 0)[1]; if (d >= 0) return go(d); }
     else if (s.k < most && playout(p, s, 1, most)) return go(think(p, s, 1, 0)[1]);
     const past = (G && G.hist || []).map(h => JSON.parse(h)); let n = past.length, step = p.slides ? 1 : 12, back = null;
@@ -199,7 +219,7 @@ ZOG.add({
     el.innerHTML = `<svg viewBox="-.08 ${-BAR - .08} ${W + .16} ${H + BAR + .16}"><g></g>${cells.map(i => `<rect x="${X(i) - .08}" y="${Y(i) - .08}" width="1.16" height="1.16" rx=".22" fill="${col[0]}"/>`).join('')}${cells.map(i => (X(i) < W - 1 && cells.includes(i + 1) ? `<path d="M${X(i) + .5} ${Y(i) - .08}h1v1.16h-1z" fill="${col[0]}"/>` : '') + (cells.includes(i + W) ? `<path d="M${X(i) - .08} ${Y(i) + .5}h1.16v1h-1.16z" fill="${col[0]}"/>` : '')).join('')}${cells.map(i => `<rect x="${X(i) + .04}" y="${Y(i) + .04}" width=".92" height=".92" rx=".16" fill="${col[1]}"/>`).join('')}<g></g><g>${cells.filter(fixed).map(i => peg(X(i), Y(i))).join('')}</g><g></g><g></g><g></g></svg>`;
     const [bar, low, , body, over, arrow] = [...el.firstChild.children].filter(e => e.tagName === 'g');
     const play = (e, frames, o) => e && e.animate && !still && e.animate(frames, o), at = i => `translate(${X(i) + .5}px,${Y(i) + .5}px)`;
-    const move = d => { if (G.s.k >= limit(p, G.s)) { play(bar, [{ transform: 'none' }, { transform: 'translate(.08px,0)' }, { transform: 'translate(-.08px,0)' }, { transform: 'none' }], 220); return; } if (!slide(G.s.c, G.s.a, d, W, H)) return; armed = first = -1; G.commit(s => { trace = turn(p, s, d); }); };
+    const move = d => { if (G.s.k >= limit(p, G.s)) { play(bar, [{ transform: 'none' }, { transform: 'translate(.08px,0)' }, { transform: 'translate(-.08px,0)' }, { transform: 'none' }], 220); return; } if (!slide(G.s.c, G.s.a, d, W, H)) return; armed = first = -1; const keep = remember(p, G.s, d); G.sums = { k: G.s.k + 1, L: sums(p, G.s, d) }; G.commit(s => { trace = turn(p, s, d); if (keep.best) s.best = keep.best; if (keep.miss) s.miss = keep.miss; }); };
     /** The strip above the dish: the goal on the left, slides left on the right. */
     function strip(s) {
       const left = limit(p, s) - s.k, mid = -BAR / 2 - .05, icon = (a, x, z = .72) => `<g transform="translate(${x} ${mid - z / 2}) scale(${z})">${a}</g>`, say = (t, x, y, z, o = '') => `<text x="${x}" y="${y}" font-size="${z}" font-weight="800" fill="#fff" ${o}>${t}</text>`, room = W - (p.slides ? .98 : 0); let a = `<rect x="-.08" y="${-BAR - .08}" width="${W + .16}" height="${BAR - .1}" rx=".2" fill="#0f373c"/>`;
@@ -268,5 +288,5 @@ ZOG.add({
     }
   }
 });
-ZOG.get('slimeslide').parts = { slide, turn, think, playout, jammed, limit, start, top, drip, settle, KIT, ROCK, PEG };
+ZOG.get('slimeslide').parts = { because, remember, sums, slide, turn, think, playout, jammed, limit, start, top, drip, settle, KIT, ROCK, PEG };
 }
