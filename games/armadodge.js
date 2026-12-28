@@ -3,10 +3,11 @@
 const { rng, int, pick, shuffle, many } = ZOG, near = (v, a, b) => Math.max(a, Math.min(b, v));
 /* A room is 10 wide and 15 high. The first two rows (home) and the last two (where you start) are grass, and safe. Everything repeats every LAP ticks, sixty to a second. */
 const W = 10, H = 15, LAP = 480, RUN = 1 / 12, ME = .27, BURR = .27, HALF = .3, OPEN = 0, WALL = 1, TAU = Math.PI * 2, BUMP = 42, HOME = 60;
-/* What burrs do. line: there and back. loop: round a rectangle. spin: round a point. beat: out from a point and back in. flow: across the room and in again on the other side. d = where in its lap it starts. */
+/* What burrs do. line: there and back. loop: round a rectangle. spin: round a point. beat: out from a point and back in. flow: across the room and in again on the other side. eight: along a figure of eight. d = where in its lap it starts. */
 function spot(f, t) {
   const u = ((t + f.d) % f.T + f.T) % f.T / f.T; if (f.k === 'line') { const v = u < .5 ? u * 2 : 2 - u * 2; return [f.x + (f.X - f.x) * v, f.y + (f.Y - f.y) * v]; }
   if (f.k === 'spin') { const a = f.a + u * TAU * f.w; return [f.x + Math.cos(a) * f.r, f.y + Math.sin(a) * f.r]; } if (f.k === 'beat') { const r = f.r + (f.R - f.r) * (.5 - .5 * Math.cos(u * TAU)), a = f.a + (f.w || 0) * u * TAU; return [f.x + Math.cos(a) * r, f.y + Math.sin(a) * r]; }
+  if (f.k === 'eight') { const a = f.w * u * TAU; return [f.x + Math.sin(2 * a) * f.r, f.y + Math.sin(a) * f.R]; }
   if (f.k === 'flow') { const v = u * 12; return [f.w > 0 ? v - 1 : 11 - v, f.y]; }
   const a = f.X - f.x, b = f.Y - f.y; let v = (f.w > 0 ? u : 1 - u) * 2 * (a + b); if (v < a) return [f.x + v, f.y]; v -= a; if (v < b) return [f.X, f.y + v]; v -= b; if (v < a) return [f.X - v, f.Y]; return [f.x, f.Y - (v - a)];
 }
@@ -47,9 +48,40 @@ const KINDS = {
   spin(r, g) { // long arms turning round
     const m = blank(), two = g > 1, w = r() < .5 ? 1 : -1, arms = [3, 4, 4, 5, 5, 4][g], T = [480, 480, 240, 240, 240, 160][g], C = two ? [[3, 5], [7, 10]] : [[5, 7.5]], len = two ? 2.5 : 4.7; C.forEach(([x, y], j) => { m.foes.push({ k: 'spin', x, y, r: 0, a: 0, w: 1, T, d: 0 }); for (let i = 0; i < arms; i++) for (let e = g > 3 ? 1 : .8; e <= len; e += .75) m.foes.push({ k: 'spin', x, y, r: e, a: i / arms * TAU + j * .4, w: j ? -w : w, T, d: 0 }); });
     const f = two ? [[3, 6.9], [7, 8.1], [1.2, 5], [8.8, 10]] : [[5, 4.6], [2.4, 7.5], [7.6, 7.5]]; m.figs = f.slice(0, [1, 2, 3, 3, 4, 4][g]); if (two) { const t = [0, 0, 240, 240, 160, 160][g]; m.foes.push(line(6.4, 3, 9.4, 3, t, 0), line(6.4, 6, 9.4, 6, t, t / 2), line(.6, 9, 3.6, 9, t, 0), line(.6, 12, 3.6, 12, t, t / 2)); } return m;
+  },
+  calm(r) { // the very first room: three slow burrs, and lots of space
+    const m = blank(), w = int(r, 2); [4.5, 7.5, 10.5].forEach((y, i) => m.foes.push(line(.6, y, 9.4, y, 480, ((i + w) % 2) * 240))); m.figs = [[w ? 2 : 8, 6]]; return m;
+  },
+  gates(r, g) { // walls with a gap in each, and somebody pacing between them
+    const m = blank(), w = [3, 3, 2, 2, 2, 2][g], T = [240, 240, 160, 160, 120, 96][g], n = [1, 1, 2, 2, 3, 3][g], side = int(r, 2), hole = [3, 7, 11].map((y, k) => { const x = (side + k) % 2 ? int(r, 3) : 10 - w - int(r, 3); block(m, 0, y, x, 1); block(m, x + w, y, 10 - w - x, 1); if (g > 1 && k < 2) m.foes.push(line(Math.max(.5, x - 1.6), y + 1.55, Math.min(9.5, x + w + 1.6), y + 1.55, g > 3 ? 120 : 160, k * 40)); return x; });
+    [5, 9].forEach((y, k) => { for (let i = 0; i < n; i++) m.foes.push(line(.6, y + (n > 1 ? .2 + i * 1.2 : .8), 9.4, y + (n > 1 ? .2 + i * 1.2 : .8), T, i * T / 2 + k * T / 4)); }); m.figs = [[hole[1] < 5 ? 9.4 : .6, 4.6], [hole[1] < 5 ? 9.4 : .6, 8.6], [hole[2] < 5 ? 9.4 : .6, 10.4], [hole[0] < 5 ? 9.4 : .6, 6.4]].slice(0, [1, 2, 2, 3, 3, 4][g]); return m;
+  },
+  cross(r, g) { // two slanting roads that meet in the middle
+    const m = blank(), n = [3, 4, 5, 7, 8, 9][g], T = [480, 480, 240, 240, 240, 240][g], more = g > 2; for (let i = 0; i < n; i++) { const d = i * T / n; m.foes.push(line(.6, 3, 9.4, 12, T, d), line(9.4, 3, .6, 12, T, d + T / n / 2)); if (more && i % 2) m.foes.push(line(5, 2.6, 5, 12.4, T, d)); }
+    m.figs = shuffle(r, [[1, 7.5], [9, 7.5], [5, 4], [5, 11]]).slice(0, [1, 2, 2, 3, 3, 4][g]); return m;
+  },
+  piano(r, g) { // columns that go up and down like the keys of a piano
+    const m = blank(), n = [4, 5, 6, 7, 8, 8][g], T = [480, 240, 240, 240, 240, 160][g], two = g > 2, three = g > 3, wave = int(r, 3); for (let i = 0; i < n; i++) { const x = .8 + i * 8.4 / (n - 1), d = wave === 0 ? i % 2 * T / 2 : wave === 1 ? i * T / n : i * T / 3; m.foes.push(line(x, 2.7, x, 12.3, T, d)); if (two) m.foes.push(line(x, 2.7, x, 12.3, T, d + T / 3)); if (three) m.foes.push(line(x, 2.7, x, 12.3, T, d + T * 2 / 3)); }
+    m.figs = [[.6, 5], [9.4, 9.5], [9.4, 4], [.6, 10.5]].slice(0, [1, 2, 2, 2, 3, 4][g]); return m;
+  },
+  squeeze(r, g) { // rows that close in the middle and open again
+    const m = blank(), n = [3, 3, 4, 5, 6, 6][g], T = [240, 240, 240, 160, 120, 96][g], gap = 9 / (n - 1), way = int(r, 2); for (let i = 0; i < n; i++) { const y = 3 + i * gap, d = way ? i * T / n : i % 2 * T / 2; for (let k = 0; k < 4; k++) m.foes.push(line(.6 - k * 1.05 - .2, y, 4.35 - k * 1.05, y, T, d), line(9.6 + k * 1.05, y, 5.65 + k * 1.05, y, T, d)); }
+    for (let i = 0; i < [1, 2, 2, 3, 3, 4][g]; i++) m.figs.push([i % 2 ? 8.6 : 1.4, 3 + (i % (n - 1) + .5) * gap]); return m;
+  },
+  round(r, g) { // rings that turn, each with a gap to slip through
+    const m = blank(), two = g > 1, T = [480, 480, 480, 240, 240, 240][g], w = r() < .5 ? 1 : -1, ring = (R, holes, wide, dir) => { const n = Math.floor(R * TAU / .72); for (let i = 0; i < n; i++) { if (range_(holes).some(h => { const c = h * n / holes, q = ((i - c) % n + n) % n; return q < wide; })) continue; m.foes.push({ k: 'spin', x: 5, y: 7.4, r: R, a: i / n * TAU, w: dir, T, d: 0 }); } };
+    ring(two ? 3.9 : 3.2, g < 4 ? 2 : 1, [7, 6, 5, 4, 4, 4][g], w); if (two) ring(2, 1, [0, 0, 5, 4, 4, 3][g], -w); if (g > 3) for (const y of [2.6, 12.3]) m.foes.push(line(.5, y, 9.5, y, 240, y > 9 ? 0 : 120)); m.figs = [[5, 7.4], [.7, 2.7], [9.3, 12.2], [9.3, 2.7]].slice(0, [1, 1, 2, 3, 3, 4][g]); return m;
+  },
+  whirls(r, g) { // lots of little whirls, and quiet spots in between
+    const m = blank(), n = [1, 2, 2, 3, 3, 4][g], T = [240, 240, 160, 240, 160, 160][g], C = [[2, 4], [5, 4], [8, 4], [3.5, 6.4], [6.5, 6.4], [2, 8.8], [5, 8.8], [8, 8.8], [3.5, 11.2], [6.5, 11.2]]; C.forEach(([x, y], j) => { const a = r() * TAU; for (let i = 0; i < n; i++) m.foes.push({ k: 'spin', x, y, r: .85, a: a + i / n * TAU, w: j % 2 ? 1 : -1, T, d: 0 }); });
+    m.figs = shuffle(r, [[.6, 6.4], [9.4, 6.4], [.6, 11.2], [9.4, 11.2], [5, 7.6]]).slice(0, [1, 2, 2, 3, 3, 4][g]); return m;
+  },
+  snake(r, g) { // a long caterpillar of burrs on a figure of eight
+    const m = blank(), two = g > 2, T = [480, 480, 480, 480, 480, 240][g], n = [10, 14, 20, 16, 14, 18][g], w = r() < .5 ? 1 : -1; for (let k = 0; k < (two ? 2 : 1); k++) for (let i = 0; i < n; i++) m.foes.push({ k: 'eight', x: 5, y: 7.5, r: 3.9, R: 4.6, w, T, d: Math.round(k * T / 2 + i * T / 480 * 9) }); if (g > 1) m.foes.push(line(.6, 7.5, 3.4, 7.5, 240, 0), line(9.4, 7.5, 6.6, 7.5, 240, 0));
+    m.figs = shuffle(r, [[5, 4.6], [5, 10.4], [.7, 7.5], [9.3, 7.5]]).slice(0, [1, 2, 2, 3, 3, 4][g]); return m;
   }
-};
-const NAMES = { sweep: 'The sweepers', zigzag: 'The zigzag', stream: 'Rush hour', loops: 'Cogs', train: 'The burr train', beat: 'Deep breaths', spin: 'Windmills' };
+}, range_ = n => Array.from({ length: n }, (_, i) => i), FIRST = ['sweep', 'zigzag', 'stream', 'loops', 'train', 'beat', 'spin'], ALL = Object.keys(KINDS).filter(k => k !== 'calm'); // FIRST = the rooms there were at first. Journeys from back then still need them
+const NAMES = { sweep: 'The sweepers', zigzag: 'The zigzag', stream: 'Rush hour', loops: 'Cogs', train: 'The burr train', beat: 'Deep breaths', spin: 'Windmills', calm: 'A quiet morning', gates: 'The gates', cross: 'The crossroads', piano: 'Piano keys', squeeze: 'The big squeeze', round: 'The merry-go-round', whirls: 'Little whirls', snake: 'The caterpillar' };
 
 /* ---------- Checking that a room can be done ---------- */
 /* Squares half a unit apart, and moments six ticks apart: in one moment you run half a unit, or stand still. */
@@ -69,23 +101,24 @@ function route(m, room) {
 }
 /* q = how hard each room is, room = how much bigger the burrs could be and it could still be done, most = how many bumps you can take */
 const LV = {
-  easy: { name: 'Easy', info: '3 gentle rooms', q: [0, 0, 1], room: .16 },
-  medium: { name: 'Medium', info: '4 rooms', q: [1, 1, 2, 2], room: .14 },
-  hard: { name: 'Hard', info: '5 rooms, quicker burrs', q: [2, 2, 3, 3, 3], room: .1 },
-  expert: { name: 'Expert', info: '5 rooms, no time to think', q: [3, 4, 4, 4, 4], room: .08 },
-  master: { name: 'Master', info: '6 rooms, barely possible', q: [4, 4, 5, 5, 5, 5], room: .05 },
+  easy: { name: 'Easy', info: '4 gentle rooms', q: [0, 0, 0, 1], room: .16, old: [0, 0, 1] },
+  medium: { name: 'Medium', info: '5 rooms', q: [1, 1, 1, 2, 2], room: .14, old: [1, 1, 2, 2] },
+  hard: { name: 'Hard', info: '6 rooms, quicker burrs', q: [2, 2, 2, 3, 3, 3], room: .1, old: [2, 2, 3, 3, 3] },
+  expert: { name: 'Expert', info: '8 rooms, no time to think', q: [3, 3, 4, 4, 4, 4, 4, 4], room: .08 },
+  master: { name: 'Master', info: '10 rooms, barely possible', q: [4, 4, 4, 5, 5, 5, 5, 5, 5, 5], room: .05 },
   endless: { name: 'Endless', info: 'Harder and harder, 5 hearts', most: 5, endless: true },
-  h1: { name: 'Medium', info: '4 rooms, 5 hearts', head: 'A set number of hearts', q: [1, 1, 2, 2], room: .14, most: 5 },
-  h2: { name: 'Hard', info: '5 rooms, 5 hearts', q: [2, 2, 3, 3, 3], room: .1, most: 5 },
-  h3: { name: 'Expert', info: '5 rooms, 3 hearts', q: [3, 4, 4, 4, 4], room: .08, most: 3 }
+  h1: { name: 'Medium', info: '5 rooms, 5 hearts', head: 'A set number of hearts', q: [1, 1, 1, 2, 2], room: .14, most: 5 },
+  h2: { name: 'Hard', info: '6 rooms, 5 hearts', q: [2, 2, 2, 3, 3, 3], room: .1, most: 5 },
+  h3: { name: 'Expert', info: '7 rooms, 4 hearts', q: [3, 3, 4, 4, 4, 4, 4], room: .08, most: 4 }
 };
 /* A room is kept as [kind, number, how hard], and built again when it's needed. */
 const built = new Map(), build = ([k, n, g]) => { const id = k + n + '|' + g; let m = built.get(id); if (!m) { if (built.size > 40) built.clear(); m = KINDS[k](rng(n), g); m.kind = k; built.set(id, m); } return m; };
 /** A room of one of those kinds that can be done with that much to spare. */
 function find(r, kinds, g, spare) { for (let i = 0; i < 80; i++) { const e = [kinds[i % kinds.length], int(r, 1e6), g]; if (route(KINDS[e[0]](rng(e[1]), g), spare)) return e; } return ['sweep', 1, 0]; }
-async function make(r, lv, breathe) { const v = LV[lv]; if (v.endless) return { endless: true, most: v.most, seed: int(r, 1e6) }; const L = shuffle(r, Object.keys(KINDS)), rooms = []; for (const g of v.q) { await breathe(); const e = find(r, L, g, v.room); L.splice(L.indexOf(e[0]), 1); rooms.push(e); } return { rooms, most: v.most }; }
+async function make(r, lv, breathe, num) { const v = LV[lv], was = num >= 1e6 && num < 1020850 && v.old; if (v.endless) return { endless: true, most: v.most, seed: int(r, 1e6), all: 1 }; const L = shuffle(r, (was ? FIRST : ALL).slice()), rooms = []; if (lv === 'easy' && num < 3) rooms.push(['calm', num, 0]); for (const g of (was || v.q).slice(rooms.length)) { // was: the daily trials until February 2027 stay what they were
+  await breathe(); const e = find(r, L, g, v.room); L.splice(L.indexOf(e[0]), 1); rooms.push(e); } return { rooms, most: v.most }; }
 /** Room i. Endless rooms are found when you get there. */
-const plans = new Map(), roomOf = (p, i) => { if (!p.endless) return build(p.rooms[Math.min(i, p.rooms.length - 1)]); const id = p.seed + '|' + i; let e = plans.get(id); if (!e) { const r = rng(p.seed + i * 7919), all = Object.keys(KINDS), k = shuffle(rng(p.seed + (i / 7 | 0)), all)[i % 7], g = Math.min(5, i < 2 ? 0 : i < 5 ? 1 : i < 9 ? 2 : i < 14 ? 3 : i < 20 ? 4 : 5); plans.set(id, e = find(r, [k], g, .16 - g * .02)); } return build(e); };
+const plans = new Map(), roomOf = (p, i) => { if (!p.endless) return build(p.rooms[Math.min(i, p.rooms.length - 1)]); const id = p.seed + '|' + i; let e = plans.get(id); if (!e) { const r = rng(p.seed + i * 7919), all = p.all ? ALL : FIRST, k = shuffle(rng(p.seed + (i / all.length | 0)), all.slice())[i % all.length], g = Math.min(5, i < 2 ? 0 : i < 5 ? 1 : i < 9 ? 2 : i < 14 ? 3 : i < 20 ? 4 : 5); plans.set(id, e = find(r, [k], g, .16 - g * .02)); } return build(e); };
 
 /* ---------- Playing ---------- */
 const start = () => ({ t: 0, i: 0, x: 5, y: H - 1.2, face: -Math.PI / 2, got: [], n: 0, out: 0, done: 0, back: 0, fx: [] });

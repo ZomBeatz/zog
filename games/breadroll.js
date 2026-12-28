@@ -34,15 +34,18 @@ const forks = (p, s, way) => { let n = 0; for (const d of way) { let k = 0; for 
 
 /* w h = size, walk = how far the loaf wanders to lay the floor, least most = moves in the shortest way, over = spare moves in the limited levels */
 const LV = {
-  easy: { name: 'Easy', info: 'Just tiles', w: 6, h: 7, walk: 22, least: 7, most: 12, tune: 40 },
-  medium: { name: 'Medium', info: 'Crackers can\'t hold a standing loaf', w: 7, h: 8, walk: 34, least: 13, most: 20, cracker: .3, tune: 90 },
-  hard: { name: 'Hard', info: 'Butter buttons move the bridges', w: 7, h: 9, walk: 42, least: 21, most: 34, cracker: .15, bridges: 1, tune: 140 },
+  easy: { name: 'Easy', info: 'Small kitchens, and a first taste of everything', w: 6, h: 7, walk: 22, least: 7, most: 12, tune: 40 },
+  medium: { name: 'Medium', info: 'Crackers that break, and butter buttons', w: 7, h: 8, walk: 34, least: 13, most: 20, cracker: .3, tune: 90 },
+  hard: { name: 'Hard', info: 'Long ways around, over bridges', w: 7, h: 9, walk: 42, least: 21, most: 34, cracker: .15, bridges: 1, tune: 140 },
   expert: { name: 'Expert', info: 'Jam lids, more bridges', w: 8, h: 10, walk: 54, least: 34, most: 60, cracker: .2, bridges: 2, jar: true, tune: 200 },
   master: { name: 'Master', info: 'A bread knife cuts the loaf in two', w: 8, h: 10, walk: 46, least: 30, most: 70, cracker: .15, bridges: 1, jar: true, knife: true, tune: 90 },
   l1: { name: 'Medium', info: 'Crackers, 2 spare moves', head: 'A set number of moves', like: 'medium', over: 2 },
   l2: { name: 'Hard', info: 'Bridges, 1 spare move', like: 'hard', over: 1 },
   l3: { name: 'Expert', info: 'Not a single spare move', like: 'expert', over: 0 }
 };
+/* What the first kitchens bring: nothing at all, then crackers, a bridge, the knife, and from then on something else every time. Medium has a bridge in every other one. */
+const TASTE = [{}, { cracker: .3, few: 2 }, { bridges: 1, walk: 26, most: 15 }, { knife: true, h: 8, walk: 26, most: 18, tune: 30 }, { cracker: .22, few: 1, bridges: 1, walk: 28, most: 16 }];
+const early = (lv, num) => lv === 'easy' ? TASTE[num < 5 ? num - 1 : 1 + (num - 1) % 4] : lv === 'medium' && num % 2 === 0 ? { bridges: 1, most: 24, tune: 110 } : {};
 /** Lays a floor by letting the loaf wander about, and then puts in whatever makes it hard. */
 function floor(r, v) {
   const p = { w: v.w, h: v.h, t: new Array(v.w * v.h).fill(GONE) }, inside = q => cells(q).every(([x, y]) => x >= 0 && y >= 0 && x < v.w && y < v.h), key = (x, y) => y * v.w + x; let q = [int(r, v.w), v.h - 1 - int(r, 2), 0], last = -1; const from = q.slice(), path = [q]; let used = 1; p.t[key(q[0], q[1])] = TILE;
@@ -72,8 +75,9 @@ async function hone(r, p, v, breathe) {
   const seen = new Set(), was = new Set([code(p, first(p))]); let edge = [first(p)]; while (edge.length) { const next = []; for (const a of edge) { for (const [x, y] of cells(a.q)) seen.add(y * p.w + x); for (let d = 0; d < 5; d++) { const e = d < 4 ? go(p, a, d) : swap(a), c = e && code(p, e); if (e && !was.has(c)) { was.add(c); next.push(e); } } } edge = next; if (was.size > 6e4) break; }
   p.t = p.t.map((t, i) => seen.has(i) || t >= BRIDGE ? t : GONE); now = rate(p); return now && now.n >= v.least && now.n <= v.most && needed(p, v, now.way) && (!v.knife || now.way.includes(4)) ? { p, ...now } : null;
 }
-async function make(r, lv, breathe) {
-  const L0 = LV[lv], v = L0.like ? LV[L0.like] : L0; let best = null; for (let i = 0; i < 300 && !best; i++) { if (i % 4 === 3) await breathe(); const p = floor(r, v), way = p && solve(p, first(p)); if (!way || steps(way) < v.least * .4 || v.knife && !way.includes(4)) continue; const q = await hone(r, p, v, breathe); if (q) best = Object.assign(q.p, { par: q.n }); }
+async function make(r, lv, breathe, num) {
+  const L0 = LV[lv], v = L0.like ? LV[L0.like] : num > 0 && num < 1e6 ? { ...L0, ...early(lv, num) } : L0; // the daily trials don't count up, so they stay as they were
+  let best = null; for (let i = 0; i < 300 && !best; i++) { if (i % 4 === 3) await breathe(); const p = floor(r, v), way = p && solve(p, first(p)); if (!way || steps(way) < v.least * .4 || v.knife && !way.includes(4)) continue; const q = await hone(r, p, v, breathe); if (q && !(v.few && q.p.t.filter(t => t === CRACKER).length < v.few)) best = Object.assign(q.p, { par: q.n }); }
   if (!best) return null; if (L0.like) best.most = best.par + L0.over; let x0 = 99, y0 = 99, x1 = 0, y1 = 0; best.t.forEach((t, i) => { if (t) { x0 = Math.min(x0, i % v.w); x1 = Math.max(x1, i % v.w); y0 = Math.min(y0, i / v.w | 0); y1 = Math.max(y1, i / v.w | 0); } }); // cut off empty edges
   const w = x1 - x0 + 1, h = y1 - y0 + 1, t = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) t.push(best.t[(y + y0) * v.w + x + x0]); const mv = q => q && [q[0] - x0, q[1] - y0, ...q.slice(2)]; return { w, h, t, from: mv(best.from), cut: mv(best.cut), cut2: mv(best.cut2), par: best.par, most: best.most };
 }
@@ -147,7 +151,7 @@ function view(G) {
     key(k) { const d = { ArrowRight: 0, ArrowDown: 1, ArrowLeft: 2, ArrowUp: 3 }[k]; if (d !== undefined) { move(d); return true; } if (k === ' ' && S().q[2] === 3) { change(); return true; } return false; }
   };
 }
-const status = (p, s, G) => G && G.say || (s.q[2] === 3 ? 'The loaf is in two halves. Bring them back together, side by side.' : !s.n ? 'Swipe to tumble the loaf. It has to land standing in the toaster.' : p.most ? `${many(p.most - s.n, 'move')} left.` : `${many(s.n, 'move')} so far. It takes at least ${p.par}.`);
+const status = (p, s, G) => G && G.say || (s.q[2] === 3 ? 'The loaf is in two halves. Bring them back together, side by side.' : !s.n ? p.t.includes(KNIFE) ? 'Stand the loaf on the bread knife to cut it in two. Side by side, the halves stick together again.' : p.t.some(t => t >= JAR && t < KNIFE) ? 'Stand the loaf on the jam lid to move the bridge. Then get it into the toaster, standing up.' : p.t.some(t => t >= PAT && t < JAR) ? 'Roll over the butter to move the bridge. Then get the loaf into the toaster, standing up.' : p.t.includes(CRACKER) ? 'Crackers break under a standing loaf, but it can lie on them. Get it into the toaster, standing up.' : 'Swipe to tumble the loaf. It has to land standing in the toaster.' : p.most ? `${many(p.most - s.n, 'move')} left.` : `${many(s.n, 'move')} so far. It takes at least ${p.par}.`);
 function hint(p, s) { const way = next(p, s), left = p.most ? p.most - s.n : 1e9; if (p.most && left <= 0) return { text: 'You\'re out of moves. Undo a few and try another way.', lost: true }; if (!way || steps(way) > left) return { text: way ? `There's no way to finish with ${many(left, 'move')} left. Undo a few and try another way.` : 'There\'s no way to the toaster from here. Undo a few and try another way.', lost: true }; const d = way[0]; return d === 4 ? { text: 'Now move the other half.', label: 'Change over', d, act: z => { z.q = swap(z).q; } } : { text: `Tumble it ${WAY[d]}.${way.length > 1 ? ` ${many(steps(way), 'move')} to go.` : ' And that\'s it!'}`, label: 'Do it', d, act: z => { push(p, z, d); } }; }
 ZOG.add({
   id: 'breadroll', name: 'Breadroll', kind: 'Tumble a loaf', unit: 'kitchen', tags: ['Limited'],
