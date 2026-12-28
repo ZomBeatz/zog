@@ -161,7 +161,8 @@ function todayCard() {
 }
 function dailyPage() {
   const D = daily(), L = D.log[D.day], n = streak(D), P = picks(D.day), got = solved(L), left = L.filter(v => v === null).length;
-  $('streak').innerHTML = `<div class="ladder">${[1, 2, 3].map(k => `<span class="${got >= k ? 'got' : ''}">${crown(k, 64)}<b>${['', 'Rusty', 'Silver', 'Golden'][k]}</b><small>${k} ${k > 1 ? 'trials' : 'trial'}</small></span>`).join('')}</div><h1>${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'Win a crown'}</h1><p>${got === 3 ? 'All three trials won. See you tomorrow!' : !left ? 'All done for today. New trials arrive at midnight.' : got ? `Win ${left === 1 ? 'the last trial' : 'more trials'} for a better crown.` : "Each of today's trials you win upgrades your crown."}</p>`;
+  $('streak').innerHTML = `<div class="ladder">${[1, 2, 3].map(k => `<span class="${got >= k ? 'got' : ''}">${crown(k, 64)}<b>${['', 'Rusty', 'Silver', 'Golden'][k]}</b><small>${k} ${k > 1 ? 'trials' : 'trial'}</small></span>`).join('')}</div><h1>${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'Win a crown'}</h1><p>${got === 3 ? 'All three trials won. See you tomorrow!' : !left ? 'All done for today. New trials arrive at midnight.' : got ? `Win ${left === 1 ? 'the last trial' : 'more trials'} for a better crown.` : "Each of today's trials you win upgrades your crown."}</p>${L.some(v => v !== null) ? '<button class="key" id="brag">Copy today\'s result</button><p id="bragged" aria-live="polite"></p>' : ''}`;
+  if ($('brag')) $('brag').onclick = () => brag(D, P);
   $('three').innerHTML = '';
   P.forEach(({ g, lv, kind }, i) => {
     const b = document.createElement('button'), v = L[i];
@@ -175,6 +176,13 @@ function dailyPage() {
   const all = Object.values(D.log).map(solved), games = ZOG.games.filter(tried).length;
   $('hoard').innerHTML = `<h2>Your hoard</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 40)}<b>${all.filter(v => v === k).length}</b></span>`).join('')}</div><p>${n ? `${days(n)}. ` : ''}Longest streak: ${Math.max(D.best, n)} ${Math.max(D.best, n) === 1 ? 'day' : 'days'}. Games tried: ${games} of ${ZOG.games.length}.</p>`;
   (async () => { for (const i of [0, 1, 2]) if (L[i] === null) await dailyBoard(D, i); })();
+}
+/** Today's trials as a few lines of text to paste in a message, Wordle style. Only what was won and how fast: no names, nothing else about the player. */
+async function brag(D, P) {
+  const L = D.log[D.day], got = solved(L), lines = [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, `${got ? CROWNS[got] : 'No crown yet'} (${got} of 3)`, ...P.map(({ g }, i) => { const v = L[i]; return v === null ? `\u2B1C ${g.name}` : v < 0 ? `\u274C ${g.name}` : `\u2705 ${g.name}${g.noTime ? '' : ' ' + time(v)}`; }), 'zog.zombeatzmedia.com'], text = lines.join('\n');
+  let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* not allowed here, so copy it the old way */ }
+  if (!ok) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { /* no way to copy */ } t.remove(); }
+  $('bragged').textContent = ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.';
 }
 /** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
 function monthly(box, M, back = 0) {
@@ -260,7 +268,7 @@ function show(st) {
   if (page === 'mail') mailPage(st.about);
   if (page === 'menu') menu(g);
   if (page === 'map' && st.past) past(g); else if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
-  if (page === 'help') { $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(g.arcade || !g.hint ? [] : [`A <b>hint</b> costs ${PRICE} coins, and finishing without hints earns coins. If you're truly stuck, the way back is free.`]), ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
+  if (page === 'help') { $('oops').hidden = !!db.school; $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(g.arcade || !g.hint ? [] : [`A <b>hint</b> costs ${PRICE} coins, and finishing without hints earns coins. If you're truly stuck, the way back is free.`]), ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
   if (page === 'play') play(g, st.lv, st.d, st.n);
   else scrollTo(0, page === 'hub' ? hubY : 0);
 }
@@ -272,18 +280,29 @@ const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
 const FRESH = 'timestable pearweight addergator guesstimoose crabacus pigpenny congaroo spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
-const KINDS = {
-  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin breadroll snipmunk souperball pigpenny crabacus addergator pearweight',
+const KINDS = { // Math first, so the learning games are easy to find
   Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny crabacus guesstimoose addergator pearweight timestable',
+  Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke tailspin breadroll snipmunk souperball pigpenny crabacus addergator pearweight',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
+/* School mode: only the games that teach something, no daily trials (they deal action games too), no feedback form, and the sounds off to start.
+   A teacher turns it on for a class with a link that ends in ?school. The same link with ?school=off, or Leave school mode on the home screen, turns it off. */
+const SCHOOL = 'timestable pearweight crabacus pigpenny addergator guesstimoose numbskull tallymark knightsum finmunch quackrush emberlot marshwalk foglight molehush stitchery rootwork tumbledye fixflop vaultword alphabroth skyspell wordkin cardigan hauntback batwatch belltoll brewswitch nogginfair'.split(' '), NOT_AT_SCHOOL = ['Action', 'Fake ads', 'Cards'];
+{ const q = new URLSearchParams(location.search).get('school'); if (q !== null) { const on = q !== 'off'; if (on && !db.school) db.mute = true; db.school = on; save(); history.replaceState(null, '', location.pathname + location.hash); } }
+const allowed = g => !!g && (!db.school || SCHOOL.includes(g.id)), kindsShown = () => Object.keys(KINDS).filter(k => !db.school || !NOT_AT_SCHOOL.includes(k));
+let leaving = false;
+function schoolBits() {
+  const on = !!db.school, b = $('classroom'); b.hidden = !on; $('today').hidden = on; $('tell').hidden = on; if (!on) { leaving = false; return; }
+  b.innerHTML = `<b>School mode</b><span>${leaving ? 'Tap again to leave school mode and show every game.' : 'Only the games that teach something, and no feedback form. Tap here to leave school mode.'}</span>`;
+  b.onclick = () => { if (!leaving) { leaving = true; return schoolBits(); } db.school = false; leaving = false; save(); kind = 'All'; hub(); };
+}
 let kind = 'All', query = '';
 /** The last few games played, and the level each was left on. */
 function lately() {
   db.last = (db.last || ZOG.games.flatMap(g => Object.keys(g.levels).filter(lv => live(g, lv)).slice(0, 1).map(lv => [g.id, lv]))).filter(([id, lv]) => ZOG.get(id) && ZOG.get(id).levels[lv]).slice(0, 4);
-  const box = $('lately'); box.hidden = !db.last.length; box.innerHTML = '<h2>Keep playing</h2>';
-  for (const [id, lv] of db.last) {
+  const shown = db.last.filter(([id]) => allowed(ZOG.get(id))), box = $('lately'); box.hidden = !shown.length; box.innerHTML = '<h2>Keep playing</h2>';
+  for (const [id, lv] of shown) {
     const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : called(g, lv, numOf(g, lv))}</span>`;
     b.onclick = () => { history.pushState({ id }, ''); go(L.stages ? { id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id } : { id, lv }); }; box.append(b); // so that Back goes to the game's own page
   }
@@ -291,16 +310,16 @@ function lately() {
 let newer = false; // a newer version is on the device and only needs opening
 function hub() {
   if (newer && !query) return location.reload();
-  todayCard(); lately(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
-  const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...Object.keys(KINDS)].map(k => `<button data-k="${k}" aria-pressed="${k === kind && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
+  schoolBits(); if (!['All', 'New', ...kindsShown()].includes(kind)) kind = 'All'; todayCard(); lately(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
+  const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...kindsShown()].map(k => `<button data-k="${k}" aria-pressed="${k === kind && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
   $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; seek(false); }; }); $('seek').onclick = () => seek($('find').hidden);
   tiles();
 }
-const unseen = () => FRESH.filter(id => !tried(ZOG.get(id)));
+const unseen = () => FRESH.filter(id => allowed(ZOG.get(id)) && !tried(ZOG.get(id)));
 /** The games on the home screen: one kind of them, or whatever fits the words in the search box. Favorites come first. */
 function tiles() {
-  const fresh = unseen(), some = kind !== 'All' && kind !== 'New' && KINDS[kind].split(' '), L = query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games, top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
-  $('tiles').innerHTML = ''; $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
+  const fresh = unseen(), some = kind !== 'All' && kind !== 'New' && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
+  $('tiles').innerHTML = ''; $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
   for (const g of [...top, ...L.filter(g => !top.includes(g))]) {
     const b = document.createElement('button');
     b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
@@ -439,7 +458,7 @@ function menu(g) {
     b.className = 'text'; b.textContent = 'How to play'; b.onclick = () => go({ id: g.id, help: 1 });
     $('opts').append(b);
   }
-  { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
+  if (!db.school) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
   if (Object.keys(g.levels).some(lv => won3(g, lv))) { const b = document.createElement('button'); b.className = 'text'; b.textContent = olds(g); b.onclick = () => go({ id: g.id, map: 1, past: 1 }); $('opts').append(b); }
   if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many);
   if (g.stats) stats(g, R, $('more'));
