@@ -63,6 +63,7 @@ const VOICES = {
   slap: k => { hiss(k, 0, 1700, 900, .07, .95, .6); tone(k, 0, 260, 110, .09, .5); hiss(k, .02, 3600, 2200, .04, .3); },
   clang: k => { for (const [f, l, v] of [[520, .4, .2], [1235, .3, .13], [1930, .22, .09], [2790, .15, .06]]) tone(k, 0, f, f * .995, l, v); },
   clonk: k => { tone(k, 0, 390, 370, .16, .42, 'triangle'); tone(k, 0, 910, 890, .1, .18); },
+  glass: k => { hiss(k, 0, 2400, 1300, .07, .5, .7); [1180, 1570, 990, 1860, 1320].forEach((f, i) => tone(k, .008 + i * .03, f, f * .985, .15 - i * .012, .13 - i * .014)); tone(k, 0, 330, 210, .05, .22, 'triangle'); }, // soft, more like a wind chime than a window
   crash: k => { hiss(k, 0, 1500, 320, .36, .75, .5); tone(k, 0, 300, 70, .2, .4, 'triangle'); hiss(k, .05, 3800, 1500, .14, .26, 1); },
   boom: k => { hiss(k, 0, 760, 90, .55, .7, .5, 'lowpass'); hiss(k, 0, 1400, 350, .35, .8, .6); tone(k, 0, 120, 34, .5, .5); },
   crunch: k => { for (let i = 0; i < 3; i++) hiss(k, i * .045, 1900 - i * 420, 1000 - i * 150, .05, 1.2 - i * .2, 1); },
@@ -148,6 +149,7 @@ const EARS = {
   quackrush: { fx: e => e.good ? 'quack' : 'ow', up: [[s => s.fight >> 3, ['bop', .7]]] },
   quillpop: { fx: { pop: 'pop', ow: 'ow', saved: 'boing', gift: 'coin', open: 'chime', miss: 0, clear: 'yay', dent: 'clang', dark: 0 }, up: [[s => s.shots, ['shot', .7]]] },
   routerunner: { fx: { dust: (e, s) => s.v > 0 ? 'hop' : ['step', .8], none: 'dull', crash: 'crash' }, up: [[s => s.d && !s.over ? 1 : 0, 'swish'], [s => Math.floor(s.x / 100), 'chime']] },
+  shatterpillar: { fx: { crack: e => ['glass', .55 + Math.min(.5, e.L.length * .07), 1.12 - Math.min(.3, e.L.length * .03)], fruit: 'coin', ring: 'ding', clank: ['clonk', .7], rustle: ['poof', .7], bump: 'bonk', splat: ['splat', .3], none: 'dull', ripe: 'chime', room: ['chime', .6] }, up: [[s => s.used, ['swish', .55]]] },
   slothquake: { fx: { crash: 'bonk', hat: 'poof', none: 'dull', word: 'chime' }, up: [[s => s.fl, 'pip'], [s => s.y > 0 ? 1 : 0, 'hop'], [s => s.sl > 0 ? 1 : 0, 'swish'], [s => s.over ? 1 : 0, 'thud']], any: [[s => s.l, ['swish', .6]], [s => s.D, 'whoosh']] },
   congaroo: { up: [[s => s.shots, ['shot', .6]], [s => s.hits, ['clack', .4]], [s => s.clicks, ['clack', .6]], [s => s.bursts, s => ['pop', 1, high((s.chain - 1) * 4)]], [s => s.gifts, 'chime'], [s => s.got, 'coin'], [s => s.swaps || 0, ['place', .7]], [s => s.hops || 0, 'boing'], [s => s.e === 1 ? 1 : 0, 'yay'], [s => s.e === 2 ? 1 : 0, 'gulp2'], [s => s.e === 3 ? 1 : 0, 'dull']] },
   snipmunk: { up: [[s => s.k, s => ({ r: 'snip', h: 'snip', b: 'pop', p: 'poof', z: 'clack' })[(s.did || '').trim().split(' ').pop()[0]]], [s => s.u, 'bubble'], [s => s.j || 0, 'whoosh'], [s => sum(s.g), 'coin'], [s => s.w || 0, 'boing'], [s => s.e === 1 ? 1 : 0, 'gulp'], [s => s.e > 1 ? 1 : 0, 'dull']] },
