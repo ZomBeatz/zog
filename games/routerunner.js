@@ -111,12 +111,12 @@ function view(G) {
   };
   /** The best run so far: a faded router that keeps up with you as far as it got that time, and hops over things by itself. */
   const ghost = (c, s, L, cam) => {
-    if (!s.best || s.best < 12 || G.turn) return; const gone = s.x >= s.best, gx = Math.min(s.best, s.x) - 1.15, x = gx - cam; if (x < -3) return; let y = 0, low = false;
+    if (!s.best || s.best < 12 || G.pair) return; const gone = s.x >= s.best, gx = Math.min(s.best, s.x) - 1.15, x = gx - cam; if (x < -3) return; let y = 0, low = false;
     if (!gone) for (let k = Math.max(0, s.i - 2); k < L.length && L[k].x < gx + 4; k++) { const q = THINGS[L[k].k], d = Math.abs(place(L[k], gx, s.t)[0] - gx), [, , lo, hi] = place(L[k], gx, s.t); if (!q.gap && lo > .62) low = low || d < q.w / 2 + .5; else { const wide = q.w / 2 + 1.5, top = (q.gap ? .9 : hi + .45) * 1.25; if (d < wide) y = Math.max(y, top * (1 - (d / wide) ** 2)); } }
     c.save(); c.globalAlpha = .34; c.translate(x, GY - y); if (gone) c.rotate(-.35); else if (low) c.scale(1.12, .56); const f = Math.floor(s.t / 4) % 2; line(c, INK, .14, gone || y ? 'M-.2-.3L-.3-.05M.2-.3L.3-.05' : f ? 'M-.18-.3L-.36-.05M.18-.3L.34-.08' : 'M-.18-.3L-.06-.05M.18-.3L.06-.1'); stamp(c, ROUTER, 0, 0, 1); stamp(c, gone ? EYES.ow : EYES.ok, 0, 0, 1); c.restore();
   };
   /** Where the best run ended, so you can see it coming. */
-  const flag = (c, s, cam) => { if (!s.best || s.best < 12 || G.turn) return; const x = s.best - cam; if (x < -3 || x > W + 3) return; line(c, INK, .1, `M${x} ${GY}V${GY - 3}`); fill(c, s.x > s.best ? '#3fae5a' : '#ff7a45', `M${x} ${GY - 3}h1.9l-.35.42 .35.42h-1.9z`); caption(c, 'BEST', x + .78, GY - 2.56, .42, '#fff', null); };
+  const flag = (c, s, cam) => { if (!s.best || s.best < 12 || G.pair) return; const x = s.best - cam; if (x < -3 || x > W + 3) return; line(c, INK, .1, `M${x} ${GY}V${GY - 3}`); fill(c, s.x > s.best ? '#3fae5a' : '#ff7a45', `M${x} ${GY - 3}h1.9l-.35.42 .35.42h-1.9z`); caption(c, 'BEST', x + .78, GY - 2.56, .42, '#fff', null); };
   const paint = sketch(G, W, H, c => {
     const s = G.s, n = tint(s), cam = s.x - PX, L = things(p, s.x), [far, close] = town(n); paper(c, n); for (let i = 0; i < 3; i++) { const w = W + 6, x = ((i * w / 3 + 5 - s.x * .06) % w + w) % w - 3, y = 1.9 + (i % 2) * 1.5 + (H > 14 ? 2.2 : .6); cloud(c, x, y, .8 + i * .15); if (i === 1) { waves(c, x, y + .32, .62, 3, TINT[n][2]); line(c, '#e0315a', .1, `M${x - .5} ${y - .62}L${x + .5} ${y + .36}`); } }
     far(c, s.x * .1, GY - 7, W); close(c, s.x * .28, GY - 5, W);

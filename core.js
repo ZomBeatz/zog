@@ -59,6 +59,8 @@ var ZOG = (function () {
   });
   /** Pay for a won stage: 5 coins for each new star, 2 for a replay, and a bonus for beating a boss the first time. */
   function reward(R, num, got) { const had = R.stars[num] || 0, pay = got > had ? (got - had) * 5 + (!had && num % 10 === 0 ? 15 : 0) : 2; R.bones = (R.bones || 0) + pay; R.stars[num] = Math.max(had, got); return pay; }
+  /* Daily puzzles get harder through the week, starting on Sunday. A game makes its board of the day at that level. */
+  const WEEK = ['easy', 'easy', 'medium', 'medium', 'hard', 'hard', 'expert'], dayLevel = day => WEEK[(day + 4) % 7], daily = (name, more) => ({ name, daily: true, info: day => `The same for everyone. Today's is ${dayLevel(day)}${more ? `. ${more}` : ''}` });
   const many = (n, w) => `${n} ${w}${n === 1 ? '' : /(s|x|sh|ch)$/.test(w) ? 'es' : 's'}`;
   /* Ropes and strings you can see are lists of beads [x, y, old x, old y]. */
   /** Move a rope along by one tick. l = how far apart its beads are, a and z = where its ends are held, if they are. */
@@ -339,6 +341,6 @@ var ZOG = (function () {
   const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
   function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = L.tag !== undefined ? L.tag : n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
-  return { tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

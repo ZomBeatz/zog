@@ -235,9 +235,9 @@ ZOG.add({
       if (p.aim || p.slaps) { const n = p.slaps || p.aim.length, w = Math.min(.5, 8 / n); for (let i = 0; i < n; i++) dot(c, i < s.slaps ? '#b8321f' : 'rgba(255,255,255,.75)', W / 2 + (i - (n - 1) / 2) * w, H - .4, .15); } else caption(c, p.endless ? s.got : `${s.got} of ${s.got + s.left + s.fly.length}`, W / 2, H - .42, .62, '#fff', '#7a1f14');
       if (s.top && !p.aim) caption(c, `Top ${fast(s.top)}`, .35, 2.15, .48, '#fff', '#1f3a14', 'left');
       if (key) { roundbox(c, INK, 2.9, 9.5, 4.2, .5, .25); roundbox(c, GOLD, 2.98, 9.58, 4.04 * key.v, .34, .17); }
-      if (!go.going && !G.won) { c.fillStyle = 'rgba(31,58,20,.88)'; c.fillRect(0, 8.7, W, 2.2); caption(c, on ? 'Paused' : G.turn ? `${G.turn}, swing!` : 'Swing the hand', W / 2, 9.4, .85, '#fff', null); caption(c, on ? 'Touch the board to go on' : facts(p) ? 'Pull back, then whip it' : 'Fast, right at the llama', W / 2, 10.25, .6, '#d9f2c4', null); } c.restore();
+      if (!go.going && !G.won) { c.fillStyle = 'rgba(31,58,20,.88)'; c.fillRect(0, 8.7, W, 2.2); caption(c, on ? 'Paused' : G.pair ? `${G.pair}, swing!` : 'Swing the hand', W / 2, 9.4, .85, '#fff', null); caption(c, on ? 'Touch the board to go on' : facts(p) ? 'Pull back, then whip it' : 'Fast, right at the llama', W / 2, 10.25, .6, '#d9f2c4', null); } c.restore();
     });
-    const keep = () => { const R = G.rec, s = G.s; if (!R || G.turn) return; if (s.top > (R.top || 0)) R.top = s.top; if (p.endless) R.peak = Math.max(R.peak || 0, s.got); };
+    const keep = () => { const R = G.rec, s = G.s; if (!R || G.pair) return; if (s.top > (R.top || 0)) R.top = s.top; if (p.endless) R.peak = Math.max(R.peak || 0, s.got); };
     function step(dt) {
       clock += dt; const s = G.s, n = Math.floor(clock * SEC + 1e-6); let i = 0; if (s !== seen) { seen = s; s.h.on = 0; aim = null; ghosts = []; }
       while (i < n) {

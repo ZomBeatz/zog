@@ -685,7 +685,7 @@ async function play(g, lv, d, n) {
   $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
-  G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, turn: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
+  G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, pair: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), look: lookOf(g) };
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
@@ -802,7 +802,7 @@ const AGAIN = '<button class="text" id="again">Again for 3 stars</button>', redo
 function onto(g, lv, n) { history.replaceState({ id: g.id, lv, n }, ''); nav++; play(g, lv, undefined, n); }
 function finish(good) {
   if (G.D) return finishDaily(good);
-  if (G.stage) return finishStage(good); if (G.turn) return finishTurn();
+  if (G.stage) return finishStage(good); if (G.pair) return finishTurn();
   const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (g.arcade || g.retry || G.slot === lv + '#');
   ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && !hints ? fresh1 ? earn(pays(g, lv)) : g.bonus && g.bonus(R, { lv, p, s }) ? earn(1) : '' : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs; tally(good); dropped = null;
@@ -856,7 +856,7 @@ let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
   if (K) { K = null; aim(); } // a finger or the mouse takes over from the arrow keys
-  if (G && G.won && (G.view.land || G.g.quick)) { if (!G.turn && (G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again. quick = games you start over all the time
+  if (G && G.won && (G.view.land || G.g.quick)) { if (!G.pair && (G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again. quick = games you start over all the time
   if (G && G.view.land) { // games where every moment counts hear about a finger as soon as it lands, and when it lifts
     if (e.button > 0) return; try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } return G.view.land(...where(e), e.pointerId);
   }
@@ -872,7 +872,7 @@ $('board').onpointerdown = e => {
 $('board').onpointermove = e => {
   if (G && G.view.move) G.view.move(...where(e), e.pointerId);
   if (e.pointerType === 'mouse' && G && !G.won && G.view.hover) { const at = where(e); if (T) T.at = at; return G.view.hover(...at); } // a mouse can aim without holding a button down
-  if (!T || e.pointerId !== T.id || T.held || T.G !== G) return;
+  if (!T || e.pointerId !== T.id || T.held && !(G && G.view.loose) || T.G !== G) return; // loose: a finger that rested for a moment can still drag
   if (!T.far && Math.hypot(e.clientX - T.px, e.clientY - T.py) < 9) return;
   T.far = true; clearTimeout(T.timer);
   if (G.view.drag && G.view.drag(...where(e), ...T.at, !T.took)) T.took = true;
@@ -881,7 +881,7 @@ const lift = e => {
   if (G && G.view.leave) G.view.leave(e.pointerId);
   if (!T || e.pointerId !== T.id) return;
   const t = T; T = null; clearTimeout(t.timer);
-  if (!G || t.G !== G || t.held) return;
+  if (!G || t.G !== G || t.held && !t.took) return;
   if (t.took || t.two) { if (G.view.drop) G.view.drop(...where(e), ...t.at); if (G && !G.won) after(); }
   else if (e.type === 'pointerup' && G.view.tap) G.view.tap(...t.at);
 };
@@ -925,14 +925,15 @@ function aim() {
 }
 const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
 const freeKey = k => { // keys that work in every game
-  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > (G.turn ? 1600 : 600) && click('next');
+  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > (G.pair ? 1600 : 600) && click('next');
   return low === 'h' ? click('hint') : low === 'u' ? click('undo') : low === 'r' ? click('clear') : low === 'm' ? (hush(true), true) : false;
 };
 document.onkeydown = e => {
   if (typing() || e.altKey) return; if (e.ctrlKey || e.metaKey) { if (G && !G.rest && e.key.toLowerCase() === 'z' && click('undo')) e.preventDefault(); return; }
   if (e.key === 'Escape') { if (!$('hub').hidden) return; e.preventDefault(); if (G && (G.hint || G.say)) { G.hint = G.say = null; draw(); } else history.back(); return; }
   if (e.key === '/' && !$('hub').hidden) { e.preventDefault(); return seek(true); }
-  if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()];
+  if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()], on = document.activeElement, button = on && on !== document.body && on.closest('button,a,summary');
+  if (button && (k === 'Enter' || k === ' ' || k === 'Tab') || k === 'Tab' && e.shiftKey) return; // Tab goes from button to button as always. Only on the board itself a game can use it to pick the next piece, and Shift and Tab gets out of there
   if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
 };
 document.addEventListener('keyup', e => { const like = LIKE[(e.key || '').toLowerCase()]; if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); });
