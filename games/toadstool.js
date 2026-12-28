@@ -78,6 +78,7 @@ const stool = (c, x, y, z = 1) => ZOG.sprite(c, 'tdstool', [-.65, -.12, 1.3, 1],
 
 ZOG.add({
   id: 'toadstool', name: 'Toadstool', kind: 'Color sorting', unit: 'pond',
+  keys: 'Arrow keys pick a stool, and Enter or Space picks up its toads or puts them down.',
   goal: 'The toads all sat down wherever they liked. Hop them from stool to stool until every stool holds one color.',
   theme: { bg: '#183b3a', rise: '#24524f', line: '#3f7d74', text: '#f2f7e4', dim: '#b3d3c2', hot: '#f7c948', ink: '#1b2f2c' },
   art: `<rect width="120" height="90" fill="#2c6660"/><circle cx="97" cy="27" r="8" fill="#f7edc0"/><path d="M0 78q30-8 60-3t60-2v17H0z" fill="#143230"/>${[[24, 0, 0], [60, 2, 1], [96, 3]].map(([x, ...L]) => `<path d="M${x - 5} 62h10l3 18h-16z" fill="#e9dcc0"/><path d="M${x - 18} 66q0-10 18-10t18 10q-18 5-36 0z" fill="#d63a45"/>${L.map((c, i) => { const y = 57 - i * 15; return `<ellipse cx="${x}" cy="${y - 7}" rx="13" ry="8.5" fill="${HUES[c]}"/><circle cx="${x - 6}" cy="${y - 15}" r="4.2" fill="${HUES[c]}"/><circle cx="${x + 6}" cy="${y - 15}" r="4.2" fill="${HUES[c]}"/><circle cx="${x - 6}" cy="${y - 15}" r="2.5" fill="#fffdf2"/><circle cx="${x + 6}" cy="${y - 15}" r="2.5" fill="#fffdf2"/><circle cx="${x - 5.6}" cy="${y - 14.6}" r="1.3" fill="#1d1426"/><circle cx="${x + 5.6}" cy="${y - 14.6}" r="1.3" fill="#1d1426"/><path d="M${x - 5} ${y - 9.5}q5 2.5 10 0" stroke="#1d1426" stroke-width="1" fill="none"/>`; }).join('')}`).join('')}`,
@@ -101,7 +102,7 @@ ZOG.add({
     const hit = (x, y) => { const row = Math.max(0, Math.min(rows - 1, Math.floor(y / RH))); let best = -1, d = CW * .75; for (let i = row * per; i < Math.min(n, (row + 1) * per); i++) { const e = Math.abs(spot(i)[0] - x); if (e < d) { d = e; best = i; } } return best; };
     const nope = (i, t) => { sel = -1; if (!ZOG.still()) shaky = { i, t: now() }; G.hint = null; G.say = t || ''; const say = G.say; G.draw(); G.say = say; };
     return {
-      w: W, h: H,
+      w: W, h: H, cursor: () => ({ cols: per, rows, x: W / 2 - per * CW / 2, y: 0, cw: CW, ch: RH }),
       draw() {
         const s = G.s, k = JSON.stringify(s); if (k !== last || G.hint) { sel = -1; if (k !== last) G.say = ''; }
         if (prev && k !== last && !ZOG.still()) { const from = prev.findIndex((A, i) => A.length > s.t[i].length), to = prev.findIndex((A, i) => A.length < s.t[i].length), moved = from >= 0 && to >= 0 ? s.t[to].length - prev[to].length : 0, alone = prev.every((A, i) => i === from || i === to || A.length === s.t[i].length); if (moved > 0 && alone && prev[from].length - s.t[from].length === moved) { const t = now(); hops = range(moved).map(j => { const [x, y] = at(from, prev[from].length - 1 - j); return { i: to, k: prev[to].length + j, x, y: y - (woke === from ? .34 : 0), t: t + j * 70, ms: 330 }; }); } else hops = []; }
