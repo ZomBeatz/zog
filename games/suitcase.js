@@ -110,10 +110,10 @@ ZOG.add({
   },
   room: true,
   view(G) {
-    const { p, pad } = G, X = (G.tall || 1) > 1.25 ? 1.045 : 1.07, W = 8 * X + .05, H = ZOG.filled(G, W, 8.4, 14.4, 10.9), CH = H < 11.4 ? 1.4 : +Math.min(1.64, 1.4 + (H - 10.9) * .16).toFixed(2), SPREAD = Math.max(.47, Math.min(.84, H * (H < 11.4 ? .044 : .064))), TOP = CH + .32, x0 = i => (X < 1.05 ? .045 : .06) + i * X, now = () => performance.now();
+    const { p, pad } = G, X = (G.tall || 1) > 1.25 ? 1.045 : 1.07, W = 8 * X + .05, H = ZOG.filled(G, W, 8.4, 14.4, 10.9), CH = H < 11.4 ? 1.4 : +Math.min(1.64, 1.4 + (H - 10.9) * .16).toFixed(2), SPREAD = Math.max(.47, Math.min(.48 + (CH - 1.4) * 1.34, H * (H < 11.4 ? .044 : .064))), TOP = CH + .32, x0 = i => (X < 1.05 ? .045 : .06) + i * X, now = () => performance.now();
     let held = null, spots = new Map(), glide = [], raf = 0, last = '', shaky = null; pad.innerHTML = '<button class="key on">Pack the rest</button>'; pad.style.display = 'none';
     const homeX = i => x0(4 + i), auto = s => { if (G.opt('auto')) tidy(p, s); };
-    /** Where every card sits: [card, x, y, place, how many cards from here down]. */
+    /** SPREAD stops short of the big picture on the card, so nothing of it peeks out. Where every card sits: [card, x, y, place, how many cards from here down]. */
     const layout = s => {
       const out = []; s.c.forEach((c, i) => { if (c >= 0) out.push([c, x0(i), 0, CELL + i, 1]); });
       s.f.forEach((v, u) => { for (let r = 0; r < v; r++) out.push([u * 13 + r, homeX(u), 0, HOME + u, 0]); });
