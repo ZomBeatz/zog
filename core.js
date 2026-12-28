@@ -340,7 +340,7 @@ var ZOG = (function () {
   };
   const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
-  function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = L.tag !== undefined ? L.tag : n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
+  function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = L.tag !== undefined ? L.tag : n >= 0 && !L.daily && !L.track && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
   /** Short lessons on boards of their own. names = what each one teaches. A game puts level in its levels as `learn`, and its log and page call the ones here. p.lesson counts from 0. */
   const lessons = names => ({
     level: { name: 'Lesson', info: 'One trick at a time', track: true, off: true, last: names.length, called: n => `Lesson ${n}: ${names[(n - 1) % names.length]}` },

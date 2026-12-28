@@ -194,6 +194,7 @@ const LETTERS = '.abcdefghijklmn', pack = q => [q.w, q.h, q.v.map(k => LETTERS[k
 const loose = q => { const s = solve(sheet(q.w, q.h, '', q.v)).s; return range(s.length).filter(c => !s[c]); };
 async function make(r, level, breathe, num, own) { // goes through every picture before repeating one
   if (level === 'draw') { const [w, h] = (own || '10.10').split('.').map(Number); return { w, h, draw: 1, art: 2 }; }
+  if (level === 'mine' && !own) level = 'tiny'; // nobody has drawn one yet
   if (level === 'mine') { const q = unpack(own); return { ...sheet(q.w, q.h, q.name, q.pic), mine: 1, art: 2 }; }
   if (level === 'tiny') { const names = Object.keys(MINI), lap = Math.floor((num - 1) / names.length), name = shuffle(rng(lap * 7331 + 25), names.slice())[(num - 1) % names.length]; return Object.assign(sheet(5, 5, name, small(name, r() < .5)), { art: 2 }); }
   const { w, h } = LV[level], names = Object.keys(ART).filter(n => w > 8 || !BIG.includes(n)), lap = Math.floor((num - 1) / names.length), order = shuffle(rng(lap * 7331 + w * h), names.slice()), at = (num - 1) % names.length;

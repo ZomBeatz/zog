@@ -6,32 +6,32 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 
 - **Emberlot:** one campfire per row, column and lot, never touching
 - **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from 4 by 4 boards with pictures up to Nightmare. Short lessons teach the tricks
-- **Tallymark:** killer sudoku. There are no starting numbers, only groups that add up to their totals
-- **Crabacus:** a crossword made of sums. Put the loose numbers in the gaps so every one works out, across and down, and in some games find the missing signs too
-- **Pigpenny:** fill the grid so that every pen of pigs adds, subtracts, multiplies or divides to its number
+- **Tallymark:** killer sudoku. There are no starting numbers, only groups that add up to their totals. A new one every day
+- **Crabacus:** a crossword made of sums. Put the loose numbers in the gaps so every one works out, across and down, and in some games find the missing signs too. There's a daily one, and a level with nothing but times
+- **Pigpenny:** fill the grid so that every pen of pigs adds, subtracts, multiplies or divides to its number. Pick which signs it uses, or play the daily pen
 - **Addergator:** put numbers together, two at a time, until you've made the one the gator is hungry for. Pick which signs you want, or make 24 every day
-- **Guesstimoose:** a moose is thinking of a sum. Guess it in a few tries
+- **Guesstimoose:** a moose is thinking of a sum. Guess it in a few tries, with the same sum for everyone every day
 - **Pearweight:** all the scales balance. Work out what every fruit weighs, even when one of the scales is broken. You can take the same thing off both sides, and see the scales as sums
-- **Kittenbox:** drag a box around kittens that add up to ten. Everyone needs a box, or there are only so many boxes to pack
+- **Kittenbox:** drag a box around kittens that add up to ten. Everyone needs a box, or there are only so many boxes to pack. Make 5, 20 or 100 instead if you like
 - **Tenants:** ten-ants check out in pairs that match or make ten, as long as nobody stands between them
 - **Sumflower:** a crossword of sums, where every row and column has to add up to the number on its sunflower, with a new garden every day
 - **Biggerbite:** fill the grid so that every gator opens wide for the bigger number
-- **Foldilocks:** cut a sheet of card into shapes that each fold up into a box, with a bear in every one and no scraps left over
+- **Foldilocks:** cut a sheet of card into shapes that each fold up into a box, with a bear in every one and no scraps left over. There are eleven shapes that fold: find them all, or print them
 - **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute. It remembers the ones you find tricky
-- **Tumbledye:** roll a wooden block until all six sides are dyed
+- **Tumbledye:** roll a wooden block until all six sides are dyed. Pick the block up to look underneath
 - **Marshwalk:** join the huts with boardwalks
 - **Foglight:** light the whole harbor without lamps facing each other
 - **Rootwork:** turn the roots until every flower gets water
 - **Molehush:** dig up the lawn without waking the moles, no guessing
 - **Vaultword:** crack the safe by guessing its secret word. There's a daily word, and you can use your own word list
-- **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword
+- **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword, made from our words or your own. Extra words fill a jar that pays coins
 - **Skyspell:** find words hidden among the stars, with a theme you pick or a word list of your own
-- **Stitchery:** follow the number clues to stitch a hidden picture
+- **Stitchery:** follow the number clues to stitch a hidden picture for your quilt, or draw one yourself and hand it to a friend
 - **Tombstack:** spooky solitaire where every deal can be won, or shuffled at random if you like
 - **Spider:** the classic Spider solitaire with one, two or four suits. Every deal can be won
 - **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won, and has a number to share
 - **Cardigan:** word solitaire. File word cards by topic, with as many moves as you like or a set number
-- **Wordkin:** sort sixteen words into four hidden families
+- **Wordkin:** sort sixteen words into four hidden families, or make families of your own and share them
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Wafflock:** fit funny-shaped fillings into a waffle, and get every strawberry eaten
 - **Toadstool:** hop the toads from stool to stool until every stool holds one color, with a new pond every day
@@ -74,7 +74,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Quackrush:** lead a crowd of ducklings through the ×2 gates and past the geese
 - **Dampduke:** match tiles to drain the room before the water reaches the duke
 - **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time
-- **Finmunch:** eat fish with smaller numbers until you can swallow the shark
+- **Finmunch:** eat fish with smaller numbers until you can swallow the shark, or keep going in an endless reef
 - **Honkout:** roll the parked cars aside to get the ice cream van out
 - **Digsplash:** dig through the sand so the water reaches a stranded fish
 - **Snowvolley:** penguins throw snowballs at gates, barrels and snowmen
