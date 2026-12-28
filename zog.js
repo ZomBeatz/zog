@@ -72,7 +72,7 @@ let rush = null; // the board someone is waiting for, which everything else make
 let just = null; // the last finished board
 const making = {}, fresh = (g, b) => !b || (b.rev || 0) === (g.rev || 0) && b.v !== 0; // v: 0 marks boards spoiled by a short-lived bug
 /** What the player picked that changes the boards themselves, like a theme or a list of words, in a few letters. A board made for another pick isn't used. */
-const ownOf = (g, lv) => g.own ? g.own(lv, k => opt(g, k)) : '', suits = (g, lv, b) => !b || (b.chose || '') === ownOf(g, lv);
+const ownOf = (g, lv) => g.own ? g.own(lv, k => opt(g, k), rec(g)) : '', suits = (g, lv, b) => !b || (b.chose || '') === ownOf(g, lv);
 function board(g, lv, num = numOf(g, lv)) {
   const k = [g.id, lv, num].join(); if (just && just.k === k && fresh(g, just.p) && suits(g, lv, just.p)) return Promise.resolve(just.p); // the one that was only just finished
   const own = ownOf(g, lv); if (num !== numOf(g, lv)) return ZOG.generate(g, lv, num, null, 0, own); // an earlier one, played again
@@ -679,7 +679,7 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.called ? L.called(p.num) : L.solo ? L.name : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? 'Stage\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
+  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? 'Stage\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
@@ -791,7 +791,7 @@ function finish(good) {
   if (G.D) return finishDaily(good);
   if (G.stage) return finishStage(good);
   const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (g.arcade || g.retry || G.slot === lv + '#');
-  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && fresh1 && !hints ? earn(pays(g, lv)) : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
+  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && !hints ? fresh1 ? earn(pays(g, lv)) : g.bonus && g.bonus(R, { lv, p, s }) ? earn(1) : '' : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs; tally(good); dropped = null;
   if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily && num <= numOf(g, lv)) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
   if (g.levels[lv].daily) { const D = R.days = R.days || {}, was = D[num]; D[num] = good ? Math.min(was > 0 ? was : Infinity, Math.max(1, G.secs)) : was || -1; if (was < 0) D[num] = was; }
@@ -801,6 +801,7 @@ function finish(good) {
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
   $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily && g.share) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
+  const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
   if (g.levels[lv].track) { const over = num >= g.levels[lv].last; $('next').textContent = over ? 'All done' : 'Next lesson'; $('next').onclick = () => over ? history.back() : onto(g, lv, num + 1); warm(g); return; }
   $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (again ? num !== numOf(g, lv) : to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
   warm(g);
