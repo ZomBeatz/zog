@@ -59,7 +59,7 @@ var ZOG = (function () {
   });
   /** Pay for a won stage: 5 coins for each new star, 2 for a replay, and a bonus for beating a boss the first time. */
   function reward(R, num, got) { const had = R.stars[num] || 0, pay = got > had ? (got - had) * 5 + (!had && num % 10 === 0 ? 15 : 0) : 2; R.bones = (R.bones || 0) + pay; R.stars[num] = Math.max(had, got); return pay; }
-  const many = (n, w) => `${n} ${w}${n === 1 ? '' : /(s|sh|ch)$/.test(w) ? 'es' : 's'}`;
+  const many = (n, w) => `${n} ${w}${n === 1 ? '' : /(s|x|sh|ch)$/.test(w) ? 'es' : 's'}`;
   /* Ropes and strings you can see are lists of beads [x, y, old x, old y]. */
   /** Move a rope along by one tick. l = how far apart its beads are, a and z = where its ends are held, if they are. */
   const settle = (b, l, a, z, n = 9) => { const sag = a && z ? Math.max(0, Math.min(1, (l * (b.length - 1) - Math.hypot(a[0] - z[0], a[1] - z[1])) * 7)) : 1; for (const o of b) { const vx = (o[0] - o[2]) * .98, vy = (o[1] - o[3]) * .98; o[2] = o[0]; o[3] = o[1]; o[0] += vx; o[1] += vy + .0029 * sag; } for (let k = 0; k < n; k++) { if (a) { b[0][0] = a[0]; b[0][1] = a[1]; } if (z) { b[b.length - 1][0] = z[0]; b[b.length - 1][1] = z[1]; } for (let i = 1; i < b.length; i++) { const A = b[i - 1], B = b[i], dx = B[0] - A[0], dy = B[1] - A[1], d = Math.sqrt(dx * dx + dy * dy) || 1e-6, u = (d - l) / d / 2; A[0] += dx * u; A[1] += dy * u; B[0] -= dx * u; B[1] -= dy * u; } } if (a) { b[0][0] = a[0]; b[0][1] = a[1]; } if (z) { b[b.length - 1][0] = z[0]; b[b.length - 1][1] = z[1]; } };
@@ -332,7 +332,7 @@ var ZOG = (function () {
         }
       };
     }
-    return { houses, fill, fresh, place, start, repeats, put, twice, options, board };
+    return { houses, fill, fresh, place, start, repeats, put, twice, options, board, PENS };
   };
   const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */

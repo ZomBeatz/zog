@@ -12,6 +12,10 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Addergator:** put numbers together, two at a time, until you've made the one the gator is hungry for
 - **Guesstimoose:** a moose is thinking of a sum. Guess it in a few tries
 - **Pearweight:** all the scales balance. Work out what every fruit weighs, even when one of the scales is broken
+- **Kittenbox:** drag a box around kittens that add up to ten. Everyone needs a box, or there are only so many boxes to pack
+- **Tenants:** ten-ants check out in pairs that match or make ten, as long as nobody stands between them
+- **Sumflower:** a crossword of sums, where every row and column has to add up to the number on its sunflower
+- **Biggerbite:** fill the grid so that every gator opens wide for the bigger number
 - **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute
 - **Tumbledye:** roll a wooden block until all six sides are dyed
 - **Marshwalk:** join the huts with boardwalks
