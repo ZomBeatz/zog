@@ -19,7 +19,7 @@ const force = (s, l) => (HIT[s.g[l]] + HIT[s.g[l + LANES]]) * 60 / BEAT;
 /* In an endless valley, eggs hatch bigger dinosaurs once your best one is well ahead, and cost to match. */
 const cost = s => PRICE * 2 ** ((s.egg || 1) - 1);
 const hatch = (s, i) => { if (s.g[i] || s.coins < cost(s)) return false; s.coins -= cost(s); s.g[i] = s.egg || 1; s.fx.push({ a: 0, slot: i, pop: true }); return true; };
-function shove(s, a, b) { if (a === b || !s.g[a]) return false; if (s.g[a] === s.g[b] && s.g[a] < HIT.length - 1) { s.g[b]++; s.g[a] = 0; s.top = Math.max(s.top, s.g[b]); s.fx.push({ a: 0, slot: b, pop: true, t: NAMES[s.g[b]] + '!' }); } else [s.g[a], s.g[b]] = [s.g[b], s.g[a]]; return true; }
+function shove(s, a, b) { if (a === b || !s.g[a]) return false; if (s.g[a] === s.g[b] && s.g[a] < HIT.length - 1) { s.g[b]++; s.g[a] = 0; s.top = Math.max(s.top, s.g[b]); s.fx.push({ a: 0, slot: b, pop: true, t: NAMES[s.g[b]] + '!' }); s.made = [s.g[b], s.t]; } else [s.g[a], s.g[b]] = [s.g[b], s.g[a]]; return true; }
 const covers = (o, l) => o.k === 'boss' ? Math.abs(o.l - l) <= 1 : o.l === l;
 function tick(p, s) {
   s.t++; if (s.fx.length) s.fx = s.fx.filter(f => ++f.a < 40); if (p.endless && s.t + WARN >= (s.k ? s.at + EVERY : s.at)) brew(s); const E = due(p, s); while (s.i < E.length && E[s.i].at <= s.t) E[s.i++].o.forEach(o => s.o.push({ ...o, max: o.hp, z: FAR + (o.lag || 0), hurt: 0 }));
@@ -93,7 +93,12 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.endless ? 'How many waves can you last?' : `${v.n} waves${{ easy: ', one lane at a time', medium: ', in two lanes at once', hard: ' of tougher robots, and less time to think', expert: ', in three lanes at once' }[k]}`, best: v.endless && (n => n ? `best: wave ${n}` : '') }])),
   make, start, won, lost, rate: (p, s) => p.endless ? 0 : [Math.max(1, Math.min(3, s.hp - HEARTS + 3)), 'Keep all your hearts for all three stars.'],
   extra: (p, s) => `Your best dinosaur reached level ${s.top}. ${brag(p)}`, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
-  status(p, s, G) { const pair = range(SLOTS).some(a => s.g[a] && s.g.indexOf(s.g[a]) !== a); return !s.t ? 'Drag matching dinosaurs together. Tap an empty nest to hatch one.' : (p.endless ? s.o.some(o => o.k === 'boss') : s.t > p.last + 60) ? 'Here comes the giant! Everyone in front of it!' : pair ? 'You have two that match. Merge them!' : s.coins >= cost(s) && s.g.includes(0) ? 'Tap an empty nest to hatch a dinosaur.' : p.endless ? `Wave ${Math.max(1, reached(s))}.${G && G.rec.peak > reached(s) ? ` Your best is ${G.rec.peak}.` : ''}` : `Wave ${Math.min(p.ev.length - 1, Math.max(1, Math.ceil((s.t - 149) / EVERY)))} of ${p.ev.length - 1}.`; },
+  status(p, s, G) {
+    if (!s.t) return ZOG.mouse() ? 'Drag matching dinosaurs together, or use the arrow keys and Enter. An empty nest hatches a new one.' : 'Drag matching dinosaurs together. Tap an empty nest to hatch one.';
+    if (s.made && s.t - s.made[1] < 300) { const v = s.made[0]; return `Two level ${v - 1}s make a level ${v}. ${v > 2 ? `That's ${2 ** (v - 1)} babies in one, and it hits like ${Math.floor(HIT[v])}!` : 'It hits harder than both of them together.'}`; }
+    const wave = p.endless ? Math.max(1, reached(s)) : `${Math.min(p.ev.length - 1, Math.max(1, Math.ceil((s.t - 149) / EVERY)))} of ${p.ev.length - 1}`, sum = `${ZOG.many(s.coins, 'coin')}, wave ${wave}, ${ZOG.many(s.hp, 'heart')}.`, pair = range(SLOTS).some(a => s.g[a] && s.g.indexOf(s.g[a]) !== a); return (p.endless ? s.o.some(o => o.k === 'boss') : s.t > p.last + 60) ? 'Here comes the giant! Everyone in front of it!' : pair ? sum + ' You have two that match. Merge them!' : s.coins >= cost(s) && s.g.includes(0) ? sum + ' An empty nest can hatch a new one.' : p.endless && G && G.rec.peak > reached(s) ? `${sum} Your best is wave ${G.rec.peak}.` : sum;
+  },
+  keys: 'The arrow keys go from nest to nest. Enter hatches in an empty nest or picks a dinosaur up, and Enter again puts it down.',
   view(G) {
     const { p } = G, WIDE = 10, H = 15.5, C = WIDE / LANES, FENCE = 10.3, ROW = 2.35, slot = i => [(i % LANES + .5) * C, FENCE + 2.1 + Math.floor(i / LANES) * ROW]; let said = '', clock = 0, hold = null, egg = -1, seen = null; const turn = Array(SLOTS).fill(0);
     /** Where a spot in a lane is on the board, and how big things look there. The field runs away from you, up to the wall. */
@@ -143,13 +148,15 @@ ZOG.add({
       c.globalAlpha = 1; if (hold && s.g[hold.i]) { c.fillStyle = 'rgba(58,34,16,.2)'; c.beginPath(); c.ellipse(hold.x, hold.y + .12, .7, .2, 0, 0, 7); c.fill(); drawn(hold.i, hold.x, hold.y - .25, 1.15, true); }
       if (!go.going && !G.won && s.hp > 0 && !won(p, s)) { c.fillStyle = 'rgba(43,26,12,.88)'; c.beginPath(); c.roundRect(1, 5, WIDE - 2, 1.7, .5); c.fill(); caption(c, s.t ? 'Paused. Tap to go on' : 'Tap to start', WIDE / 2, 5.85, .72, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; go.mark(); tick(p, s); if (won(p, s) ? !s.fx.some(f => f.big === 'boss') : lost(p, s)) { hold = null; if (p.endless) G.rec.peak = Math.max(G.rec.peak || 0, reached(s)); paint(); return G.check(); } } const n = s.g.join('') + s.hp + (s.coins >= cost(s)) + Math.floor(s.t / 60); if (n !== said) { said = n; G.live(); } go.show(paint, clock); }
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; go.mark(); tick(p, s); if (won(p, s) ? !s.fx.some(f => f.big === 'boss') : lost(p, s)) { hold = null; if (p.endless) G.rec.peak = Math.max(G.rec.peak || 0, reached(s)); paint(); return G.check(); } } const n = s.g.join('') + s.hp + '|' + s.coins + Math.floor(s.t / 60); if (n !== said) { said = n; G.live(); } go.show(paint, clock); }
     const go = live(G, step, () => { hold = null; paint(); }, s => [...[...s.o, ...s.shots].map(o => [o, 'z']), ...s.fx.map(f => [f, 'a'])]), nest = (x, y) => (y < FENCE + ROW ? 0 : LANES) + Math.max(0, Math.min(LANES - 1, Math.floor(x / C))), cell = (x, y) => y < FENCE - .1 ? -1 : nest(x, y);
     return {
+      cursor: () => ({ rows: 2, cols: LANES, y: FENCE + .3, cw: C, ch: ROW, i: 2 }), aimed(i, j) { if (hold && hold.key) { hold.over = j * LANES + i; [hold.x, hold.y] = slot(hold.over); hold.y -= .35; paint(); } },
+      key(k) { const q = G.spot(); if (k !== 'Enter' && k !== ' ' || !q) return false; if (go.begin()) return true; const i = q[1] * LANES + q[0], s = G.s; if (hold && hold.key) { const h = hold; hold = null; shove(s, h.i, i); } else if (s.g[i]) { const [x, y] = slot(i); hold = { i, key: true, over: i, x, y: y - .35 }; } else hatch(s, i); paint(); return true; },
       w: WIDE, h: H, step, draw() { if (G.s !== seen) { seen = G.s; hold = null; } paint(); }, // redrawn every second, so never let go of a held dinosaur here
       drag(x, y, x0, y0, first) { if (first) { const on = go.begin(), i = cell(x0, y0); hold = i >= 0 && G.s.g[i] ? { i } : null; egg = hold || on ? -1 : i; } if (!hold) return true; hold.x = x; hold.y = y; hold.over = nest(x, y); paint(); return true; },
       drop(x, y) { const h = hold, e = egg; hold = null; egg = -1; if (h) shove(G.s, h.i, nest(x, y)); else if (e >= 0 && cell(x, y) === e) hatch(G.s, e); paint(); }, // a tap that slipped a little still hatches
-      tap(x, y) { if (go.begin()) return; const i = cell(x, y); if (i >= 0) { hatch(G.s, i); paint(); } }
+      tap(x, y) { hold = null; if (go.begin()) return; const i = cell(x, y); if (i >= 0) { hatch(G.s, i); paint(); } }
     };
   }
 });

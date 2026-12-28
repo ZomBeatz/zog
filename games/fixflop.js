@@ -389,6 +389,11 @@ const SCENES = { cottage: room, boat, camp, party, moon, farm, pizza, castle };
 /** All the names on a board in one size: as big as the longest word allows. A name of two words goes on two lines if it has to. */
 let pen = null;
 function names(L, room) { pen = pen || document.createElement('canvas').getContext('2d'); pen.font = `700 100px ${getComputedStyle(document.body).fontFamily}`; const wide = t => pen.measureText(t).width / 100, size = Math.min(.36, ...L.flatMap(t => t.split(' ')).map(w => room / wide(w))); return { size: +size.toFixed(3), lines: t => wide(t) * size > room && t.includes(' ') ? t.split(' ') : [t] }; }
+/** Every step of a rescue, in the order you did them, and why each one had to wait or couldn't. */
+function steps(p, s) {
+  const { jobs } = at(p), said = L => { const T = L.map(j => jobs[j].tool.toLowerCase()); return T.length > 3 ? `${T.slice(0, 2).join(', ')} and ${T.length - 2} more` : T.length > 1 ? `${T.slice(0, -1).join(', ')} and ${T[T.length - 1]}` : T[0]; };
+  return `<details><summary>Your steps, and why</summary><ol>${s.d.map(j => { const wait = p.jobs.filter(k => jobs[k].first[j]), need = p.jobs.filter(k => jobs[j].first[k]); return `<li><b>${jobs[j].tool}</b> ${wait.length ? `before ${said(wait)}. Otherwise: “${jobs[wait[0]].first[j]}”` : need.length ? `after ${said(need)}. Nothing else had to wait for it.` : 'at any time. It gets in nobody\'s way.'}</li>`; }).join('')}</ol></details>`;
+}
 ZOG.add({
   id: 'fixflop', name: 'Fixflop', kind: 'Which tool?', noUndo: true, retry: true, unit: 'rescue',
   goal: "A freezing cottage, a leaky boat, a rocket stuck on the moon, a castle with a sneezing dragon: eight places where everything has gone wrong. The ad always picks the wrong tool. Can you fix everything in an order that makes sense?",
@@ -401,6 +406,8 @@ ZOG.add({
   lost: (p, s) => s.bad >= lives(p) && !won(p, s) && `${s.m} That's ${lives(p) === 2 ? 'two' : 'three'} wrong picks, which is exactly how the ad ends.`,
   status: (p, s) => s.m ? `${s.m}${won(p, s) ? '' : ` ${p.jobs.length - s.d.length} to go.`}` : `${p.jobs.length} things are wrong here. What would you fix first?`,
   hint(p, s) { const { jobs, plan } = at(p), j = plan.find(j => p.jobs.includes(j) && !s.d.includes(j) && !early(p, s, j)), next = p.jobs.filter(k => !s.d.includes(k) && jobs[k].first[j]).length; return { tool: jobs[j].tool, label: 'Use it', text: `${jobs[j].wrong} Nothing gets in the way of fixing that now${next ? `, and ${next === 1 ? 'another job has' : `${next} other jobs have`} to wait for it` : ''}. Use the ${jobs[j].tool.toLowerCase()}.`, act: s => { use(p, s, jobs[j].tool); } }; },
+  aside: (p, s, good) => good && steps(p, s),
+  keys: 'Number keys use a tool, counting from the top left. Or go to one with the arrow keys or Tab, and press Enter.',
   view(G) {
     const { p, el } = G, n = p.tools.length, per = n > 12 ? 5 : 4, rows = Math.ceil(n / per), cw = 10 / per, ch = 1.95, top = 7.15, H = top + rows * ch, scene = SCENES[p.at || 'cottage'], fit = names(p.tools, cw - .3), was = j => p.jobs.includes(j), used = t => G.s.d.includes(of(p, t)) || G.s.x.includes(t); let old = null;
     el.innerHTML = `<svg viewBox="0 0 10 ${H}"><g class="room"></g><g class="lives"></g><g class="tools"></g></svg>`; const $ = c => el.querySelector(c), cell = i => [(i % per + .5) * cw, top + (Math.floor(i / per) + .5) * ch];
@@ -413,6 +420,8 @@ ZOG.add({
         if (old && s.bad > old.bad) shake($('.room')); if (old && s.d.length > old.d.length) move($('.room'), [{ opacity: .55 }, { opacity: 1 }], 350); old = { bad: s.bad, d: s.d.slice() };
         if (was('cold') && !s.d.includes('cold') && !ZOG.still()) $('.folk').animate([{ transform: 'translateX(-.03px)' }, { transform: 'translateX(.03px)' }], { duration: 90, iterations: Infinity, direction: 'alternate' });
       },
+      spots: () => p.tools.map((t, i) => { const [x, y] = cell(i); return { id: t, x: x - cw / 2 + .08, y: y - ch / 2 + .08, w: cw - .16, h: ch - .16, say: `${i + 1}, ${t}`, off: used(t) }; }).filter(q => !q.off),
+      key(k) { const t = p.tools[k === '0' ? 9 : k - 1]; if (!t || used(t)) return false; G.commit(s => { use(p, s, t); }); return true; },
       tap(x, y) { if (y < top) return; const i = Math.floor((y - top) / ch) * per + Math.floor(x / cw), t = p.tools[i]; if (!t || used(t)) return; G.commit(s => { use(p, s, t); }); }
     };
   }

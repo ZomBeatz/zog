@@ -1,8 +1,9 @@
 /* Dampduke: match tiles to work the pump before the water reaches the duke's chin. */
 {
-const { int, range, brag, sketch, sprite, layer, stamp, svg, oval, caption, path, live, HUES, MARKS } = ZOG;
+const { int, range, many, brag, sketch, sprite, layer, stamp, svg, oval, caption, path, live, HUES, MARKS } = ZOG;
 /* kinds = different tiles, goals = how many of each wanted tile, slack = time you get compared with a steady player, so under 1 you have to be quicker than that. */
-const LV = { easy: { kinds: 5, goals: [14, 14], slack: 2.1 }, medium: { kinds: 5, goals: [18, 18, 14], slack: 1.65 }, hard: { kinds: 6, goals: [20, 18, 16], slack: 1.35 }, expert: { kinds: 6, goals: [26, 24, 22], slack: 1.2 }, master: { kinds: 7, goals: [26, 24, 22], slack: 1 }, emperor: { kinds: 7, goals: [28, 26, 24, 22], slack: .88 } };
+const LV = { calm: { kinds: 5, goals: [10, 10], still: true }, easy: { kinds: 5, goals: [14, 14], slack: 2.1 }, medium: { kinds: 5, goals: [18, 18, 14], slack: 1.65 }, hard: { kinds: 6, goals: [20, 18, 16], slack: 1.35 }, expert: { kinds: 6, goals: [26, 24, 22], slack: 1.2 }, master: { kinds: 7, goals: [26, 24, 22], slack: 1 }, emperor: { kinds: 7, goals: [28, 26, 24, 22], slack: .88 } };
+const SHAPE = ['circle', 'triangle', 'square', 'diamond', 'star', 'plus', 'heart']; // what's on each kind of tile
 const N = 7, TINT = [0, 1, 2, 3, 4, 5, 6], LINE = 8, POST = 16, BOMB = 24, kind = v => v & 7, xy = i => [i % N, Math.floor(i / N)];
 const next = s => { s.seed = (Math.imul(s.seed, 1103515245) + 12345) >>> 0; return s.seed >>> 16; };
 /** Every run of three or more, as lists of cells. */
@@ -25,11 +26,11 @@ function burst(s, at = []) {
   s.pop = { t: 0, gone: [...blast(s.g, cells)], make }; return true;
 }
 function settle(s) { // take the popped tiles away and let the rest fall
-  const { gone, make } = s.pop; s.pop = null; for (const i of gone) { const k = kind(s.g[i]), q = s.want.findIndex(w => w[0] === k); if (q >= 0 && s.want[q][1] > 0) s.want[q][1]--; else s.water = Math.max(0, s.water - s.ease); s.g[i] = -1; } make.forEach(([i, v]) => { s.g[i] = v; });
+  const { gone, make } = s.pop, left = s.want.reduce((n, w) => n + w[1], 0); s.pop = null; for (const i of gone) { const k = kind(s.g[i]), q = s.want.findIndex(w => w[0] === k); if (q >= 0 && s.want[q][1] > 0) s.want[q][1]--; else s.water = Math.max(0, s.water - s.ease); s.g[i] = -1; } if (s.still && s.chain === 1 && s.want.reduce((n, w) => n + w[1], 0) === left) s.water = Math.min(1, s.water + .09); make.forEach(([i, v]) => { s.g[i] = v; });
   for (let x = 0; x < N; x++) { let y = N - 1; for (let q = N - 1; q >= 0; q--) { const i = q * N + x; if (s.g[i] < 0) continue; const j = y * N + x; if (j !== i) { s.g[j] = s.g[i]; s.g[i] = -1; s.off[j] = y - q; } y--; } for (let q = y; q >= 0; q--) { s.g[q * N + x] = next(s) % s.kinds; s.off[q * N + x] = y + 1; } }
 }
 const stir = s => { do { s.g = s.g.map(v => v >= LINE ? v : next(s) % s.kinds); } while (runs(s.g).length || !moves(s.g).length); s.off = Array(N * N).fill(1); s.stirred = 90; };
-const start = p => ({ g: p.g.slice(), off: Array(N * N).fill(0), seed: p.seed, kinds: p.kinds, want: p.want.map(w => w.slice()), water: .04, rise: p.rise, ease: p.ease, pop: null, swap: null, t: 0, idle: 0, stirred: 0, chain: 0 });
+const start = p => ({ g: p.g.slice(), off: Array(N * N).fill(0), seed: p.seed, kinds: p.kinds, want: p.want.map(w => w.slice()), water: .04, rise: p.rise, ease: p.ease, pop: null, swap: null, t: 0, idle: 0, stirred: 0, chain: 0, still: p.still ? 1 : 0 });
 const calm = s => !s.pop && !s.swap && !s.off.some(v => v > 0), won = (p, s) => s.want.every(w => w[1] <= 0), lost = (p, s) => !won(p, s) && s.water >= 1 && 'Glub! The duke got soaked. He\'s fine, but his wig isn\'t.';
 function swap(s, a, b) { if (!calm(s) || !close(a, b)) return false; const ok = both(s.g, a, b) || runs(swapped(s.g, a, b)).length > 0; s.swap = { a, b, t: 0, ok }; s.idle = 0; return ok; }
 function tick(p, s) {
@@ -45,7 +46,7 @@ const best = s => moves(s.g).reduce((m, q) => { const v = worth(s, q); return v 
 function make(r, level) {
   const V = LV[level], seed = 1 + int(r, 2 ** 30), t = { seed, kinds: V.kinds, g: Array(N * N).fill(0) }; stir(t); const picks = ZOG.shuffle(r, range(V.kinds)), p = { g: t.g, seed: t.seed, kinds: V.kinds, want: V.goals.map((n, i) => [picks[i], n]), rise: 0, ease: 0 };
   const s = start(p); let wait = 0; while (!won(p, s) && s.t < 40000) { if (calm(s) && ++wait > 80) { const m = best(s); if (m) swap(s, m[0], m[1]); wait = 0; } tick(p, s); } // a steady player: one good move every second and a half or so
-  if (!won(p, s)) return null; p.time = Math.round(s.t / 60 * V.slack); p.rise = 1 / (p.time * 60); p.ease = .0012; return p;
+  if (!won(p, s)) return null; if (V.still) return Object.assign(p, { still: true }); p.time = Math.round(s.t / 60 * V.slack); p.rise = 1 / (p.time * 60); p.ease = .0012; return p;
 }
 
 /* ---------- Looks ---------- */
@@ -58,10 +59,14 @@ ZOG.add({
   theme: { bg: '#3d2a5c', rise: '#553d7c', line: '#7a5fa8', text: '#f7f0ff', dim: '#cfbdea', hot: '#ffc62e', ink: '#2c1b45' },
   art: `<rect width="120" height="90" fill="#8a6bb8"/><path d="M0 0H120V12H0z" fill="#6d4f9c"/><path d="M96 14H120V28H96z" fill="#7c869c"/><path d="M96 20Q86 22 84 90H100Q100 40 104 28z" fill="#6fc3f0"/><g transform="translate(54 96) scale(19)">${svg([...DUKE, ...MOOD[1]])}</g><path d="M0 60q10-5 20 0t20 0 20 0 20 0 20 0 20 0V90H0z" fill="#3a9fe0" opacity=".72"/>`,
   rules: ['Swap two tiles next to each other to line up three or more of the same kind. Drag a tile, or tap one and then its neighbor.', 'The numbers at the top show which tiles the pump needs. Collect them all and the water drains away.', 'The water never stops rising. Matching tiles you <i>don\'t</i> need pushes it back a tiny bit.', 'Four in a row makes a <b>stripe</b> that clears a whole row or column. Five, or a corner, makes a <b>bomb</b>.', 'Swap two special tiles with each other and both go off.', 'If you\'re stuck for a few seconds, a possible move starts to glow.'],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: { easy: 'Slow leak', medium: 'Steady leak', hard: 'Six kinds of tile', expert: 'Burst pipe', master: 'Seven kinds of tile', emperor: 'Four jobs and a flood' }[k] }])),
-  make, start, won, lost, rate: (p, s, lv) => { const top = Math.min(.9, 1.06 / LV[lv].slack), two = (top + 1) / 2; return [s.water <= top ? 3 : s.water <= two ? 2 : 1, `Keep the water under ${Math.round(top * 100)}% for all three stars.`]; },
-  extra: (p, s) => `The water got ${Math.round(s.water * 100)}% of the way up. ${brag(p)}`, clock: (p, s) => `${Math.max(0, Math.ceil((1 - s.water) * p.time))}s`,
-  status: (p, s) => !s.t ? 'Swap tiles to line up three. Collect the ones shown at the top.' : s.stirred ? 'No moves left, so the tiles were mixed up.' : s.water > .75 ? 'It\'s at his collar! Hurry!' : s.water > .4 ? 'The duke would like you to know his socks are wet.' : 'Collect the tiles shown at the top.',
+  levels: Object.fromEntries(Object.entries(LV).map(([k, V_]) => [k, { name: V_.still ? 'No flood' : k[0].toUpperCase() + k.slice(1), little: !!V_.still, info: { calm: 'Water only rises when a match doesn\'t help', easy: 'Slow leak', medium: 'Steady leak', hard: 'Six kinds of tile', expert: 'Burst pipe', master: 'Seven kinds of tile', emperor: 'Four jobs and a flood' }[k] }])),
+  make, start, won, lost, rate: (p, s, lv) => { const top = p.still ? .3 : Math.min(.9, 1.06 / LV[lv].slack), two = (top + 1) / 2; return [s.water <= top ? 3 : s.water <= two ? 2 : 1, `Keep the water under ${Math.round(top * 100)}% for all three stars.`]; },
+  extra: (p, s) => `The water got ${Math.round(s.water * 100)}% of the way up. ${brag(p)}`, clock: (p, s) => p.still ? `${Math.round(s.water * 100)}%` : `${Math.max(0, Math.ceil((1 - s.water) * p.time))}s`,
+  keys: 'The arrow keys go from tile to tile. Enter picks one up, and then an arrow key swaps it that way.',
+  status(p, s) {
+    const L = s.want.filter(w => w[1] > 0).map(([k, n]) => many(n, SHAPE[k], k === 5 ? 'pluses' : undefined)), at = s.water < .12 ? 'at his shoes' : s.water < .3 ? 'at his knees' : s.water < .5 ? 'at his belt' : s.water < .75 ? 'at his chest' : 'at his collar'; if (s.t && s.stirred) return 'No moves left, so the tiles were mixed up.'; if (!L.length) return 'The pump is running!';
+    const list = L.length > 1 ? `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}` : L[0]; return !s.t ? `Swap tiles to line up three. Collect ${list}.` : `${list[0].toUpperCase() + list.slice(1)} to go. Water ${at}${s.water > .75 && !p.still ? '! Hurry!' : '.'}`;
+  },
   view(G) {
     const { p } = G, W = 10, TOP = 5.5, C = W / N, H = TOP + W; let said = '', clock = 0, sel = -1, moved = false, shown = G.s.water, wish = null, mine = 0;
     const tile = (c, v, x, y, z = 1, glow) => sprite(c, 'tile' + v + (glow ? 'g' : ''), [-.8, -.8, 1.6, 1.6], x, y, z, c => face(c, v, 0, 0, 1, glow)), face = (c, v, x, y, z, glow) => {
@@ -86,9 +91,11 @@ ZOG.add({
     });
     /** Swap now, or as soon as everything has landed, if those two tiles are still there. */
     const trade = (a, b) => { const s = G.s; sel = -1; if (calm(s)) swap(s, a, b); else wish = { s, a, b, was: [s.g[a], s.g[b]] }; };
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (sel >= 0 && s.g[sel] !== mine) sel = -1; if (wish && calm(s)) { const w = wish; wish = null; if (w.s === s && s.g[w.a] === w.was[0] && s.g[w.b] === w.was[1]) swap(s, w.a, w.b); } if (won(p, s) || lost(p, s)) { sel = -1; paint(); return G.check(); } } const n = Math.ceil((1 - s.water) * p.time) + '|' + s.want.map(w => w[1]) + (s.stirred > 0); if (n !== said) { said = n; G.live(); } paint(); }
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / 60) { clock -= 1 / 60; tick(p, s); if (sel >= 0 && s.g[sel] !== mine) sel = -1; if (wish && calm(s)) { const w = wish; wish = null; if (w.s === s && s.g[w.a] === w.was[0] && s.g[w.b] === w.was[1]) swap(s, w.a, w.b); } if (won(p, s) || lost(p, s)) { sel = -1; paint(); return G.check(); } } const n = Math.ceil((1 - s.water) * (p.time || 100)) + '|' + s.want.map(w => w[1]) + (s.stirred > 0); if (n !== said) { said = n; G.live(); } paint(); }
     const go = live(G, step, () => paint()), cell = (x, y) => y < TOP || y >= H || x < 0 || x >= W ? -1 : Math.floor((y - TOP) / C) * N + Math.floor(x / C);
     return {
+      cursor: () => ({ rows: N, cols: N, y: TOP, cw: C, ch: C, i: 3, j: 3 }),
+      key(k) { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k]; if (!d || sel < 0 || !G.keys()) return false; const x = sel % N + d[0], y = Math.floor(sel / N) + d[1]; if (x >= 0 && y >= 0 && x < N && y < N) { trade(sel, y * N + x); G.point(x, y); paint(); } return true; },
       w: W, h: H, step, draw: paint,
       drag(x, y, x0, y0, first) { if (go.begin()) { moved = true; return true; } if (first) moved = false; if (moved) return true; const a = cell(x0, y0), dx = x - x0, dy = y - y0; if (a < 0 || Math.max(Math.abs(dx), Math.abs(dy)) < C * .4) return true; moved = true; const side = Math.abs(dx) > Math.abs(dy), b = a + (side ? Math.sign(dx) : Math.sign(dy) * N); if (b >= 0 && b < N * N && close(a, b)) trade(a, b); return true; }, drop() { moved = false; },
       tap(x, y) { if (go.begin()) return; const i = cell(x, y); if (i < 0) return; if (sel >= 0 && close(sel, i)) trade(sel, i); else { sel = sel === i ? -1 : i; mine = G.s.g[i]; } paint(); }

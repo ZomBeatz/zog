@@ -196,6 +196,7 @@ function tick(p, s, dt) {
   if (s.l.length) { const seen = {}; s.l = s.l.filter(e => { const c = seen[e[0]] = (seen[e[0]] || 0) + 1; if (c <= holds(s.n[e[0]])) return true; hits.push(['drop', e[0], e[1]]); return false; }); } // too weak to keep that many lines going
   return hits;
 }
+const KINDS_ = ['Crypt', 'Church', 'Fort', 'Archer tower', 'Brute pit', 'Keep', 'Cannon'];
 const has = (s, who) => s.o.includes(who) || s.z.some(z => z[2] === who), beaten = s => s.o.every(o => o < 2) && s.z.every(z => z[2] < 2);
 /* Upgrades for the March, bought with bones. Quick battles and daily trials never use them, so those stay fair. */
 const KIT = [['Head start', 'Your first crypt starts with 3 more zombies', 5], ['Rich soil', 'Your crypts raise zombies 4% faster', 5], ['Quick feet', 'Your hordes march 4% faster', 5], ['Thick walls', 'Attackers hurt your crypts 5% less', 5], ['Fast hands', 'Your archers and cannons reload 8% faster', 5], ['Spare brains', 'Start each battle with 1 more brain', 3]];
@@ -286,6 +287,10 @@ const svg = a => a.map(e => `<path d="${e[1]}" fill="${e[0]}"/>`).join('');
 const icon = k => `<svg viewBox="-1 -1.75 2 2.5" width="40" height="50" style="float:left;margin:2px 12px 2px 0" aria-hidden="true">${svg(cryptArt(k, COL[1]))}</svg>`;
 
 /** What to do next on the teaching maps: [text, drag from, drag to], or a tap when there's no second crypt. */
+/** How long it takes to capture crypt j once i sends its zombies there too: { n: how many to beat, t: seconds }, or t: 0 if it fills up faster than that. */
+function outlook(p, s, i, j) {
+  const from = new Set([i, ...s.l.filter(e => e[1] === j && s.o[e[0]] === 1).map(e => e[0])]), each = q => p.kind[j] === 2 ? p.kind[q] === 4 ? .8 : .5 : 1; let v = 0; for (const q of from) v += pace(p, s, q) * each(q); v *= s.t > MOON ? 2 : 1; if (s.o[j] > 1 && !outOf(s, j).length) v -= pace(p, s, j); const n = Math.floor(s.n[j]) + 1; return { n, t: v > .08 ? Math.ceil(n / v + far(p, i, j) / PACE) : 0 };
+}
 function lesson(p, s) {
   const mine = i => s.o[i] === 1, on = (i, j) => joined(s, i, j);
   const go = text => { for (const i of range(s.o.length).reverse()) if (mine(i) && !outOf(s, i).some(e => !mine(e[1]))) for (const j of range(s.o.length)) if (!mine(j) && clear(p, i, j) && far(p, i, j) < 6) return [text, i, j]; return [text]; };
@@ -309,6 +314,7 @@ const POWERS = ['Raise', 'Freeze', 'Hex'], clockText = t => `${Math.floor(t / 60
 
 ZOG.add({
   id: 'hordeline', name: 'Hordeline', kind: 'Zombie tower battle', arcade: true, fast: true, unit: 'battle', rev: 2,
+  keys: 'The arrow keys or Tab go from crypt to crypt. Enter picks one of yours, and Enter again on another one sends its horde there. Do the same once more to cut the line, or press Enter twice on a linked crypt to rush. Keys 1 to 3 use your powers.',
   goal: 'Send hordes from crypt to crypt and capture every rival. Win stages of the March to earn bones, upgrades and outfits.',
   theme: { bg: '#5c1f2c', rise: '#7a2e3c', line: '#9c4a55', text: '#fff0e2', dim: '#ecc0b2', hot: '#ffcf4a', ink: INK },
   art: `<rect width="120" height="90" fill="#d79a62"/><path d="M0 62Q40 50 70 62T120 58V90H0z" fill="#c78750"/><path d="M34 60L88 36" stroke="#7ed957" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/><g transform="translate(24 62) scale(22)">${svg(cryptArt(0, COL[1]))}</g><g transform="translate(97 38) scale(20)">${svg(cryptArt(2, COL[2]))}</g><g transform="translate(48 63) scale(26)">${svg(zed(COL[1], 0, 1))}</g><g transform="translate(60 57) scale(26)">${svg(zed(COL[1], 1, 1))}</g><g transform="translate(72 51) scale(26)">${svg(zed(COL[1], 0, 1))}</g>`,
@@ -347,6 +353,13 @@ ZOG.add({
     const r = rng(p.seed), tufts = range(60).map(() => [r() * W, r() * H, r()]), clearOf = (x, y, d) => p.at.every(a => dist(a[0] - x, a[1] - y) > d) && p.walls.every(w => near(x, y, ...w) > .7);
     const stones = range(26).map(() => [r() * W, .8 + r() * (H - 1.2), r()]).filter(q => clearOf(q[0], q[1], 1.35));
     const find = (x, y, R) => { let b = -1, d0 = R; p.at.forEach(([a, e], i) => { const d = dist(a - x, e - .2 - y); if (d < d0) { d0 = d; b = i; } }); return b; };
+    const telling = () => G.lv === 'easy', whose = i => s_(i) === 1 ? 'yours' : s_(i) ? WHO[s_(i)].toLowerCase() + '\'s' : 'no one\'s', s_ = i => G.s.o[i];
+    /** The keyboard: Enter picks one of your crypts, and then where its horde goes. */
+    const press = i => {
+      const s = G.s; if (!going && (s.t || !p.lesson)) { going = true; if (s.t) return; } going = true; if (armed) { if (s.o[i] > 1) use(2, i); else { armed = false; powers(); } return; }
+      if (aim && aim.key) { const a = aim.i; aim = null; if (s.o[a] !== 1) return; if (a === i) return G.view.tap(...p.at[i]); if (joined(s, a, i)) { unlink(s, a, i); pop(i, 'Line cut'); return G.live(); } aim = { i: a, j: i }; return G.view.drop(); }
+      if (s.o[i] === 1) aim = { i, j: -1, x: p.at[i][0], y: p.at[i][1], key: true }; else pop(i, 'Pick a green one first');
+    };
     const pop = (i, text, col = '#fff') => { pops = pops.filter(q => q.i !== i).slice(-6); pops.push({ i, x: p.at[i][0], y: p.at[i][1] - 1.2, text, col, age: 0 }); };
 
     /** Draw the ground, crypts and zombies once for this screen size; after that they're only stamped. */
@@ -423,6 +436,7 @@ ZOG.add({
       });
       puffs.forEach(q => { c.globalAlpha = 1 - q.age / .45; c.fillStyle = q.col; const R = .15 + q.age * q.big; for (let i = 0; i < 6; i++) { c.beginPath(); c.arc(q.x + Math.cos(i * 1.05) * R, q.y + Math.sin(i * 1.05) * R, .09, 0, 7); c.fill(); } }); c.globalAlpha = 1;
       if (cut) { c.strokeStyle = '#fff'; c.lineWidth = .1; c.beginPath(); c.moveTo(cut[0], cut[1]); c.lineTo(cut[2], cut[3]); c.stroke(); }
+      if (aim && aim.j >= 0 && s.o[aim.j] !== 1 && telling() && clear(p, aim.i, aim.j)) { const q = outlook(p, s, aim.i, aim.j), [x, y] = p.at[aim.j], t = q.t ? `${q.n} to beat: about ${q.t} s` : 'It fills up too fast'; words(t, Math.max(3, Math.min(W - 3, x)), Math.max(1.1, y - 1.6), .46, q.t ? '#ffe9a8' : '#ffb3a8'); }
       pops.forEach(q => { c.globalAlpha = Math.min(1, (1.1 - q.age) * 3); words(q.text, Math.max(1.3, Math.min(W - 1.3, q.x)), Math.max(1, q.y - q.age * .7), .5, q.col); }); c.globalAlpha = 1;
       // Who's winning: each side's share of all the zombies
       const share = Array(5).fill(0); s.o.forEach((o, i) => { if (o) share[o] += s.n[i] + 1; }); for (const z of s.z) share[z[2]] += z[7]; const sum = share.reduce((a, b) => a + b) || 1; let x = .15; const wide = W - .3;
@@ -469,13 +483,16 @@ ZOG.add({
       if (!el.contains(cv)) return; requestAnimationFrame(loop);
       const dt = Math.min(.05, Math.max(0, (now - last) / 1000 || 0)); last = now; clock += dt; frame++;
       if (!G.alive()) { going = false; return; } if (G.won && quit && !puffs.length && !waves.length && !pops.length) return;
-      if (going && !G.won) { step(dt); if (G.fast && going && !G.won) step(dt); }
+      if (going && !G.won) { step(dt * Math.min(1, G.fast)); if (G.fast > 1 && going && !G.won) step(dt); }
       for (let i = 0; i < N; i++) { bump[i] = Math.max(0, bump[i] - dt * 6); swell[i] = Math.max(0, swell[i] - dt * 3); }
       const age = (L, t) => L.length ? L.filter(q => (q.age += dt) < t) : L; puffs = age(puffs, .45); waves = age(waves, .5); bolts = age(bolts, .2); pops = age(pops, 1.1);
-      if (going || aim || G.won || frame % 3 === 0) paint(); quit = G.won; // nothing much moves while paused, so save the battery
+      if (going || aim || G.won || frame % 3 === 0) { paint(); if (G.aim) G.aim(); } quit = G.won; // nothing much moves while paused, so save the battery
     })(0);
     return {
       w: W, h: H, draw() { quit = false; powers(); }, step(dt) { going = true; step(dt); },
+      spots: () => p.at.map(([x, y], i) => ({ id: i, x: x - 1.05, y: y - 1.35, w: 2.1, h: 2.35, first: G.s.o[i] === 1, go: () => press(i), say: `${KINDS_[p.kind[i]] || 'Crypt'}, ${whose(i)}, ${Math.max(0, Math.floor(G.s.n[i]))} zombies${aim && aim.key && G.s.o[i] !== 1 ? (q => q.t ? `, about ${q.t} seconds to take` : ', and it fills up too fast to take')(outlook(p, G.s, aim.i, i)) : ''}` })),
+      aimed(i) { if (aim && aim.key && p.at[i]) { [aim.x, aim.y] = p.at[i]; aim.j = i === aim.i ? -1 : i; } },
+      key(k) { const n = '123'.indexOf(k); if (n >= 0 && n < p.powers) { if (ready(p, G.s, n) || armed) use(n); return true; } if ((k === ' ' || k === 'Enter') && !going && G.s.t) { going = true; return true; } return false; },
       tap(x, y) {
         const s = G.s, i = find(x, y, 1.15); if (!going && (s.t || !p.lesson)) { going = true; return; } going = true;
         if (armed) { if (i >= 0 && s.o[i] > 1) use(2, i); else { armed = false; powers(); } return; }
@@ -500,5 +517,5 @@ ZOG.add({
     };
   }
 });
-ZOG.get('hordeline').parts = { tick, decide, beaten, has, clear, slots, holds, link, rush, far, LV, start, stage, cast, ready, capOf, lesson, KIT };
+ZOG.get('hordeline').parts = { tick, decide, beaten, has, clear, slots, holds, link, rush, far, LV, start, stage, cast, ready, capOf, lesson, outlook, KIT };
 }

@@ -34,7 +34,7 @@ const CK = (() => {
 const FR = (() => {
   const LINES = [], THRU = range(42).map(() => []); for (let r = 0; r < 6; r++) for (let c = 0; c < 7; c++) for (const [a, b] of [[0, 1], [1, 0], [1, 1], [1, -1]]) if (r + 3 * a < 6 && c + 3 * b < 7 && c + 3 * b >= 0) { const L = range(4).map(k => (r + k * a) * 7 + c + k * b); for (const i of L) THRU[i].push(LINES.length); LINES.push(L); }
   const top = (b, c) => { for (let r = 0; r < 6; r++) if (!b[r * 7 + c]) return r; return -1; }, moves = s => range(7).filter(c => top(s.b, c) >= 0), four = b => LINES.find(L => b[L[0]] && L.every(i => b[i] === b[L[0]]));
-  const start = p => ({ b: Array(42).fill(0), t: p.first, n: 0, last: null }), play = (s, c) => { const i = top(s.b, c) * 7 + c; s.b[i] = s.t + 1; s.t ^= 1; s.n++; s.last = i; }, end = s => { const L = four(s.b); return L ? s.b[L[0]] - 1 : s.n > 41 ? 2 : undefined; };
+  const start = p => ({ b: Array(42).fill(0), t: p.first, n: 0, last: null }), play = (s, c) => { const i = top(s.b, c) * 7 + c; s.b[i] = s.t + 1; s.t ^= 1; s.n++; s.prev = s.last; s.last = i; }, end = s => { const L = four(s.b); return L ? s.b[L[0]] - 1 : s.n > 41 ? 2 : undefined; };
   const R0 = rng(77), Z = range(84).map(() => [Math.floor(R0() * 4294967296) | 0, Math.floor(R0() * 4294967296) | 0]), SZ = 1 << 17, ORDER = [3, 2, 4, 1, 5, 0, 6], WORTH = [0, 1, 7, 32]; let KA, KB, KV;
   function* think(s, wit, r, most = 45e4, ms = 1300) {
     const can = moves(s); if (can.length < 2) return can[0]; if (r() < [0, .3, .06, 0, 0][wit]) return pick(r, can); if (!KA) { KA = new Int32Array(SZ); KB = new Int32Array(SZ); KV = new Int32Array(SZ); } KA.fill(0); KV.fill(0);
@@ -73,6 +73,21 @@ const DB = (() => {
   return { BOX, SIDE, moves, start, play, end, count, think, sides, safe, chains, worth, run };
 })();
 
+/* ---------- Four in a row, in words ---------- */
+/** The columns where t would make four right away, each with the hole and the line it fills. */
+const fours = (b, t) => range(7).flatMap(c => { const r = FR.top(b, c); if (r < 0) return []; const i = r * 7 + c, q = b.slice(); q[i] = t + 1; const L = FR.four(q); return L ? [{ c, i, L }] : []; });
+/** Why column c is a good one. */
+function why(s, c) {
+  const t = s.t, o = t ^ 1, i = FR.top(s.b, c) * 7 + c, them = TEAM[o], b = s.b.slice(), x = s.b.slice(); if (fours(b, t).some(q => q.c === c)) return 'This makes four in a row!'; if (fours(b, o).some(q => q.c === c)) return `Block here, or the ${them} get four in a row.`; b[i] = t + 1; x[i] = o + 1;
+  const mine = fours(b, t).length; if (mine > 1) return `This makes two threats at once, and the ${them} can only block one.`; if (fours(x, o).length > 1) return `Go here first. If the ${them} did, they'd have two ways to make four.`;
+  if (mine) return `This makes three in a row, so the ${them} have to block.`; if (range(7).some(d => { const r = FR.top(b, d); if (r < 0) return false; const z = b.slice(); z[r * 7 + d] = t + 1; return fours(z, t).length > 1; })) return 'This gets a double threat ready for your next turn.';
+  if (range(7).filter(d => d !== c).some(d => { const r = FR.top(s.b, d); if (r < 0 || r > 4) return false; const z = s.b.slice(); z[r * 7 + d] = t + 1; return fours(z, o).some(q => q.c === d); })) return `Other columns would open up a hole that the ${them} need. This one is safe.`; return Math.abs(c - 3) < 2 ? 'The middle columns are part of the most lines of four.' : 'This keeps the most lines open for you.';
+}
+/** How a game of four in a row got lost. */
+function moral(s) {
+  const L = FR.four(s.b), i = s.last; if (!L || s.b[i] !== 2) return ''; const b = s.b.slice(); b[i] = 0; const W = fours(b, 1), them = 'The squirrels'; if (W.length > 1) { const [p, q] = W, same = p.L.filter(k => q.L.includes(k)).length > 2; return `${same ? `${them} had three in a row with both ends open` : `${them} had two ways to make four at once`}, and you can only block one. Next time, step in when they have two.`; }
+  if (s.prev === i - 7) return 'Your last piece landed right under the hole they needed, and theirs went on top of it.'; const k = i % 7 + 1; return `${them} had three, and only needed column ${k}. A piece of yours there would have stopped them.`;
+}
 const GAME = { ck: CK, fr: FR, db: DB }, make = (r, level, breathe, num) => ({ k: LV[level].k, wit: LV[level].wit, first: num & 1 ? 0 : 1, seed: int(r, 1e9) }), start = p => GAME[p.k].start(p), over = (p, s) => GAME[p.k].end(s);
 const run = T => { for (;;) { const q = T.next(); if (q.done) return q.value; } };
 let book = null; // everyone's wins so far at this level
@@ -101,11 +116,13 @@ ZOG.add({
   rules: ['Play the computer, or pick <b>Two players</b> and share one phone. You\'re the pigeons. The two sides take turns going first.', '<b>Checkers:</b> tap a piece, then where it should go, or drag it. Pieces move one step diagonally toward the other side.', 'Take a piece by jumping over it. If you can jump, you have to, and you keep going for as long as you can. Reach the far side and your piece becomes a king, which can also go backward.', 'If nothing is taken and no plain piece moves for 60 turns, it\'s a tie.', '<b>Four in a row:</b> tap a column to drop a piece. Four in a line wins, across, up or slanted.', '<b>Dots and boxes:</b> tap between two dots to draw a line. Whoever draws the fourth side of a box gets it and goes again. Most boxes wins.', 'Undo takes back your last move, and the computer\'s reply with it.'],
   levels: LV, tags: Object.values(KIND), make, start, won, lost,
   extra: (p, s) => { const w = over(p, s), n = score(p, s); return w === 2 ? `It's a tie, so you'll have to share the bench.${tally(p)}` : `${p.wit ? 'The bench is yours! You win' : `The ${TEAM[w]} win`}${n}${p.wit ? '.' : '!'}${tally(p)}`; },
+  aside: (p, s) => { const t = p.k === 'fr' && p.wit && over(p, s) === 1 && moral(s); return t && `<p>${t}</p>`; },
+  keys: 'In four in a row, keys 1 to 7 drop a piece in that column. In the other two, the arrow keys or Tab pick a piece or a line, and Enter uses it.',
   clock: (p, s) => `Turn ${over(p, s) === undefined ? s.n + 1 : s.n}`,
   status(p, s, G) {
     if (G && G.say) return G.say; const w = over(p, s); if (w !== undefined) return ''; const me = !p.wit || s.t === 0, who = p.wit ? 'Your turn.' : `It's the ${TEAM[s.t]}' turn.`; if (!me) return s.again ? 'The squirrels got a box, so they go again.' : 'The squirrels are thinking.'; if (p.k === 'ck' && CK.moves(s)[0].x.length) return `${who} You have to jump.`; if (p.k === 'db' && s.again) return `${p.wit ? 'You' : 'The ' + TEAM[s.t]} got ${s.again > 1 ? 'two boxes' : 'a box'}, so go again.`; return s.n > 1 ? who : `${who} ${{ ck: 'Tap a piece, then where it should go.', fr: 'Tap a column to drop a piece.', db: 'Tap between two dots to draw a line.' }[p.k]}`;
   },
-  hint(p, s) { if (p.wit && s.t) return { text: 'It\'s the squirrels\' turn. Wait and see what they do.', label: '' }; const m = run(GAME[p.k].think(s, 4, rng(s.n + 5), p.k === 'ck' ? 9e4 : 2e5, 600)); return { m, label: { ck: 'Move it', fr: 'Drop it', db: 'Draw it' }[p.k], text: { ck: m => m.x.length ? `Jump with this one and take ${m.x.length > 1 ? many(m.x.length, 'piece') : 'a piece'}.` : 'Move this one here.', fr: () => 'I\'d drop it in this column.', db: () => { const q = DB.SIDE[m].some(i => DB.sides(s.b, i) === 3); return q ? 'Draw this line and take the box.' : 'I\'d draw this line.'; } }[p.k](m), act: s => settle(p, s, m) }; },
+  hint(p, s) { if (p.wit && s.t) return { text: 'It\'s the squirrels\' turn. Wait and see what they do.', label: '' }; const m = run(GAME[p.k].think(s, 4, rng(s.n + 5), p.k === 'ck' ? 9e4 : 2e5, 600)); return { m, label: { ck: 'Move it', fr: 'Drop it', db: 'Draw it' }[p.k], text: { ck: m => m.x.length ? `Jump with this one and take ${m.x.length > 1 ? many(m.x.length, 'piece') : 'a piece'}.` : 'Move this one here.', fr: m => why(s, m), db: () => { const q = DB.SIDE[m].some(i => DB.sides(s.b, i) === 3); return q ? 'Draw this line and take the box.' : 'I\'d draw this line.'; } }[p.k](m), act: s => settle(p, s, m) }; },
   view(G) {
     const { p, lv } = G, K = GAME[p.k], W = 10, H = 12.9, CELL = { ck: 1.175, fr: 1.32, db: 1.7 }[p.k], X0 = { ck: .3, fr: .38, db: .75 }[p.k], Y0 = { ck: 1.75, fr: 3.12, db: 2.2 }[p.k]; book = ((G.rec.duels = G.rec.duels || {})[lv] = G.rec.duels[lv] || [0, 0, 0]);
     let sel = -1, way = [], hover = null, anim = null, raf = 0, job = null, seen = null, seenN = -1, was = null; const S = () => G.s, mine = () => !G.won && (!p.wit || G.s.t === 0) && over(p, G.s) === undefined, still = ZOG.still();
@@ -155,8 +172,16 @@ ZOG.add({
       if (end.length && (end.length === 1 || !next.length)) return put(end[0]); if (next.length) { if (next.length === 1) return put(next[0]); way.push(i); return paint(); }
       G.say = ''; if (i >= 0 && CK.own(G.s.b[i], G.s.t)) { if (way.length === 1 && way[0] === i) way = []; else if (L.some(m => m.w[0] === i)) way = [i]; else { way = []; G.say = L[0].x.length ? 'You have to jump. The pieces with a ring around them can.' : 'That one can\'t go anywhere right now.'; } } else way = []; const say = G.say; G.live(); G.say = say;
     }
+    const pickLine = (e, go) => { const [a, b, d, g] = line(e), [x0, y0] = pt(a, b), [x1, y1] = pt(d, g), z = .24; return { id: e, x: x0 - z, y: y0 - z, w: x1 - x0 + z * 2, h: y1 - y0 + z * 2, say: `A line ${a === d ? 'down' : 'across'}, row ${b + 1}, column ${a + 1}`, go }; };
+    const spots = () => {
+      if (!mine() || anim) return []; const s = S(); if (p.k === 'db') return DB.moves(s).map(e => pickLine(e, () => put(e)));
+      if (p.k === 'fr') return FR.moves(s).map(c => ({ id: c, x: X0 + c * CELL, y: Y0 - .1, w: CELL, h: CELL * 6 + .2, first: c === 3, say: `Column ${c + 1}`, go: () => put(c) }));
+      const L = CK.moves(s), can = L.filter(m => way.length && way.every((q, k) => m.w[k] === q)), to = new Set(can.flatMap(m => m.w.slice(way.length))), at = way.length ? way[way.length - 1] : -1, I = [...new Set([...to, ...L.map(m => m.w[0])])];
+      return I.map(i => { const [x, y] = sq(i), [r, c] = CK.RC[i]; return { id: i, x: x - CELL / 2, y: y - CELL / 2, w: CELL, h: CELL, first: to.has(i), say: `${to.has(i) ? 'Go to' : i === at ? 'Picked' : 'Your piece at'} row ${8 - r}, column ${c + 1}`, go: () => step(i) }; }).sort((a, b) => a.y - b.y || a.x - b.x);
+    };
     return {
-      w: W, h: H,
+      w: W, h: H, spots, aimed(i) { if (p.k !== 'fr' || i === undefined || !mine() || anim) return; hover = i; paint(); },
+      key(k) { if (p.k !== 'fr' || !(k >= '1' && k <= '7')) return false; if (mine() && !anim) { const c = k - 1; if (FR.top(G.s.b, c) >= 0) put(c); else { G.say = 'That column is full.'; const say = G.say; G.live(); G.say = say; } } return true; },
       draw() { const s = S(); if (s !== seen || s.n !== seenN) { G.say = ''; anim = s === seen && s.n === seenN + 1 && !still ? { m: s.last, was, who: p.k === 'ck' ? 0 : p.k === 'fr' ? s.b[s.last] - 1 : s.b[s.last] - 1, t: now(), ms: p.k === 'ck' ? 190 * (s.last.w.length - 1) + 40 : p.k === 'fr' ? 170 + Math.sqrt(6 - (s.last / 7 | 0)) * 130 : s.again ? 360 : 190 } : null; way = []; hover = null; seen = s; seenN = s.n; was = s.b.slice(); } go(); ponder(); },
       tap(x, y) { if (!mine()) return; G.hint = null; if (y < 1.6 || y > 11.3) return; if (p.k === 'ck') return step(square(x, y)); if (p.k === 'fr') { const c = column(x); if (c !== null) put(c); else { G.say = 'That column is full.'; const say = G.say; G.live(); G.say = say; } return; } const e = near(x, y); if (e !== null) put(e); },
       drag(x, y, x0, y0, first) { if (!mine()) return false; if (first) { G.hint = null; if (p.k === 'ck') { const i = square(x0, y0); if (i < 0 || !CK.own(G.s.b[i], G.s.t)) return false; if (!CK.moves(G.s).some(m => m.w[0] === i)) { way = []; step(i); return false; } way = [i]; } } if (p.k === 'ck') { if (!way.length) return false; hover = [x, y]; } else hover = p.k === 'fr' ? column(x) : near(x, y - .9); paint(); return true; },

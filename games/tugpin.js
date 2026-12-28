@@ -1,6 +1,6 @@
 /* Tugpin: pull the pins in the right order, so gold reaches the explorer and lava doesn't. */
 {
-const { int, pick, range, guide, brag, flow, pool, sketch, dot, stamp, svg, oval } = ZOG;
+const { int, pick, range, guide, brag, flow, pool, sketch, dot, caption, stamp, svg, oval } = ZOG;
 /* c = chambers in the shaft, side = rooms beside it, luck = how often someone pulling pins at random may win, long = fewest pulls needed, mix = which [gold, lava, water] counts are worth trying, since the rest hardly ever make a board this tricky. */
 const LV = { easy: { c: 2, side: [1, 2], luck: [.12, .6], long: 2 }, medium: { c: 3, side: [1, 2], luck: [.05, .34], long: 3 }, hard: { c: 3, side: [2, 3], luck: [.012, .16], long: 4 }, expert: { c: 4, side: [2, 3], luck: [.002, .06], long: 5, mix: (gold, lava, water) => water > 0 && (lava === 2 || lava === 3) && (gold === 1 || lava === 2 && water === 1) } };
 const W = 21, L = 7, R = 13, AIR = 0, ROCK = 1, WATER = 2, LAVA = 3, GOLD = 4, ICE = 5;
@@ -63,16 +63,17 @@ ZOG.add({
   goal: 'You know this ad. Pull the pins in the right order so the gold drops to the explorer and the lava never does.',
   theme: { bg: '#3a2417', rise: '#553622', line: '#7e5636', text: '#fff3e0', dim: '#e2c3a0', hot: '#ffc62e', ink: '#33200f' },
   art: `<rect width="120" height="90" fill="#7a5233"/><path d="M34 0H86V90H34z" fill="#2c1b12"/><path d="M34 4H86V22H34z" fill="#ff6a2b"/><path d="M34 4q6-5 13 0t13 0 13 0 13 0V10H34z" fill="#ffb347"/><path d="M34 32H86V46H34z" fill="#3aa0e0"/><path d="M34 32q6-4 13 0t13 0 13 0 13 0V38H34z" fill="#7cc9f5"/><path d="M26 24H100V29H26zM20 48H94V53H20z" fill="#e4eaf5"/><circle cx="105" cy="26.500" r="6" fill="none" stroke="#e4eaf5" stroke-width="4"/><circle cx="15" cy="50.500" r="6" fill="none" stroke="#e4eaf5" stroke-width="4"/><g transform="translate(60 88) scale(8.200)">${svg(man(true))}</g>`.replace(/(\.\d)00/g, '$1'),
-  rules: ['Tap a pin to pull it out. Whatever it was holding falls.', 'The explorer needs enough <b>gold</b> to fill the bar at the bottom.', '<b>Lava</b> must never reach the explorer. It ruins any gold it touches, too.', '<b>Water</b> and lava boil each other away, drop for drop. Water on its own is harmless.', 'Lava also melts <b>ice</b>, and is used up doing it.', 'Pulled the wrong one? Undo puts the pin back, which is more than the ad ever offers.'],
+  rules: ['Tap a pin to pull it out. Whatever it was holding falls. Every pin has a number, so you can say your plan out loud.', 'The explorer needs enough <b>gold</b> to fill the bar at the bottom.', '<b>Lava</b> must never reach the explorer. It ruins any gold it touches, too.', '<b>Water</b> and lava boil each other away, drop for drop. Water on its own is harmless.', 'Lava also melts <b>ice</b>, and is used up doing it.', 'Pulled the wrong one? Undo puts the pin back, which is more than the ad ever offers.'],
   levels: Object.fromEntries(Object.entries({ easy: '3 or 4 pins', medium: 'Up to 5 pins, and the order matters', hard: 'Up to 6 pins, and luck won\'t help', expert: 'Up to 7 pins, with lava to cool down first' }).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v }])),
-  make, start, won: (p, s) => good(p, after(p, s.out)), extra: brag,
-  status(p, s) {
-    const o = after(p, s.out); if (o.burnt) return 'Ouch, lava! The ad would end here. Undo, and try another pin.';
-    if (!left(p, s).length) return "Not enough gold made it down. Undo and try another order."; return s.out.length ? `${Math.min(100, Math.floor(o.gold / p.need * 100))}% of the gold you need.` : 'Tap a pin to pull it. Which one goes first?';
+  make, start, won: (p, s) => good(p, after(p, s.out)), extra: (p, s, ...q) => brag(p, s, ...q) + (s.no ? ` You guessed ${s.ok || 0} of ${s.no} right.` : ''),
+  options: [{ key: 'guess', label: 'Guess what happens before each pull', def: false, school: true }], keys: 'Number keys pull the pin with that number. Tab or the arrow keys go from pin to pin, and Enter pulls one.',
+  status(p, s, G) {
+    if (G && G.say) return G.say; const o = after(p, s.out); if (o.burnt) return 'Ouch, lava! The ad would end here. Undo, and try another pin.';
+    if (!left(p, s).length) return "Not enough gold made it down. Undo and try another order."; return s.out.length ? `${Math.min(o.gold, p.need)} of ${p.need} gold.` : 'Tap a pin to pull it. Which one goes first?';
   },
-  hint(p, s, G) { const i = help.next(p, s); return i === null ? help.back(p, s, G) : { i, text: 'Pull this one next.', label: 'Pull it', act: s => pull(p, s, i) }; },
+  hint(p, s, G) { const i = help.next(p, s); return i === null ? help.back(p, s, G) : { i, text: `Pull pin ${i + 1} next.`, label: 'Pull it', act: s => pull(p, s, i) }; },
   view(G) {
-    const { p } = G, H = high(p), Z = zone(p), first = cave(p); let now = copy(after(p, G.s.out)), anim = null, spill = [];
+    const { p } = G, H = high(p), Z = zone(p), first = cave(p); let now = copy(after(p, G.s.out)), anim = null, spill = [], pick = -1, bet = '', was = null;
     const near = (x, y) => { let b = -1, d = 1.7; p.pins.forEach(([up, px, py, n, right], i) => { if (G.s.out.includes(i)) return; const [hx, hy] = knob(i), cx = up ? px + .5 : Math.max(px, Math.min(px + n, x)), cy = up ? Math.max(py, Math.min(py + n, y)) : py + .5, e = Math.min(Math.sqrt((cx - x) ** 2 + (cy - y) ** 2), Math.sqrt((hx - x) ** 2 + (hy - y) ** 2) - .5); if (e < d) { d = e; b = i; } }); return b; };
     const knob = i => { const [up, x, y, n, right] = p.pins[i]; return up ? [x + .5, y - 1.3] : [right ? x + n + 1.6 : x - 1.6, y + .5]; };
     const paint = sketch(G, W, H, c => {
@@ -86,21 +87,27 @@ ZOG.add({
       c.fillStyle = 'rgba(255,255,255,.4)'; o.g.forEach((v, i) => { if (v === ICE && i % 3 === 0) c.fillRect(i % W + .2, Math.floor(i / W) + .2, .5, .16); });
       const win = good(p, o), sad = !win; stamp(c, o.burnt ? SOOT : man(sad), 10.5, H - 1.4, 1.22);
       for (const q of spill) { c.globalAlpha = Math.max(0, 1 - q.a); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y + q.a * q.a * 4.2, .5, 0, 7); c.fill(); } c.globalAlpha = 1;
-      const f = Math.min(1, o.gold / p.need); c.fillStyle = '#1b110a'; c.beginPath(); c.roundRect(2, H - .98, 17, .78, .39); c.fill(); if (f) { c.fillStyle = '#ffc62e'; c.beginPath(); c.roundRect(2.1, H - .88, Math.max(.6, 16.8 * f), .58, .29); c.fill(); }
+      const f = Math.min(1, o.gold / p.need); c.fillStyle = '#1b110a'; c.beginPath(); c.roundRect(2, H - .98, 17, .78, .39); c.fill(); if (f) { c.fillStyle = '#ffc62e'; c.beginPath(); c.roundRect(2.1, H - .88, Math.max(.6, 16.8 * f), .58, .29); c.fill(); } caption(c, `${Math.min(o.gold, p.need)} of ${p.need} gold`, 10.5, H - .58, .66, '#fff', '#1b110a');
       p.pins.forEach(([up, x, y, n, right], i) => {
-        const gone = s.out.includes(i), going = anim && anim.i === i; if (gone || going && anim.a > .3) return; const lit = G.hint && G.hint.i === i, [kx, ky] = knob(i), d = going ? anim.a * 26 : 0; c.save(); if (up) c.translate(0, -d); else c.translate(right ? d : -d, 0);
-        for (const [col, wd] of [[lit ? '#ffd23f' : '#20130b', lit ? 1.15 : .84], ['#e4eaf5', .5]]) { c.strokeStyle = col; c.lineWidth = wd; c.beginPath(); if (up) { c.moveTo(kx, ky + .62); c.lineTo(kx, y + n - .25); } else { c.moveTo(right ? kx - .62 : kx + .62, ky); c.lineTo(right ? x + .25 : x + n - .25, ky); } c.stroke(); c.lineWidth = wd * .8; c.beginPath(); c.arc(kx, ky, .66, 0, 7); c.stroke(); } c.restore();
+        const gone = s.out.includes(i), going = anim && anim.i === i; if (gone || going && anim.a > .3) return; const lit = G.hint && G.hint.i === i || i === pick, [kx, ky] = knob(i), d = going ? anim.a * 26 : 0; c.save(); if (up) c.translate(0, -d); else c.translate(right ? d : -d, 0);
+        for (const [col, wd] of [[lit ? '#ffd23f' : '#20130b', lit ? 1.15 : .84], ['#e4eaf5', .5]]) { c.strokeStyle = col; c.lineWidth = wd; c.beginPath(); if (up) { c.moveTo(kx, ky + .62); c.lineTo(kx, y + n - .25); } else { c.moveTo(right ? kx - .62 : kx + .62, ky); c.lineTo(right ? x + .25 : x + n - .25, ky); } c.stroke(); c.lineWidth = wd * .8; c.beginPath(); c.arc(kx, ky, .66, 0, 7); c.stroke(); } dot(c, i === pick ? '#ffd23f' : '#fff3e0', kx, ky, .5); caption(c, String(i + 1), kx, ky + .03, .86, '#33200f', null); c.restore();
       });
     });
     function frame() {
       if (!anim || !G.el.contains(anim.cv)) return; const m = anim; requestAnimationFrame(frame); const t = performance.now(), n = Math.min(8, Math.floor((t - m.last) / 11)); if (!n) return; m.last = t; m.a += n * .011;
       for (let q = 0; q < n && m.calm < 3; q++) { const was = [now.gold, now.burnt, now.wet]; m.calm = tick(p, now) ? 0 : m.calm + 1; const more = [now.gold, now.burnt, now.wet]; more.forEach((v, k) => { for (let e = was[k]; e < v && spill.length < 60; e++) spill.push({ x: L + .5 + (e * 5 + now.t) % 7, y: Z + 1.2, a: 0, c: ['#ffd84a', '#ff5a1f', '#3aa0e0'][k] }); }); }
-      spill.forEach(q => { q.a += n * .017; }); spill = spill.filter(q => q.a < 1); if (m.calm >= 3 && m.a > .35 && !spill.length) { anim = null; return G.commit(s => pull(p, s, m.i)); } paint();
+      spill.forEach(q => { q.a += n * .017; }); spill = spill.filter(q => q.a < 1); if (m.calm >= 3 && m.a > .35 && !spill.length) { anim = null; return G.commit(s => { const a = after(p, s.out); pull(p, s, m.i); if (!m.bet) return; const b = after(p, s.out), got = [['Gold', b.gold > a.gold], ['Water', b.wet > a.wet], ['Lava', b.burnt > a.burnt]].filter(q => q[1]).map(q => q[0]), yes = got.length ? got.includes(m.bet) : m.bet === 'Nothing'; s.no = (s.no || 0) + 1; s.ok = (s.ok || 0) + yes; bet = `${yes ? 'You guessed right!' : 'Not this time.'} ${got.length ? got.join(' and ') : 'Nothing'} reached the explorer.`; }); } paint();
     }
+    const yank = (i, bet) => { G.hint = null; G.say = ''; pick = -1; board(); now = copy(after(p, G.s.out)); tug(now, i); anim = { i, a: 0, calm: 0, bet, last: performance.now(), from: G.s.out.join(), cv: G.el.firstChild }; frame(); };
+    /** With guessing on, a pin is picked first, and the buttons ask what will come down to the explorer. */
+    const choose = i => { if (anim || G.won || after(p, G.s.out).burnt || G.s.out.includes(i)) return; if (!G.opt('guess')) return yank(i); G.hint = null; pick = pick === i ? -1 : i; G.say = pick < 0 ? '' : `Pin ${i + 1}: what will reach the explorer?`; const say = G.say; board(); G.live(); G.say = say; paint(); };
+    const board = () => { if (!G.opt('guess')) return; G.pad.innerHTML = G.won ? '' : `<div class="helpers">${['Gold', 'Water', 'Lava', 'Nothing'].map(t => `<button class="key" ${pick < 0 ? 'disabled' : ''}>${t}</button>`).join('')}</div>`; G.pad.querySelectorAll('button').forEach(b => { b.onclick = () => { if (pick >= 0 && !anim) yank(pick, b.textContent); }; }); };
     return {
       w: W, h: H,
-      draw() { if (anim && anim.from === G.s.out.join()) return; anim = null; spill = []; now = copy(after(p, G.s.out)); paint(); },
-      tap(x, y) { if (anim || after(p, G.s.out).burnt) return; const i = near(x, y); if (i < 0) return; G.hint = null; now = copy(after(p, G.s.out)); tug(now, i); anim = { i, a: 0, calm: 0, last: performance.now(), from: G.s.out.join(), cv: G.el.firstChild }; frame(); }
+      draw() { if (anim && anim.from === G.s.out.join()) return; anim = null; spill = []; const key = G.s.out.join(); if (key !== was) { was = key; pick = -1; G.say = bet; bet = ''; board(); if (G.say) { const say = G.say; G.live(); G.say = say; } } now = copy(after(p, G.s.out)); paint(); },
+      spots: () => anim || after(p, G.s.out).burnt ? [] : left(p, G.s).map(i => { const [x, y] = knob(i); return { id: i, x: x - .95, y: y - .95, w: 1.9, h: 1.9, round: true, say: `Pin ${i + 1}`, go: () => choose(i) }; }),
+      key(k) { const i = k - 1; if (!(k >= '1' && k <= '9') || i >= p.pins.length) return false; choose(i); return true; },
+      tap(x, y) { if (anim || after(p, G.s.out).burnt) return; const i = near(x, y); if (i >= 0) choose(i); }
     };
   }
 });

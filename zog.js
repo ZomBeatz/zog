@@ -93,6 +93,8 @@ const coins = () => db.coins >= 0 ? Math.floor(db.coins) : PURSE, told = () => c
 /** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. */
 const pays = (g, lv) => { const n = g.levels[lv].name; return g.levels[lv].track || /duo$|^d\d$/.test(lv) ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
 /** A game's own way to pay a coin, like Alphabroth's jar of extra words. */
+/** True the very first time that something with this name comes up, and never again: for tips that are said once. */
+ZOG.first = key => { const M = db.met = db.met || {}; if (M[key]) return false; M[key] = 1; save(); return true; };
 ZOG.pay = n => { db.coins = coins() + n; save(); };
 /** Put coins in the purse, and say so. */
 const earn = n => { if (!n) return ''; db.coins = coins() + n; return ` <span class="sack paid" role="img" aria-label="${ZOG.many(n, 'coin')} earned">+${n}${COIN}</span>`; };
@@ -635,6 +637,7 @@ function menu(g) {
     b.className = 'text'; b.textContent = 'How to play'; b.onclick = () => go({ id: g.id, help: 1 });
     $('opts').append(b);
   }
+  const kin = g.like && ZOG.get(g.like); if (allowed(kin)) { const b = document.createElement('button'); b.className = 'text'; b.textContent = `Like this? Try ${kin.name}`; b.onclick = () => go({ id: kin.id }); $('opts').append(b); }
   if (!db.school) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
   if (Object.keys(g.levels).some(lv => won3(g, lv))) { const b = document.createElement('button'); b.className = 'text'; b.textContent = olds(g); b.onclick = () => go({ id: g.id, map: 1, past: 1 }); $('opts').append(b); }
   if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many || (g.options || []).some(o => o.list) || (g.options || []).length > 0 && [...$('opts').children].reduce((a, e) => a + e.textContent.length * 7.4 + (e.tagName === 'LABEL' ? 44 : 16), 0) > 350); // too much for one line
@@ -719,10 +722,10 @@ async function play(g, lv, d, n) {
     opt: k => opt(g, k), look: lookOf(g) };
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
-  G.day = D && D.day; G.alive = () => G === mine && !document.hidden; G.point = (i, j) => { K = { G, i, j }; aim(); };
+  G.day = D && D.day; G.alive = () => G === mine && !document.hidden; G.point = (i, j) => { K = { G, i, j }; aim(); }; G.aim = () => { if (K && K.G === G) aim(); }; G.pick = id => { if (K && K.G === G) { K.id = id; aim(); } }; G.spot = () => K && K.G === G && K.i !== undefined ? [K.i, K.j] : null; G.keys = () => !!K && K.G === G; G.at = () => K && K.G === G ? K.id : undefined;
   const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = (g.arcade || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
   $('swap').hidden = !passable(); $('undo').parentNode.classList.toggle('four', passable()); $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast || !!g.noBack && !fixed);
-  $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
+  $('fast').hidden = !g.fast; G.fast = g.fast ? +db.opt[g.id + '.fast'] * (db.opt[g.id + '.fast'] === true ? 2 : 1) || 1 : 1; $('fast').textContent = SPEEDS[G.fast];
   $('note').textContent = ''; G.tall = shape(); G.view = g.view(G); fit(); draw();
 }
 /** How tall the space for the board is, next to its width. Card tables use it to fill the screen, so they're laid out again when the phone turns. */
@@ -866,7 +869,9 @@ function pass() {
 }
 $('swap').onclick = () => { if (!G) return; if (!asked && G.hist.length) { unask(); $('swap').textContent = 'Sure?'; asked = setTimeout(unask, 3000); return; } pass(); };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
-$('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
+/* How many times as fast as usual a game with a Speed button goes. */
+const SPEEDS = { 1: 'Speed: normal', 2: 'Speed: double', .5: 'Speed: slow' };
+$('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = G.fast === 1 ? 2 : G.fast > 1 ? .5 : 1; $('fast').textContent = SPEEDS[G.fast]; save(); } };
 $('hint').onclick = askHint; for (const q of ['board', 'pad']) $(q).addEventListener('pointerdown', () => { if (G) G.say = null; }, true); // a word about hints goes away with the next touch
 
 /* ---------- Pausing, for puzzles you sit with for a while. The board is out of sight and the clock stands still. ---------- */
@@ -930,45 +935,63 @@ document.addEventListener('touchmove', e => { if (!pull) return; const x = e.tou
 /* ---------- On a computer: keys and a mouse ---------- */
 const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, LIKE = { a: 'ArrowLeft', d: 'ArrowRight', w: 'ArrowUp', s: 'ArrowDown' }, pressed = new Set();
 const steer = () => { if (G && !G.won && G.view.steer) { let x = 0, y = 0; for (const k of pressed) { x += DIRS[k][0]; y += DIRS[k][1]; } G.view.steer(x, y); } }, click = id => { const b = $(id); if (!b || !b.offsetParent || b.disabled) return false; b.click(); return true; };
+let held = false; // the key that's being heard is only being kept down
 /** What a rules page says about keys, for people on a computer. */
 const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>M</b> turns the sounds on or off', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
 /** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
-const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k) || cursorKey(k); };
+const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k, held) || cursorKey(k); };
 /* Grid games without keys of their own get a square picked with the arrow keys. view.cursor() says where the grid sits, in board units: cols, rows, its corner x and y,
    the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it. view.alt(x, y) is the other thing to do there, with Shift and Enter or with the letter in view.altKey.
    G.point(i, j) moves the box, and view.aimed(i, j) hears where it went.
    A grid whose rows aren't all alike also has row(j), which gives the cols and x of row j. */
+/* Games whose pieces stand anywhere give view.spots() instead: a list of { id, x, y, w, h } boxes in board units, in the order that Tab and E take them (Q goes back). Arrow keys go to the nearest one that way.
+   Enter or Space taps its middle, or calls the spot's own go(). With view.nums, number keys go to a spot and use it right away. say is what a screen reader hears about it, and round draws a ring. */
+function spotKey(k, L) {
+  const v = G.view, mid = q => [q.x + q.w / 2, q.y + q.h / 2], d = DIRS[k], low = k.toLowerCase(), was = K && K.G === G && K.id !== undefined ? K : null, at = was ? L.findIndex(q => q.id === was.id) : -1, n = L.length, front = Math.max(0, L.findIndex(q => q.first)); let to = -1;
+  if (d) { if (!was) to = front; else { const [x, y] = at < 0 ? [was.x, was.y] : mid(L[at]); let best = 1e9; L.forEach((q, i) => { if (i === at) return; const [a, b] = mid(q), on = (a - x) * d[0] + (b - y) * d[1], off = Math.abs((a - x) * d[1]) + Math.abs((b - y) * d[0]), c = on + off * 2.2; if (on > .05 && on > off * .35 && c < best) { best = c; to = i; } }); if (to < 0) to = at < 0 ? near(L, was) : at; } }
+  else if (k === 'Tab' || low === 'e') to = at < 0 ? was ? near(L, was) : front : (at + 1) % n; else if (low === 'q') to = at < 0 ? n - 1 : (at + n - 1) % n;
+  else if (v.nums && k >= '1' && k <= '9') { if (k > n) return false; to = k - 1; } else if (k !== 'Enter' && k !== ' ' || at < 0) return false; else if (held) return true;
+  const q = L[to < 0 ? at : to], [x, y] = mid(q); if (to >= 0) { K = { G, id: q.id, x, y }; if (q.say) $('heard').textContent = q.say; } if (to < 0 || v.nums && k >= '1' && k <= '9') { if (q.go) q.go(); else if (v.tap) v.tap(x, y); }
+  if (v.aimed) v.aimed(K && K.id); aim(); return true;
+}
+/** The spot closest to where the frame was, for when that piece is gone. */
+const near = (L, was) => { let to = 0, best = 1e9; L.forEach((q, i) => { const c = Math.hypot(q.x + q.w / 2 - was.x, q.y + q.h / 2 - was.y); if (c < best) { best = c; to = i; } }); return to; };
 let K = null; const lane = (c, j) => c.row ? { ...c, ...c.row(j) } : c, side = (c, i) => (c.x || 0) + i * (c.cw || 1);
 /** One row up or down. In a row that starts somewhere else, that's the square nearest to the one you came from. */
 function climb(c, d) { K.j = Math.min(K.j, c.rows - 1); const a = lane(c, K.j), at = side(a, Math.min(K.i, a.cols - 1)); K.j = (K.j + d + c.rows) % c.rows; const b = lane(c, K.j); K.i = Math.max(0, Math.min(b.cols - 1, Math.round((at - (b.x || 0)) / (b.cw || 1) - .01))); }
 function cursorKey(k) {
+  const L = G.view.spots && G.view.spots(); if (L) return !!L.length && spotKey(k, L);
   const v = G.view, c = v.cursor && v.cursor(), d = DIRS[k]; if (!c || !c.cols || !c.rows) return false;
-  if (d) { if (!K || K.G !== G) K = { G, i: 0, j: 0 }; else if (d[1]) climb(c, d[1]); else { const n = lane(c, K.j = Math.min(K.j, c.rows - 1)).cols; K.i = (Math.min(K.i, n - 1) + d[0] + n) % n; } }
-  else if (!K || K.G !== G || !(k === 'Enter' || k === ' ' || /^x$/i.test(k) && v.hold || v.alt && (k === 'alt' || k.toLowerCase() === v.altKey))) return false;
+  if (d) { if (!K || K.G !== G || K.i === undefined) K = { G, i: c.i || 0, j: c.j || 0 }; else if (d[1]) climb(c, d[1]); else { const n = lane(c, K.j = Math.min(K.j, c.rows - 1)).cols; K.i = (Math.min(K.i, n - 1) + d[0] + n) % n; } }
+  else if (!K || K.G !== G || K.i === undefined || !(k === 'Enter' || k === ' ' || /^x$/i.test(k) && v.hold || v.alt && (k === 'alt' || k.toLowerCase() === v.altKey))) return false;
   else { K.j = Math.min(K.j, c.rows - 1); const q = lane(c, K.j), cw = c.cw || 1, ch = c.ch || 1, x = side(q, K.i = Math.min(K.i, q.cols - 1)) + (c.gw || cw) / 2, y = (c.y || 0) + K.j * ch + (c.gh || ch) / 2; if (v.alt && (k === 'alt' || k.toLowerCase() === v.altKey)) v.alt(x, y); else if (/^x$/i.test(k)) v.hold(x, y); else if (v.tap) v.tap(x, y); }
   aim(); return true;
 }
 /** Draws the square that the arrow keys picked, over the board. */
 function aim() {
-  const box = $('kcur'), c = K && G && K.G === G && !G.won && G.view.cursor && G.view.cursor(); if (!c || !c.cols || !c.rows) { box.hidden = true; return; }
+  const box = $('kcur'), L = K && G && K.G === G && !G.won && G.view.spots && G.view.spots(); if (L) {
+    if (!L.length || K.id === undefined) { box.hidden = true; return; } const q = L.find(q => q.id === K.id) || L[near(L, K)], b = G.el, sx = b.offsetWidth / G.view.w, sy = b.offsetHeight / G.view.h; K.id = q.id; K.x = q.x + q.w / 2; K.y = q.y + q.h / 2;
+    Object.assign(box.style, { left: b.offsetLeft + q.x * sx + 'px', top: b.offsetTop + q.y * sy + 'px', width: q.w * sx + 'px', height: q.h * sy + 'px', borderRadius: q.round ? '50%' : '' }); box.hidden = false; return;
+  } box.style.borderRadius = '';
+  const c = K && G && K.G === G && !G.won && G.view.cursor && G.view.cursor(); if (!c || !c.cols || !c.rows || K.i === undefined) { box.hidden = true; return; }
   const b = G.el, sx = b.offsetWidth / G.view.w, sy = b.offsetHeight / G.view.h, cw = c.cw || 1, ch = c.ch || 1, j = Math.min(K.j, c.rows - 1), q = lane(c, j), i = Math.min(K.i, q.cols - 1);
   Object.assign(box.style, { left: b.offsetLeft + side(q, i) * sx + 'px', top: b.offsetTop + ((c.y || 0) + j * ch) * sy + 'px', width: (c.gw || cw) * sx + 'px', height: (c.gh || ch) * sy + 'px' }); box.hidden = false; if (G.view.aimed && (K.a !== i || K.b !== j)) { K.a = i; K.b = j; G.view.aimed(i, j); }
 }
 const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
 const freeKey = k => { // keys that work in every game
-  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > (G.pair || G.view.cursor ? 1600 : 600) && click('next'); // where Enter also plays the game, the last press shouldn't run on into the next one
+  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > (G.pair || G.view.cursor || G.view.spots ? 1600 : 600) && click('next'); // where Enter also plays the game, the last press shouldn't run on into the next one
   return low === 'h' ? click('hint') : low === 'u' ? click('undo') : low === 'r' ? click('clear') : low === 'm' ? (hush(true), true) : false;
 };
 document.onkeydown = e => {
   if (typing() || e.altKey) return; if (e.ctrlKey || e.metaKey) { if (G && !G.rest && e.key.toLowerCase() === 'z' && click('undo')) e.preventDefault(); return; }
   if (e.key === 'Escape') { if (!$('hub').hidden) return; e.preventDefault(); if (G && (G.hint || G.say)) { G.hint = G.say = null; draw(); } else history.back(); return; }
   if (e.key === '/' && !$('hub').hidden) { e.preventDefault(); return seek(true); }
-  if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()], on = document.activeElement, button = on && on !== document.body && on.closest('button,a,summary');
+  if (!G || G.rest) return; held = e.repeat; const k = e.key, like = LIKE[k.toLowerCase()], on = document.activeElement, button = on && on !== document.body && on.closest('button,a,summary');
   if (button && (k === 'Enter' || k === ' ' || k === 'Tab') || k === 'Tab' && e.shiftKey) return; // Tab goes from button to button as always. Only on the board itself a game can use it to pick the next piece, and Shift and Tab gets out of there
   if (!G.won && e.shiftKey && G.view.alt && (k === 'Enter' || k === ' ') && cursorKey('alt')) return e.preventDefault();
   if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
 };
-document.addEventListener('keyup', e => { const like = LIKE[(e.key || '').toLowerCase()]; if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); });
+document.addEventListener('keyup', e => { const like = LIKE[(e.key || '').toLowerCase()]; if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); if (G && !G.won && G.view.up) G.view.up(e.key); }); // a game can also hear when a key is let go
 addEventListener('blur', () => { if (pressed.size) { pressed.clear(); steer(); } });
 /* A button that was clicked would otherwise be pressed again by the space bar. */
 document.addEventListener('click', e => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); });
