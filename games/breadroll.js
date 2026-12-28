@@ -44,8 +44,8 @@ const LV = {
   l3: { name: 'Expert', info: 'Not a single spare move', like: 'expert', over: 0 }
 };
 /* What the first kitchens bring: nothing at all, then crackers, a bridge, the knife, and from then on something else every time. Medium has a bridge in every other one. */
-const TASTE = [{}, { cracker: .3, few: 2 }, { bridges: 1, walk: 26, most: 15 }, { knife: true, h: 8, walk: 26, most: 18, tune: 30 }, { cracker: .22, few: 1, bridges: 1, walk: 28, most: 16 }];
-const early = (lv, num) => lv === 'easy' ? TASTE[num < 5 ? num - 1 : 1 + (num - 1) % 4] : lv === 'medium' && num % 2 === 0 ? { bridges: 1, most: 24, tune: 110 } : {};
+const TASTE = [{}, { cracker: .3, few: 2 }, { bridges: 1, pay: 1, walk: 26, most: 15 }, { knife: true, h: 8, walk: 26, most: 18, tune: 30 }, { cracker: .22, few: 1, bridges: 1, pay: 1, walk: 28, most: 16 }]; // pay = there has to be a button in it
+const early = (lv, num) => lv === 'easy' ? TASTE[num < 5 ? num - 1 : 1 + (num - 1) % 4] : lv === 'medium' && num % 2 === 0 ? { bridges: 1, pay: 1, most: 24, tune: 110 } : {};
 /** Lays a floor by letting the loaf wander about, and then puts in whatever makes it hard. */
 function floor(r, v) {
   const p = { w: v.w, h: v.h, t: new Array(v.w * v.h).fill(GONE) }, inside = q => cells(q).every(([x, y]) => x >= 0 && y >= 0 && x < v.w && y < v.h), key = (x, y) => y * v.w + x; let q = [int(r, v.w), v.h - 1 - int(r, 2), 0], last = -1; const from = q.slice(), path = [q]; let used = 1; p.t[key(q[0], q[1])] = TILE;
@@ -77,7 +77,7 @@ async function hone(r, p, v, breathe) {
 }
 async function make(r, lv, breathe, num) {
   const L0 = LV[lv], v = L0.like ? LV[L0.like] : num > 0 && num < 1e6 ? { ...L0, ...early(lv, num) } : L0; // the daily trials don't count up, so they stay as they were
-  let best = null; for (let i = 0; i < 300 && !best; i++) { if (i % 4 === 3) await breathe(); const p = floor(r, v), way = p && solve(p, first(p)); if (!way || steps(way) < v.least * .4 || v.knife && !way.includes(4)) continue; const q = await hone(r, p, v, breathe); if (q && !(v.few && q.p.t.filter(t => t === CRACKER).length < v.few)) best = Object.assign(q.p, { par: q.n }); }
+  let best = null; for (let i = 0; i < 300 && !best; i++) { if (i % 4 === 3) await breathe(); const p = floor(r, v), way = p && solve(p, first(p)); if (!way || steps(way) < v.least * .4 || v.knife && !way.includes(4)) continue; const q = await hone(r, p, v, breathe); if (q && !(v.few && q.p.t.filter(t => t === CRACKER).length < v.few) && !(v.pay && !q.p.t.some(t => t >= PAT && t < KNIFE))) best = Object.assign(q.p, { par: q.n }); }
   if (!best) return null; if (L0.like) best.most = best.par + L0.over; let x0 = 99, y0 = 99, x1 = 0, y1 = 0; best.t.forEach((t, i) => { if (t) { x0 = Math.min(x0, i % v.w); x1 = Math.max(x1, i % v.w); y0 = Math.min(y0, i / v.w | 0); y1 = Math.max(y1, i / v.w | 0); } }); // cut off empty edges
   const w = x1 - x0 + 1, h = y1 - y0 + 1, t = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) t.push(best.t[(y + y0) * v.w + x + x0]); const mv = q => q && [q[0] - x0, q[1] - y0, ...q.slice(2)]; return { w, h, t, from: mv(best.from), cut: mv(best.cut), cut2: mv(best.cut2), par: best.par, most: best.most };
 }

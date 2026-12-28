@@ -134,7 +134,7 @@ const EARS = {
   batwatch: { up: [[s => s.hit.length, 'ding'], [s => s.miss.length, 'dull']] }, brewswitch: { up: [[s => s.got, 'bubble']], down: [[s => s.lit, 'dull']] },
   armadodge: { fx: { fig: 'pip', open: 'chime', ow: 'bonk', home: 'yay' } },
   bobblebrawl: { fx: { yum: 'gulp', tick: 'tap', swing: 'swish', hit: ['bop', .8], down: 'poof', boom: 'boom' }, up: [[s => s.S.length, ['shot', .5]], [s => s.A[0].k, 'chime'], [s => s.A[0].out > 0 ? 1 : 0, 'ow']] },
-  cabbage: { fx: { bump: 'crash', coin: e => e.n ? 'coin' : 'swish', time: 0, say: e => e.bad ? 'dull' : 'ding' } },
+  cabbage: { fx: { bump: 'crash', coin: e => e.n ? 'coin' : 'swish', time: 0, hot: 'whoosh', fix: 'chime', say: e => e.bad ? 'dull' : 'ding' } },
   crumbguard: { fx: e => e.boom ? 'boom' : e.gone ? 'poof' : e.bad ? 'ow' : e.t === 'Crunch!' ? 'crunch' : 'pip', up: [[s => s.shots.length, ['shot', .4]], [s => count(s.g, o => o), 'place']] },
   dampduke: { up: [[s => s.pop ? 1 : 0, s => ['pop', 1, high(s.chain * 2 - 2)]], [s => s.swap ? 1 : 0, 'swish'], [s => s.stirred ? 1 : 0, 'whoosh'], [s => s.water > .8 ? 1 : 0, 'bubble']] },
   digsplash: { up: [[s => s.in, ['drip', .7]], [s => s.end ? 1 : 0, 'dull']], down: [[s => s.dig, 'dig']] },

@@ -64,7 +64,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Hippocopter:** a hippo who dreams of flying. Down the muddy hill, off the ramp, and a little farther every day, with gear bought for melon slices
 - **Flingdom:** a sandcastle by the sea, and every crab on the beach wants to live there. Pick them up, fling them away, and build a better castle every night
 - **Slothquake:** the temple is falling down, and for once in its life a sloth has to hurry. Tilt your phone to change lanes, and swipe to turn, jump and slide on the way to a quiet hammock
-- **Cabbage:** a taxi in a town where everybody is a vegetable, and everybody is late. Pick them up, drive like mad, and stop on the spot
+- **Cabbage:** a taxi in a town where everybody is a vegetable, and everybody is late. Pick them up, drive like mad, and stop on the spot, or take the highway and change lanes through the traffic
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
 
 **Ten games like the ones the ads pretend to be:**
