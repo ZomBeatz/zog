@@ -1,10 +1,12 @@
 /* Foglight: hang lamps so the whole harbor is lit and no lamp shines on another. */
 {
 const { shuffle, range } = ZOG;
+/* tier = how it can be worked out. 1: a post or a dark spot has only one way left. 2: also spots where a lamp would leave a post or a dark spot without a way, which you can see right there. 3: also following what a lamp would lead to, a few steps on. Only Expert asks for that: up to Hard nobody ever has to try something out.
+   looks = how many spots of the second sort it takes, at least and at most */
 const LV = {
   easy:   { w: 7, h: 7, walls: .24, keep: .75, tier: [1, 1] },
-  medium: { w: 8, h: 9, walls: .23, keep: .3, tier: [2, 2] },
-  hard:   { w: 9, h: 10, walls: .22, keep: .1, tier: [3, 3] },
+  medium: { w: 8, h: 9, walls: .23, keep: .3, tier: [2, 2], looks: [1, 3] },
+  hard:   { w: 9, h: 10, walls: .22, keep: 0, tier: [2, 2], looks: [5, 99] },
   expert: { w: 10, h: 12, walls: .2, keep: 0, tier: [3, 3] }
 };
 const OPEN = -1, BLANK = 5; // wall values 0 to 4 are numbered posts
@@ -62,13 +64,13 @@ function step(p, L, s, max) {
   return null;
 }
 function grade(p, max) {
-  const L = layout(p), s = p.wall.map(v => v === OPEN ? 0 : 2); let t = 1, k;
-  while ((k = step(p, L, s, max))) t = Math.max(t, k.tier);
-  return L.open.every(c => isLit(L, s, c)) && broken(p, L, s) < 0 ? { t, s } : null;
+  const L = layout(p), s = p.wall.map(v => v === OPEN ? 0 : 2); let t = 1, n = 0, k;
+  while ((k = step(p, L, s, max))) { t = Math.max(t, k.tier); if (k.tier > 1) n++; }
+  return L.open.every(c => isLit(L, s, c)) && broken(p, L, s) < 0 ? { t, s, n } : null;
 }
 
 async function make(r, level, breathe) {
-  const { w, h, walls, keep, tier } = LV[level], N = w * h, wall = Array(N).fill(OPEN);
+  const { w, h, walls, keep, tier, looks } = LV[level], N = w * h, wall = Array(N).fill(OPEN);
   // Posts are placed in opposite pairs so the harbor looks balanced.
   let left = Math.round(N * walls);
   for (const c of shuffle(r, range(N))) { if (left <= 0) break; if (wall[c] === OPEN) { wall[c] = BLANK; left--; if (wall[N - 1 - c] === OPEN) { wall[N - 1 - c] = BLANK; left--; } } }
@@ -87,6 +89,7 @@ async function make(r, level, breathe) {
     const q = { w, h, wall: p.wall.slice() }; q.wall[c] = BLANK;
     const k = grade(q, tier[1]); if (k) { p = q; g = k; numbered--; }
   }
+  if (looks && (g.n < looks[0] || g.n > looks[1])) return null;
   return g.t >= tier[0] ? { w, h, wall: p.wall, sol: g.s.map(v => v === 1 ? 1 : 0), tier: g.t } : null;
 }
 
@@ -98,10 +101,12 @@ ZOG.add({
   goal: 'Light every open spot. Lamps shine in straight lines until a post blocks them, and no lamp may shine on another. A numbered post touches exactly that many lamps.',
   theme: { bg: '#c3ced9', rise: '#dbe3ea', line: '#98a8b7', text: '#1d2733', dim: '#455464', hot: '#9c5300', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8b9cae"/><path d="M0 34h120v26H0zM46 0h28v90H46z" fill="#ffe489"/><path d="M0 0h16v30H0zM104 64h16v26h-16z" fill="#a4b3c2"/><g fill="#26313f"><rect x="16" y="4" width="27" height="27" rx="4"/><rect x="77" y="63" width="27" height="27" rx="4"/></g><g font-family="Roboto,system-ui,sans-serif" font-size="19" font-weight="800" text-anchor="middle" fill="#ffe489"><text x="29.5" y="24.5">2</text><text x="90.5" y="83.5">1</text></g><g transform="translate(60 47) scale(46)">${LAMP}</g>`,
-  rules: ["Put out lamps until every open square is lit.", "A lamp shines up, down, left and right until a post blocks it.", "No lamp may shine on another lamp.", "A number on a post is how many lamps sit right beside it. Diagonals don't count."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}` }])),
+  rules: ["Put out lamps until every open square is lit.", "A lamp shines up, down, left and right until a post blocks it.", "No lamp may shine on another lamp.", "A number on a post is how many lamps sit right beside it. Diagonals don't count.", "Up to Hard you never have to guess. When no spot is certain, look for one where a lamp can't go: it would leave a post short, or a dark spot with nothing left to light it."],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}${k === 'hard' ? ', but never a guess' : k === 'expert' ? ', and you have to think a few steps ahead' : ''}` }])),
   options: [],
   make,
+  /** Boards that were made ahead when Hard still took some trying out, and haven't been started, make way for new ones. */
+  adopt(R) { const p = (R.boards || {}).hard; if (p && p.tier > 2 && !(R.games || {}).hard) delete R.boards.hard; },
   start: p => p.wall.map(() => 0), // 0 empty, 1 lamp, 2 marked
   won(p, s) { const L = layout(p); return L.open.every(c => isLit(L, s, c)) && !glare(L, s).size && p.wall.every((v, c) => v < 0 || v === BLANK || count(p, L, s, c)[0] === v); },
   status(p, s) {

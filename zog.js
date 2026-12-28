@@ -182,6 +182,11 @@ async function unpack(code) {
     say(ok ? 'Copied! Paste it somewhere safe, like a note or a message to yourself. Later, paste it here and tap Load it.' : 'It couldn\'t be copied by itself, so your code is in the box above. Hold it, then pick Select all and Copy.');
   };
   $('code').oninput = () => { sure = ''; say(''); };
+  $('paste').onclick = async () => { // the app has a way of its own, as pages inside apps aren't allowed to look at what's been copied
+    let t = null; try { t = window.ZogApp && ZogApp.paste ? ZogApp.paste() : await navigator.clipboard.readText(); } catch (e) { /* not allowed here */ }
+    if (typeof t !== 'string') { $('code').focus(); return say('Your browser doesn\'t let ZOG paste by itself. Hold your finger on the box, then pick Paste.'); } if (!t.trim()) return say('There\'s nothing to paste yet. Copy your code first.');
+    if (!/ZOG[01]\./.test(t)) return say('What you copied last isn\'t a ZOG code. Tap Copy my code on your other device first, and send it to this one.'); $('code').value = t.trim(); sure = ''; say('Your code is in. Now tap Load it.');
+  };
   $('load').onclick = async () => {
     const code = $('code').value; if (!code.trim()) return say('Paste your code in the box first.'); let D; try { D = await unpack(code); } catch (e) { return say('That code doesn\'t work. Make sure you copied all of it.'); }
     if (sure !== code && ZOG.games.some(tried)) { sure = code; return say('This replaces the progress you have on this device. Tap Load it again to go ahead.'); }

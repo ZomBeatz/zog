@@ -130,6 +130,9 @@ function finished(clue, v) {
   for (let a = 0; a < v.length; a++) { if (v[a] !== 1) continue; let b = a; while (v[b] === 1) b++; const can = range(clue.length).filter(j => range(Math.max(0, clue[j] - (b - a) + 1)).some(k => sits(clue, v, F, B, j, a - k))); if (can.length === 1 && clue[can[0]] === b - a) done[can[0]] = true; a = b; }
   return done;
 }
+/** The board with the leftover squares marked empty in every line whose stitches match its numbers, right or wrong. These marks aren't kept anywhere: take a stitch out, and they're gone again. */
+function tidy(p, s, on = true) { const t = s.slice(); if (on) for (const l of linesOf(p)) if (runs(l.cells.map(c => s[c])).join() === l.clue.join()) for (const c of l.cells) if (!t[c]) t[c] = 2; return t; }
+const auto = G => !G || !G.opt || G.opt('rest');
 /** What every possible layout of one line agrees on. Null if nothing fits. */
 function settle(clue, v) {
   const n = v.length, k = clue.length, [F, B] = both(clue, v);
@@ -190,19 +193,20 @@ ZOG.add({
   goal: 'The numbers tell how many stitches sit side by side in each row and column, in order. Follow them to reveal a picture.',
   theme: { bg: '#f4e8d2', rise: '#e6d4b4', line: '#cdb68d', text: '#3a2740', dim: '#6d5868', hot: '#b3245a', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#efe0c4"/><path d="${range(10).map(i => `M${10 + i * 11} 0V90`).join('')}${range(8).map(i => `M0 ${8 + i * 11}H120`).join('')}" stroke="#d9c39b" stroke-width="1"/><circle cx="58" cy="44" r="43" fill="none" stroke="#a8763f" stroke-width="5"/><g transform="translate(10 8) scale(11)">${TILE.map((t, y) => [...t].map((c, x) => c === 'r' ? stitch(x, y + .5, C.red) : '').join('')).join('')}</g><path d="M66 76L104 34" stroke="#8b93a3" stroke-width="3.500" stroke-linecap="round"/><path d="M104 34q14-14 4-24t-20 4" fill="none" stroke="#d1344b" stroke-width="2.500"/>`.replace(/\.500/g, '.5'),
-  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "You never have to guess. Finish to see the picture in color."],
+  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "Once the stitches in a row or column match its numbers, the rest of it is marked empty for you. That doesn't mean it's right. You can switch this off on the game's page.", "You never have to guess. Finish to see the picture in color."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h} stitches` }])),
   make,
   /** Boards that were made ahead with the old, mirrored pictures and haven't been started make way for new ones. */
   adopt(R) { for (const [lv, p] of Object.entries(R.boards || {})) if (p && p.art !== 2 && !(R.games || {})[lv]) delete R.boards[lv]; },
+  options: [{ key: 'rest', label: 'Mark the rest empty once a line is full', def: true }],
   start: p => Array(p.w * p.h).fill(0), // 0 blank, 1 stitched, 2 marked empty
   won: (p, s) => p.pic.every((v, c) => !!v === (s[c] === 1)),
   extra: p => /^moon/.test(p.name) ? 'The moon and stars!' : `It's ${/^[aeiou]/.test(p.name) ? 'an' : 'a'} ${p.name}!`,
   status: (p, s) => `${s.filter(v => v === 1).length} of ${p.pic.filter(Boolean).length} stitches. Tap or drag to sew.`,
-  hint(p, s) {
+  hint(p, s, G) {
     const bad = range(s.length).filter(c => s[c] && (s[c] === 1) !== !!p.pic[c]);
     if (bad.length) return { text: bad.length === 1 ? "This square isn't right." : "These squares aren't right.", aim: bad, look: null, label: 'Clear', act: s => { bad.forEach(c => { s[c] = 0; }); } };
-    const k = step(p, s), q = k.L.clue, on = k.set.filter(e => e[1] === 1).length, off = k.set.length - on, who = `${k.L.row ? 'Row' : 'Column'} ${k.L.i + 1}`;
+    s = tidy(p, s, auto(G)); const k = step(p, s), q = k.L.clue, on = k.set.filter(e => e[1] === 1).length, off = k.set.length - on, who = `${k.L.row ? 'Row' : 'Column'} ${k.L.i + 1}`;
     const need = !q.length ? 'has no stitches' : `needs ${q.length === 1 ? q[0] : q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1]}`;
     const say = !q.length ? 'so all of it stays empty.' : !on && k.L.cells.filter(c => s[c] === 1).length === q.reduce((a, b) => a + b) ? 'and has them all, so the rest is empty.'
       : `and every way to fit ${q.length === 1 ? 'that' : 'them'} ${on && off ? 'agrees on the outlined squares.' : on ? 'stitches the outlined squares.' : 'leaves the outlined squares empty.'}`;
@@ -210,7 +214,7 @@ ZOG.add({
   },
   view(G) {
     const { p, el, pad } = G, { w, h } = p, wide = n => n > 9 ? .98 : .66, mx = Math.max(...p.rows.map(q => q.reduce((a, n) => a + wide(n), 0)), .66) + .16, my = Math.max(...p.cols.map(q => q.length)) * .82 + .2;
-    let marks = false, base = null;
+    let marks = false, base = null, seen = null;
     el.innerHTML = `<svg viewBox="${-mx} ${-my} ${w + mx + .1} ${h + my + .1}"><rect width="${w}" height="${h}" fill="#fffaf0"/><g></g></svg>`;
     const g = el.querySelector('g'), cell = (x, y) => { const a = Math.floor(x - mx), b = Math.floor(y - my); return a < 0 || b < 0 || a >= w || b >= h ? -1 : b * w + a; };
     pad.style.gridTemplateColumns = '1fr 1fr'; pad.innerHTML = '<button class="key">Stitch</button><button class="key">Mark empty</button>';
@@ -220,7 +224,7 @@ ZOG.add({
     return {
       w: w + mx + .1, h: h + my + .1,
       draw() {
-        const s = G.s, H = G.hint; let o = '', L = H && H.look;
+        const s = tidy(p, G.s, auto(G)), H = G.hint; let o = '', L = H && H.look;
         if (L) o += `<rect x="${L.row ? -mx : L.i}" y="${L.row ? L.i : -my}" width="${L.row ? w + mx : 1}" height="${L.row ? 1 : h + my}" fill="#f6c667" opacity=".55"/>`;
         s.forEach((v, c) => { const x = c % w, y = Math.floor(c / w); if (v === 1) o += G.won ? `<g class="pop" style="animation-delay:${(x + y) * 25}ms;animation-fill-mode:backwards">${stitch(x, y, C[KEYS[p.pic[c] - 1]])}</g>` : stitch(x, y, '#5b3a6b'); else if (v === 2 && !G.won) o += `<circle cx="${x + .5}" cy="${y + .5}" r=".11" fill="#a98d62"/>`; });
         if (!G.won) o += grid;
@@ -235,10 +239,10 @@ ZOG.add({
       hold(x, y) { const c = cell(x, y); if (c >= 0) put(c, !marks); },
       drag(x, y, x0, y0, first) { // a straight run from where the finger went down; only squares like the first one change
         const c = cell(x0, y0); if (c < 0) return false;
-        if (first) { G.snap(); base = G.s.slice(); }
+        if (first) { G.snap(); base = G.s.slice(); seen = tidy(p, base, auto(G)); }
         const a = c % w, b = Math.floor(c / w), X = Math.max(0, Math.min(w - 1, Math.floor(x - mx))), Y = Math.max(0, Math.min(h - 1, Math.floor(y - my))), v = marks ? 2 : 1, to = base[c] === v ? 0 : v, s = base.slice();
         const run = Math.abs(X - a) >= Math.abs(Y - b) ? range(Math.abs(X - a) + 1).map(i => b * w + a + i * Math.sign(X - a)) : range(Math.abs(Y - b) + 1).map(i => (b + i * Math.sign(Y - b)) * w + a);
-        run.forEach(d => { if (base[d] === base[c]) s[d] = to; }); G.s = s; G.live(); return true;
+        run.forEach(d => { if (seen[d] === seen[c]) s[d] = to; }); G.s = s; G.live(); return true;
       }
     };
   }

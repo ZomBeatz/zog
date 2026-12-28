@@ -1,6 +1,8 @@
 package com.zombeatz.zog;
 
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.os.Build;
@@ -22,6 +24,7 @@ public class MainActivity extends Activity {
   private static final int LIGHT_BARS = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
   private FrameLayout frame;
   private WebView web;
+  private ClipboardManager clips;
   private volatile TextToSpeech tts;
   /** 1 = a voice is ready, 0 = still looking, -1 = none on this phone. */
   private volatile int speaks = 0;
@@ -34,6 +37,8 @@ public class MainActivity extends Activity {
     web.getSettings().setJavaScriptEnabled(true);
     web.getSettings().setDomStorageEnabled(true);
     web.getSettings().setTextZoom(100);
+    web.getSettings().setSupportZoom(false);
+    clips = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
     web.addJavascriptInterface(new Bridge(), "ZogApp");
     frame = new FrameLayout(this);
     frame.addView(web);
@@ -90,6 +95,14 @@ public class MainActivity extends Activity {
   private class Bridge {
     @JavascriptInterface public void color(String css) {
       try { int c = Color.parseColor(css); runOnUiThread(() -> paint(c)); } catch (IllegalArgumentException e) { /* keep the old color */ }
+    }
+    /** What was copied last, for the Paste button. Only text, and nothing when there is none. */
+    @JavascriptInterface public String paste() {
+      try {
+        ClipData c = clips == null ? null : clips.getPrimaryClip();
+        CharSequence t = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).coerceToText(MainActivity.this);
+        return t == null ? "" : t.toString();
+      } catch (RuntimeException e) { return ""; }
     }
     /** Keep the screen on, or let it turn off by itself again. */
     @JavascriptInterface public void bright(boolean on) {

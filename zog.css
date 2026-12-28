@@ -158,7 +158,7 @@ button:disabled{opacity:.4}
 @media (min-width:1080px){#hub{max-width:1180px}#find{max-width:480px}#tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media (hover:hover) and (pointer:fine){#board{cursor:pointer}button:not(:disabled):hover{filter:brightness(1.08)}.tile,.pick{transition:transform .12s}.tile:hover,.pick:not(:disabled):hover{transform:translateY(-3px)}#levels button:hover b{text-decoration:underline;text-underline-offset:4px}}
 /* Feedback */
-#mail{gap:14px}#mail p{color:var(--dim);margin:0}#mail #posted{color:var(--text)}#mail #posted:empty{display:none}#mail .fine{font-size:14px}#mail label{display:grid;gap:6px;font-weight:600}#mail select,#mail textarea,#mail input{width:100%;font:400 16px/1.45 Roboto,system-ui,sans-serif;color:var(--text);background:var(--rise);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:48px;resize:vertical}#mail ::placeholder{color:var(--dim);opacity:1}
+#mail{gap:14px}#mail p{color:var(--dim);margin:0}#mail #posted{color:var(--text)}#mail #posted:empty{display:none}#mail .fine{font-size:14px}#mail label{display:grid;gap:6px;font-weight:600}#keep textarea,#mail select,#mail textarea,#mail input{touch-action:manipulation;width:100%;font:400 16px/1.45 Roboto,system-ui,sans-serif;color:var(--text);background:var(--rise);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:48px;resize:vertical}#keep ::placeholder,#mail ::placeholder{color:var(--dim);opacity:1}
 #mail .choice{display:flex;gap:6px}#mail .choice button{flex:1;padding:9px 4px;min-height:46px;font-size:15px;border:1px solid var(--line);border-radius:9px;color:var(--dim)}#mail .choice [aria-pressed=true]{background:var(--rise);color:var(--text);font-weight:700}
 #opts .text{white-space:nowrap}
 /* Crabacus: the loose numbers */
@@ -169,3 +169,6 @@ button:disabled{opacity:.4}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;max-width:440px;margin:0 auto}.numpad .key{min-height:52px;font-size:24px;font-weight:700;touch-action:none}.numpad .key[data-k="⏎"]{font-size:16px}.numpad .down{background:var(--hot);color:var(--ink)}
 .tables{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:440px;margin:0 auto}.tables .key{min-height:56px;font-size:22px;font-weight:700}.tables .on,.tables .go{background:var(--hot);color:var(--ink)}.tables .go:disabled{opacity:.4}
 @media (max-height:640px){.numpad .key{min-height:44px;font-size:21px}.tables .key{min-height:46px}}
+@media (orientation:landscape) and (max-height:480px){.numpad{grid-template-columns:repeat(6,1fr);max-width:none}.numpad .key{min-height:42px;font-size:19px}.numpad .key[data-k="⏎"]{font-size:13px}}
+/* Letters under 16px in a text box make phones zoom in on it. */
+#keep .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px}#keep .pair button{min-height:52px;margin:0}#keep .pair .key{font-weight:700}#keep #code{overflow-wrap:anywhere}
