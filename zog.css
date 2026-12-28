@@ -169,7 +169,8 @@ button:disabled{opacity:.4}
 .numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;max-width:440px;margin:0 auto}.numpad .key{min-height:52px;font-size:24px;font-weight:700;touch-action:none}.numpad .key[data-k="⏎"]{font-size:16px}.numpad .down{background:var(--hot);color:var(--ink)}
 .tables{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:440px;margin:0 auto}.tables .key{min-height:56px;font-size:22px;font-weight:700}.tables .on,.tables .go{background:var(--hot);color:var(--ink)}.tables .go:disabled{opacity:.4}
 @media (max-height:640px){.numpad .key{min-height:44px;font-size:21px}.tables .key{min-height:46px}}
-@media (orientation:landscape) and (max-height:480px){.numpad{grid-template-columns:repeat(6,1fr);max-width:none}.numpad .key{min-height:42px;font-size:19px}.numpad .key[data-k="⏎"]{font-size:13px}}
+@media (orientation:landscape) and (max-height:480px),(max-height:540px){.numpad{grid-template-columns:repeat(6,1fr);max-width:none}.numpad .key{min-height:42px;font-size:19px}.numpad .key[data-k="⏎"]{font-size:13px}}
 /* Letters under 16px in a text box make phones zoom in on it. */
 #keep .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px}#keep .pair button{min-height:52px;margin:0}#keep .pair .key{font-weight:700}#keep #code{overflow-wrap:anywhere}
 @media (max-width:350px){.six .key{font-size:15px}.six svg{width:22px;height:22px}}
+@media (max-height:540px) and (orientation:portrait){.p-timestable,.p-pearweight{gap:7px}.p-timestable #note,.p-pearweight #note{min-height:44px}.p-pearweight .key{min-height:40px}}
