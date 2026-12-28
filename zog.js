@@ -550,7 +550,9 @@ addEventListener('hashchange', takeList);
 
 /* ---------- On paper: a clean page with just the puzzle ---------- */
 $('print').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/></svg>';
-$('print').onclick = () => { if (!G || !G.g.print) return; $('sheet').innerHTML = G.g.print(G.p, G); if (window.ZogApp) ZogApp.print(); else window.print(); };
+/** Print a page of its own, given as HTML. Not every phone can. */
+ZOG.paper = html => { $('sheet').innerHTML = html; if (window.ZogApp) ZogApp.print(); else window.print(); }; ZOG.papers = () => !(window.ZogApp && !ZogApp.print);
+$('print').onclick = () => { if (G && G.g.print) ZOG.paper(G.g.print(G.p, G)); };
 
 /* ---------- Sounds on or off, from the home screen or a game's own page ---------- */
 const HUSH = on => `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12.500 19V5l-5 4.500z" fill="currentColor"/>${on ? '<path d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/>' : '<path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>'}</svg>`;
@@ -774,7 +776,7 @@ function bright(on) {
   if (!on) { if (lamp && lamp.release) lamp.release().catch(() => {}); lamp = null; return; }
   if (lamp || !navigator.wakeLock) return; const mine = lamp = {}; navigator.wakeLock.request('screen').then(w => { if (lamp !== mine) return w.release(); lamp = w; w.onrelease = () => { if (lamp === w) lamp = null; }; }).catch(() => { if (lamp === mine) lamp = null; });
 }
-const showClock = () => { $('clock').hidden = !!G.g.options && G.g.options.some(o => o.key === 'time') && !opt(G.g, 'time'); };
+const showClock = () => { $('clock').hidden = !!G.g.levels[G.lv].noTime && !G.g.clock || !!G.g.options && G.g.options.some(o => o.key === 'time') && !opt(G.g, 'time'); };
 const clock = () => (G.g.clock && G.g.clock(G.p, G.s)) ?? time(G.secs);
 function store() {
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway

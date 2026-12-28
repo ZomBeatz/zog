@@ -1,10 +1,12 @@
 /* Crabacus: a crossword made of sums. Put the loose numbers, and sometimes signs, in the gaps so that every sum works out, across and down. */
 {
 const { int, pick, shuffle, range } = ZOG;
-/* w h = the size in numbers (there's a sign or an = between two of them), sums = how many, ops = the signs, max = the biggest number, gaps = the most gaps, smart = how many gaps in one sum you may have to think about at once, signs = how many signs go missing too */
+/* w h = the size in numbers (there's a sign or an = between two of them), sums = how many, ops = the signs, max = the biggest number, gaps = the most gaps, smart = how many gaps in one sum you may have to think about at once, signs = how many signs go missing too, table = only the times tables up to this one */
 const LV = {
+  tiny: { w: 3, h: 3, sums: 4, ops: '++-', max: 10, gaps: 3, smart: 1 },
   easy: { w: 4, h: 4, sums: 5, ops: '++-', max: 20, gaps: 5, smart: 1 }, medium: { w: 5, h: 5, sums: 8, ops: '+-*+-', max: 50, gaps: 10, smart: 2 }, hard: { w: 5, h: 6, sums: 11, ops: '+-*/', max: 99, gaps: 16, smart: 4 }, expert: { w: 5, h: 6, sums: 13, ops: '+-*/*', max: 150, gaps: 20, smart: 4 }, master: { w: 5, h: 6, sums: 15, ops: '+-*/*/', max: 250, gaps: 26, smart: 4 },
-  smedium: { w: 5, h: 5, sums: 8, ops: '+-*+-', max: 50, gaps: 9, signs: 3, smart: 4 }, shard: { w: 5, h: 6, sums: 11, ops: '+-*/', max: 99, gaps: 14, signs: 6, smart: 4 }, sexpert: { w: 5, h: 6, sums: 14, ops: '+-*/*', max: 150, gaps: 18, signs: 10, smart: 4 }
+  smedium: { w: 5, h: 5, sums: 8, ops: '+-*+-', max: 50, gaps: 9, signs: 3, smart: 4 }, shard: { w: 5, h: 6, sums: 11, ops: '+-*/', max: 99, gaps: 14, signs: 6, smart: 4 }, sexpert: { w: 5, h: 6, sums: 14, ops: '+-*/*', max: 150, gaps: 18, signs: 10, smart: 4 },
+  times: { w: 5, h: 6, sums: 7, ops: '*', max: 144, table: 12, gaps: 10, smart: 2 }
 };
 const SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' }, say = v => SIGN[v] || String(v), does = (a, o, b) => o === '+' ? a + b : o === '-' ? a - b : o === '*' ? a * b : a / b;
 /** Every sum there is with a sign, up to the biggest number. Times 1 and divided by 1 are left out: there's nothing to them. */
@@ -17,7 +19,7 @@ function weave(r, L) {
   for (let tries = 0; tries < 700 && list.length < L.sums; tries++) {
     const down = int(r, 2), x = int(r, down ? w : w - 2), y = int(r, down ? h - 2 : h), at = [0, 1, 2].map(i => down ? (y + i) * w + x : y * w + x + i); if (at.some(c => used[down][c])) continue; const have = at.filter(c => val[c]).length;
     if (list.length && (!have || have < 2 && tries < 260 && list.length > 3 && r() < .6)) continue; // the ones that cross twice make it interesting
-    const o = pick(r, L.ops), S = sumsOf(o, L.max).filter(q => at.every((c, i) => !val[c] || val[c] === q[i])); if (!S.length) continue; let q = pick(r, S); if ((o === '+' || o === '-') && r() < .5) { const T = S.filter(q => q[0] > 9 || q[1] > 9); if (T.length) q = pick(r, T); }
+    const o = pick(r, L.ops), S = sumsOf(o, L.max).filter(q => !(L.table && (q[0] > L.table || q[1] > L.table)) && at.every((c, i) => !val[c] || val[c] === q[i])); if (!S.length) continue; let q = pick(r, S); if ((o === '+' || o === '-') && r() < .5) { const T = S.filter(q => q[0] > 9 || q[1] > 9); if (T.length) q = pick(r, T); }
     at.forEach((c, i) => { val[c] = q[i]; used[down][c] = 1; }); list.push([at, o, down]);
   }
   return list.length === L.sums ? [val, list] : null;
@@ -39,8 +41,8 @@ function reason(p, v, smart, most = 1e9) {
   }
   return { found, all: sure.every(Boolean) };
 }
-function make(r, level) {
-  const L = LV[level], q = weave(r, L); if (!q) return null; const [val, list] = q, w = L.w, cells = [], at = new Map(), put = (x, y, v) => { const id = x + ',' + y; if (!at.has(id)) { at.set(id, cells.length); cells.push([x, y, v]); } return at.get(id); };
+function make(r, level, breathe, num) {
+  const L = LV[level === 'daily' ? ZOG.dayLevel(num) : level], q = weave(r, L); if (!q) return null; const [val, list] = q, w = L.w, cells = [], at = new Map(), put = (x, y, v) => { const id = x + ',' + y; if (!at.has(id)) { at.set(id, cells.length); cells.push([x, y, v]); } return at.get(id); };
   const sums = list.map(([c, o, down]) => { const [x, y] = [c[0] % w * 2, Math.floor(c[0] / w) * 2], d = down ? [0, 1] : [1, 0], cell = i => [x + d[0] * i, y + d[1] * i]; const a = put(...cell(0), val[c[0]]), s = put(...cell(1), o), b = put(...cell(2), val[c[1]]); put(...cell(3), '='); return [a, s, b, put(...cell(4), val[c[2]])]; });
   const x0 = Math.min(...cells.map(c => c[0])), y0 = Math.min(...cells.map(c => c[1])); cells.forEach(c => { c[0] -= x0; c[1] -= y0; }); const p = { w: Math.max(...cells.map(c => c[0])) + 1, h: Math.max(...cells.map(c => c[1])) + 1, cells, sums, gaps: [] }; if (p.w < L.w * 2 - 1) return null;
   const try_ = c => { p.gaps.push(c); if (reason(p, p.gaps.map(() => null), L.smart).all) return true; p.gaps.pop(); return false; };
@@ -61,14 +63,15 @@ ZOG.add({
   id: 'crabacus', name: 'Crabacus', kind: 'Cross math',
   goal: 'A crossword made of sums. Put the loose numbers in the gaps so that every sum works out, across and down.',
   theme: { bg: '#135a73', rise: '#1f718e', line: '#4c9db6', text: '#f3fbff', dim: '#c5e4ee', hot: '#ffb36b', ink: '#3a1a08' },
-  art: `<rect width="120" height="90" fill="#8fd6e2"/><path d="M0 48q15-7 30 0t30 0 30 0 30 0v42H0z" fill="#ffe2ae"/><path d="M0 48q15-7 30 0t30 0 30 0 30 0" fill="none" stroke="#fff" stroke-width="4"/><g ${T} font-size="13" fill="#4a2410"><g stroke="#c08a45" stroke-width="1"><path d="M10 14h17v17H10zM30 14h17v17H30zM50 14h17v17H50zM70 14h17v17H70zM90 14h17v17H90z" fill="#fff3d6"/></g><text x="18.500" y="27">7</text><text x="38.500" y="27">+</text><text x="58.500" y="27" fill="#d0432a">5</text><text x="78.500" y="27">=</text><text x="98.500" y="27">12</text></g><g transform="translate(59 66) scale(.88)">${CRAB}<path d="M-13-2H13M-13 6H13" stroke="#5e1d14" stroke-width="1.500"/>${[[-9, -2, 0], [-3, -2, 0], [8, -2, 1], [-8, 6, 2], [4, 6, 1], [10, 6, 1]].map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="3" fill="${BEADS[k]}" stroke="#5e1d14" stroke-width="1.200"/>`).join('')}</g>`.replace(/\.(\d)00/g, '.$1'),
+  art: `<rect width="120" height="90" fill="#8fd6e2"/><path d="M0 48q15-7 30 0t30 0 30 0 30 0v42H0z" fill="#ffe2ae"/><path d="M0 48q15-7 30 0t30 0 30 0 30 0" fill="none" stroke="#fff" stroke-width="4"/><g ${T} font-size="13" fill="#4a2410"><g stroke="#c08a45" stroke-width="1"><path d="M10 14h17v17H10zM30 14h17v17H30zM50 14h17v17H50zM70 14h17v17H70zM90 14h17v17H90z" fill="#fff3d6"/></g><text x="18.500" y="27">7</text><text x="38.500" y="27">+</text><text x="58.500" y="27" fill="#1d62b0">5</text><text x="78.500" y="27">=</text><text x="98.500" y="27">12</text></g><g transform="translate(59 66) scale(.88)">${CRAB}<path d="M-13-2H13M-13 6H13" stroke="#5e1d14" stroke-width="1.500"/>${[[-9, -2, 0], [-3, -2, 0], [8, -2, 1], [-8, 6, 2], [4, 6, 1], [10, 6, 1]].map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="3" fill="${BEADS[k]}" stroke="#5e1d14" stroke-width="1.200"/>`).join('')}</g>`.replace(/\.(\d)00/g, '.$1'),
   options: [{ key: 'clash', label: 'Point out sums that don\'t work', def: true }, { key: 'rest', label: 'Pause by itself', def: true }, { key: 'time', label: 'Show the timer', def: true }], rest: true, stats: true, unit: 'puzzle',
-  keys: 'Arrow keys go from gap to gap. Type a number to put it in, and Backspace takes it out.',
-  rules: ["Every row and column of tiles is a sum, like 12 + 24 = 36. Fill the gaps so they all work out.", "Tap a gap, then tap one of the loose numbers below. Or tap a number first, and then the gap where it goes.", "Tap a number you put in to pick that gap again, and once more to take it out.", "Every loose number gets used. A small ×2 means there are two of it.", "Sums turn green when they work out, and red when they don't. You can switch the red off in the settings.", "Start with a sum that has only one gap. When there isn't one, look for a gap where two sums cross.", "In some games, signs have gone missing too.", "Every puzzle has exactly one answer, and you never have to guess."],
+  keys: 'Arrow keys go from gap to gap, and Tab or Enter goes to the next empty one. Type a number to put it in, and Backspace takes it out.',
+  rules: ["Every row and column of tiles is a sum, like 12 + 24 = 36. Fill the gaps so they all work out.", "Tap a gap, then tap one of the loose numbers below. Or tap a number first, and then the gap where it goes.", "The numbers you put in are blue. Tap one to pick that gap again, and once more to take it out.", "Every loose number gets used. A small ×2 means there are two of it.", "Sums turn green when they work out, and red when they don't. You can switch the red off in the settings.", "Start with a sum that has only one gap. When there isn't one, look for a gap where two sums cross.", "In some games, signs have gone missing too.", "Every puzzle has exactly one answer, and you never have to guess."],
   levels: {
-    easy: { name: 'Easy', info: 'Plus and minus, up to 20' }, medium: { name: 'Medium', info: 'Times too, up to 50' }, hard: { name: 'Hard', info: 'Every sign, up to 99' }, expert: { name: 'Expert', info: 'More gaps, up to 150' }, master: { name: 'Master', info: 'Hardly anything given, up to 250' },
-    smedium: { head: 'Signs go missing too', name: 'Medium', info: 'Up to 50' }, shard: { name: 'Hard', info: 'Every sign, up to 99' }, sexpert: { name: 'Expert', info: 'Hardly anything given, up to 150' }
-  }, tags: ['Signs gone'],
+    tiny: { name: 'Starter', info: 'Four little sums, up to 10', little: true }, easy: { name: 'Easy', info: 'Plus and minus, up to 20' }, medium: { name: 'Medium', info: 'Times too, up to 50' }, hard: { name: 'Hard', info: 'Every sign, up to 99' }, expert: { name: 'Expert', info: 'More gaps, up to 150' }, master: { name: 'Master', info: 'Hardly anything given, up to 250' },
+    smedium: { head: 'Signs go missing too', name: 'Medium', info: 'Up to 50' }, shard: { name: 'Hard', info: 'Every sign, up to 99' }, sexpert: { name: 'Expert', info: 'Hardly anything given, up to 150' },
+    times: { head: 'Nothing but times', name: 'Times', info: 'The tables up to 12' }, daily: ZOG.daily('Daily crab')
+  }, tags: ['Signs gone', ''],
   make, start: p => ({ v: p.gaps.map(() => null) }), won: (p, s) => !s.v.includes(null) && checks(p, s).every(q => q === 1), parts: { reason, LV, checks, loose },
   status(p, s, G) {
     const C = checks(p, s), k = C.indexOf(-1), full = !s.v.includes(null), n = s.v.filter(q => q !== null).length; return k >= 0 && (G.opt('clash') || full) ? `${read(p, s, k).replace(' = ', ' isn\'t ')}.` : !n ? 'Tap a gap, then a number. Sums with only one gap are the easiest.' : `${n} of ${p.gaps.length} gaps filled.`;
@@ -83,6 +86,8 @@ ZOG.add({
     const near = i => { const c = p.gaps[i]; for (const S of p.sums) if (S.includes(c)) for (const e of S) { const j = gapAt.get(e); if (j !== undefined && G.s.v[j] === null) return j; } return i; }; // the next gap in the same sum
     const put = (i, q) => { G.commit(s => { s.v[i] = q; }); }, spare = q => { const e = loose(p, G.s).find(e => e[0] === q); return e ? e[1] : 0; }, fits = (i, q) => typeof p.cells[p.gaps[i]][2] === typeof q;
     const choose = q => { if (G.won || spare(q) < 1) return; if (sel < 0 || !fits(sel, q)) { held = held === q ? null : q; sel = -1; G.hint = null; G.draw(); return; } const i = sel; put(i, q); if (!G.won) { sel = near(i); G.draw(); } };
+    /** On to the next empty gap, the way you read. */
+    const hop = () => { const n = p.gaps.length, i = range(n).map(k => (sel + 1 + k) % n).find(i => G.s.v[i] === null); if (G.won || i === undefined) return false; sel = i; held = null; G.hint = null; G.draw(); return true; };
     pad.innerHTML = '<div class="loose"></div>'; const box = pad.firstChild; box.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) choose(/^\d/.test(b.dataset.k) ? +b.dataset.k : b.dataset.k); };
     const all = loose(p, { v: [] }).map(e => e[0]); box.innerHTML = all.map(q => `<button class="key${typeof q === 'string' ? ' sign' : ''}" data-k="${q}"><b>${say(q)}</b><small></small></button>`).join(''); box.style.setProperty('--n', all.length > 24 ? 8 : all.length > 10 ? 7 : Math.max(5, Math.min(6, all.length)));
     return {
@@ -93,7 +98,7 @@ ZOG.add({
         p.cells.forEach(([x, y, v], c) => {
           const i = gapAt.get(c), gap = i !== undefined, q = gap ? s.v[i] : v, t = v === '=' ? eq.get(x + ',' + y) : tint.get(c), good = t === 1, bad = t === -1 && red, on = gap && (i === sel || h && h.aim === c), look = h && h.look && h.look.includes(c), free = gap && q === null, hot = free && held !== null && fits(i, held);
           const fill = on ? '#ffb36b' : free ? hot ? '#2b86a5' : '#0c4357' : bad ? gap ? '#ffd0c6' : '#f2c3ae' : good ? gap ? '#d7f3cf' : '#cfe3ae' : gap ? '#ffffff' : typeof v === 'number' ? '#ffe6b8' : '#f3d294';
-          o += `<g transform="translate(${x + .5} ${y + .5})"><rect x="-.47" y="-.47" width=".94" height=".94" rx=".13" fill="${fill}" ${free ? `stroke="${on ? '#fff' : look ? '#ffb36b' : '#6fb7cc'}" stroke-width=".05" ${on ? '' : 'stroke-dasharray=".16 .1"'}` : look ? 'stroke="#ffb36b" stroke-width=".08"' : gap ? 'stroke="#d0432a" stroke-width=".045"' : ''}/>${q === null ? '' : `<g ${gap && was[i] !== q ? 'class="pop"' : ''}><text y=".2" font-size="${String(q).length > 2 ? .44 : typeof q === 'number' ? .56 : .62}" ${T} fill="${bad ? '#a32210' : gap ? on ? '#3a1a08' : '#a83018' : '#3f2412'}">${say(q)}</text></g>`}</g>`;
+          o += `<g transform="translate(${x + .5} ${y + .5})"><rect x="-.47" y="-.47" width=".94" height=".94" rx=".13" fill="${fill}" ${free ? `stroke="${on ? '#fff' : look ? '#ffb36b' : '#6fb7cc'}" stroke-width=".05" ${on ? '' : 'stroke-dasharray=".16 .1"'}` : look ? 'stroke="#ffb36b" stroke-width=".08"' : gap ? `stroke="${bad ? '#d0432a' : '#3f86c9'}" stroke-width=".045"` : ''}/>${q === null ? '' : `<g ${gap && was[i] !== q ? 'class="pop"' : ''}><text y=".2" font-size="${String(q).length > 2 ? .44 : typeof q === 'number' ? .56 : .62}" ${T} fill="${bad ? '#a32210' : gap ? on ? '#3a1a08' : '#1a57a0' : '#3f2412'}">${say(q)}</text></g>`}</g>`;
         }); svg.innerHTML = o; was = s.v.slice();
         const n = new Map(loose(p, s)); box.querySelectorAll('button').forEach(b => { const q = /^\d/.test(b.dataset.k) ? +b.dataset.k : b.dataset.k, k = n.get(q); b.disabled = G.won || k < 1; b.classList.toggle('on', held === q); b.lastChild.textContent = k > 1 ? '×' + k : ''; });
       },
@@ -104,8 +109,9 @@ ZOG.add({
       },
       key(k) {
         if (/^Arrow/.test(k)) { const [dx, dy] = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k]; if (sel < 0) sel = 0; else { const [x, y] = p.cells[p.gaps[sel]]; let best = -1, far = 99; p.gaps.forEach((c, i) => { const a = (p.cells[c][0] - x) * dx + (p.cells[c][1] - y) * dy, b = Math.abs((p.cells[c][0] - x) * dy) + Math.abs((p.cells[c][1] - y) * dx); if (a > 0 && a + b * 2 < far) { far = a + b * 2; best = i; } }); if (best >= 0) sel = best; } held = null; typed = ''; G.hint = null; G.draw(); return true; }
+        if (k === 'Tab') { clearTimeout(soon); if (typed) { const q = +typed; typed = ''; if (spare(q) > 0) { choose(q); return true; } } return hop(); }
         if (k === 'Backspace' || k === 'Delete') { typed = ''; if (sel >= 0 && G.s.v[sel] !== null) put(sel, null); return true; } const sign = { '+': '+', '-': '-', '*': '*', x: '*', X: '*', '/': '/' }[k]; if (sign && all.includes(sign)) { choose(sign); return true; } if (!/^\d$/.test(k) && k !== 'Enter') return false;
-        clearTimeout(soon); if (k !== 'Enter') typed += k; const go = () => { const q = +typed; typed = ''; if (G.alive() && spare(q) > 0) choose(q); }, more = loose(p, G.s).some(e => e[1] > 0 && String(e[0]).length > typed.length && String(e[0]).startsWith(typed)); if (k === 'Enter' || !more) go(); else soon = setTimeout(go, 800); return true;
+        clearTimeout(soon); if (k === 'Enter' && !typed) return hop(); if (k !== 'Enter') typed += k; const go = () => { const q = +typed; typed = ''; if (G.alive() && spare(q) > 0) choose(q); }, more = loose(p, G.s).some(e => e[1] > 0 && String(e[0]).length > typed.length && String(e[0]).startsWith(typed)); if (k === 'Enter' || !more) go(); else soon = setTimeout(go, 800); return true;
       }
     };
   }
