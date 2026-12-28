@@ -115,7 +115,7 @@ function noise(name, v = 1, p = 1) {
    A sound is a name, or [name, loudness, pitch], or nothing. watch = this game moves by itself without the shell's help, so it has to be looked at all the time. */
 const num = v => typeof v === 'number' ? v : 0, sum = L => { let n = 0; for (const v of L) n += v; return n; }, count = (L, f) => { let n = 0; for (const v of L) if (f(v)) n++; return n; }, high = n => 2 ** (Math.min(n, 14) / 12);
 const EARS = {
-  pocketopus: {}, belltoll: {}, hauntback: {}, // these see to it themselves
+  pocketopus: {}, belltoll: {}, hauntback: {}, swapossum: {}, // these see to it themselves
   pigpenny: { touch: 'key' },
   crabacus: { touch: 'place' },
   guesstimoose: { touch: 'key' },

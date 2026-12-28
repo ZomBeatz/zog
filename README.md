@@ -37,6 +37,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Toadstool:** hop the toads from stool to stool until every stool holds one color, with a new pond every day
 - **Shellmates:** take matching finds off a pile of beach treasure, two by two
 - **Bumpiter:** drop planets into a jar, and bump two of a kind together to make the next bigger one
+- **Swapossum:** a possum trading at the night market. Swap neighbors to line up three, make brooms, moths, popcorn and lanterns, and finish each stall's order before you're out of moves. Eighty stalls on eight streets, and endless new ones from easy to brutal
 - **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out
 - **Benchfeud:** pigeons against squirrels at checkers, four in a row, and dots and boxes, with the computer or a friend
 - **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
