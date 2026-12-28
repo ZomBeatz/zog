@@ -4,34 +4,35 @@ const { rng, int, pick, shuffle, many, sketch, layer, sprite, stamp, dot, oval, 
 const W = 10, H = 13.5, TOP = 1.05, FLOOR = 12.3, SEC = 60, G1 = 8.5 / 3600, ME = .33;
 /* By size, 1 to 4: how big a balloon is, how high it bounces and how fast it drifts. */
 const R = [0, .3, .5, .77, 1.08], UP = [0, 2.6, 4, 5.7, 7.3], VX = [0, 2.15, 1.85, 1.6, 1.35].map(v => v / SEC), LEAP = UP.map(h => Math.sqrt(2 * G1 * h)), DIP = [0, 2, 2.7, 3.4, 4].map(h => Math.sqrt(2 * G1 * h));
-const RUN = 5.4 / SEC, FLY = 14.5 / SEC, HOP = Math.sqrt(2 * G1 * 1.5), READY = 80, SAFE = 130, STUCK = 170, SLOW = 420, ENDLESS = 'endless';
+const RUN = 5.4 / SEC, FLY = 14.5 / SEC, HOP = Math.sqrt(2 * G1 * 1.5), READY = 80, SAFE = 130, STUCK = 210, SLOW = 420, RAPID = 540, WAX = 15 * SEC, ENDLESS = 'endless';
 /* Kinds of balloon: 0 plain, 1 foil (takes two quills), 2 floater (stays up under the ceiling until it's popped). */
-/* mix = the balloons in each room, one of the lists is picked. bits = what a room can have. wax = seconds until the candle burns out. gift = how often a present hangs there. */
+/* mix = the balloons in each room, one of the lists is picked. bits = what a room can have. wax = seconds until the candle burns out. gift = how often a present falls out of a balloon that bursts (1 is about one in six). */
 const LV = {
   easy: { name: 'Easy', info: '3 rooms, slow balloons', v: .82, hp: 3, mix: [[[2, 1], [2, 2]], [[3], [2, 2, 1]], [[3, 1], [2, 2, 2]]], bits: [[], ['shelf'], []], gift: 1 },
   medium: { name: 'Medium', info: '4 rooms, shelves and a candle', v: .96, hp: 3, wax: 70, mix: [[[3], [2, 2, 1]], [[3, 2], [2, 2, 2]], [[3, 2, 1], [3, 3]], [[4], [3, 2, 2]]], bits: [[], ['shelf'], ['float'], ['shelves']], gift: .8 },
-  hard: { name: 'Hard', info: '5 rooms, wind and sleepy balloons', v: 1.02, hp: 3, wax: 66, mix: [[[3, 2], [2, 2, 2, 1]], [[3, 3], [4]], [[3, 2, 2], [4]], [[3, 3, 2], [4, 2]], [[4, 3], [3, 3, 3]]], bits: [['wind'], ['float'], ['foil', 'shelf'], ['wind', 'shelves'], ['float', 'foil']], gift: .6 },
-  expert: { name: 'Expert', info: '6 rooms, everything at once', v: 1.12, hp: 3, wax: 62, mix: [[[3, 3], [4]], [[4, 2], [3, 3, 2]], [[3, 3, 2], [4, 2, 2]], [[4, 3], [3, 3, 3]], [[4, 3, 2], [3, 3, 3, 2]], [[4, 4], [4, 3, 3]]], bits: [['wind', 'foil'], ['float', 'shelf'], ['foil', 'shelves'], ['wind', 'float'], ['foil', 'float', 'shelf'], ['wind', 'foil', 'float']], gift: .5 },
+  hard: { name: 'Hard', info: '5 rooms, wind and sleepy balloons', v: 1.09, hp: 3, wax: 66, mix: [[[3, 2], [2, 2, 2, 1]], [[3, 3], [4]], [[3, 2, 2], [4]], [[3, 3, 2], [4, 2]], [[4, 3], [3, 3, 3]]], bits: [['wind'], ['float'], ['foil', 'shelf'], ['wind', 'shelves'], ['float', 'foil']], gift: .45 },
+  expert: { name: 'Expert', info: '6 rooms, everything at once', v: 1.19, hp: 3, wax: 60, mix: [[[3, 3], [4]], [[4, 2], [3, 3, 2]], [[3, 3, 2], [4, 2, 2]], [[4, 3], [3, 3, 3]], [[4, 3, 2], [3, 3, 3, 2]], [[4, 4], [4, 3, 3]]], bits: [['wind', 'foil'], ['float', 'shelf'], ['foil', 'shelves'], ['wind', 'float'], ['foil', 'float', 'shelf'], ['wind', 'foil', 'float']], gift: .4 },
   master: { name: 'Master', info: '4 rooms, one heart, no presents', v: 1.02, hp: 1, wax: 75, mix: [[[3, 1], [2, 2, 2]], [[3, 2], [2, 2, 2, 1]], [[3, 3], [4]], [[4, 2], [3, 3, 2]]], bits: [['foil'], ['wind', 'shelf'], ['float', 'shelves'], ['wind', 'foil']], gift: 0 }
 };
-const GIFTS = ['shield', 'twin', 'hang', 'slow'], LOOKS = 6;
+const GIFTS = ['shield', 'twin', 'hang', 'rapid', 'slow'], LOOKS = 6;
 const near = (x, a, b) => Math.max(a, Math.min(b, x));
 /** One room of the party. */
 function room(r, V, i, look) {
-  const last = V.mix.length - 1, mix = pick(r, V.mix[Math.min(i, last)]), bits = V.bits[Math.min(i, last)], sh = [], b = [], gift = [], full = r() < .5;
+  const last = V.mix.length - 1, mix = pick(r, V.mix[Math.min(i, last)]), bits = V.bits[Math.min(i, last)], sh = [], b = [], loot = [], full = r() < .5;
   if (bits.includes('shelf')) { const w = 2.2 + r() * 1.2, side = int(r, 3); sh.push([side === 0 ? 0 : side === 1 ? W - w : (W - w) / 2 + r() * 1.6 - .8, 6 + r() * 1.6, w]); }
   if (bits.includes('shelves')) { const y = 5.8 + r(), w = 2.1 + r() * .7; if (full) sh.push([0, y, w], [W - w, y + 1.4 - r() * 1.2, w]); else sh.push([1.9 + r() * .4, y, 2], [W - 4.1 - r() * .4, y + 1.5, 2]); }
   const hot = [...mix.keys()].sort((a, c) => mix[c] - mix[a]), kind = mix.map(() => 0); if (bits.includes('float')) kind[hot[hot.length > 1 && r() < .5 ? 1 : 0]] = 2; if (bits.includes('foil')) { const k = hot.find(q => !kind[q] && mix[q] > 1); if (k !== undefined) kind[k] = 1; }
   const slots = shuffle(r, mix.length > 2 ? [1.6, 8.4, 3.3, 6.7] : [2, 8]), cols = shuffle(r, [0, 1, 2, 3, 4, 5, 6, 7]); // colors only make it look nice
   mix.forEach((k, n) => { const x = near(slots[n % slots.length] + r() * .6 - .3, R[k] + .1, W - R[k] - .1), y = kind[n] === 2 ? TOP + R[k] + r() * 1.5 : FLOOR - R[k] - UP[k] * (.72 + r() * .28); b.push([x, Math.max(TOP + R[k] + .05, y), k, r() < .5 ? 1 : -1, kind[n], cols[n % 8]]); });
   for (const q of b) for (let n = 0; n < 8; n++) for (const [a, y, w] of sh) if (q[0] > a - R[q[2]] && q[0] < a + w + R[q[2]] && q[1] > y - R[q[2]] && q[1] < y + .4 + R[q[2]]) q[1] = y - R[q[2]] - .05; // nobody starts inside a shelf
-  if (r() < V.gift) for (let n = 0; n < 40; n++) { const x = 1 + r() * (W - 2), y = 3 + r() * 2.5; if (sh.some(([a, , w]) => x > a - .75 && x < a + w + .75)) continue; gift.push([x, y, V.care && r() < V.care ? 'heart' : pick(r, GIFTS)]); break; }
-  return { look, b, sh, gift, wind: bits.includes('wind') ? (r() < .5 ? 1 : -1) : 0, wax: (V.wax || 0) * SEC };
+  const all = mix.reduce((n, k) => n + 2 ** k - 1, 0), kinds = V.wax ? [...GIFTS, 'time'] : GIFTS; let had = ''; // the last one to burst holds nothing, because the room is done then
+  for (let n = 1; n < all && loot.length < 3; n++) if (r() < V.gift / 6) { const k = V.care && !loot.some(q => q[1] === 'heart') && r() < V.care ? 'heart' : pick(r, kinds.filter(k => k !== had)); loot.push([n, had = k]); }
+  return { look, b, sh, loot, wind: bits.includes('wind') ? (r() < .5 ? 1 : -1) : 0, wax: (V.wax || 0) * SEC };
 }
 /** Endless: room i, a little harder than the one before. */
 function climb(i) {
   const n = Math.min(9, 1 + Math.floor(i / 2)), mixes = [[[2, 1], [2, 2]], [[3], [2, 2, 1]], [[3, 1], [2, 2, 2]], [[3, 2], [2, 2, 2, 1]], [[3, 3], [4]], [[3, 3, 2], [4, 2]], [[4, 3], [3, 3, 3]], [[4, 3, 2], [3, 3, 3, 2]], [[4, 4], [4, 3, 3]], [[4, 4, 2], [4, 3, 3, 2]]];
-  const bits = [[], ['shelf'], ['float'], ['wind'], ['foil'], ['shelves'], ['wind', 'float'], ['foil', 'shelf'], ['float', 'shelves'], ['wind', 'foil'], ['float', 'foil', 'shelf']]; return { v: Math.min(1.35, .85 + i * .022), wax: Math.max(48, 74 - i), mix: [mixes[n - 1 + (i % 2 && n < 10 ? 1 : 0)]], bits: [i < 8 ? bits[i] : bits[5 + (i * 5 + 1) % 6]], gift: .75, care: i % 4 === 3 ? 1 : 0 };
+  const bits = [[], ['shelf'], ['float'], ['wind'], ['foil'], ['shelves'], ['wind', 'float'], ['foil', 'shelf'], ['float', 'shelves'], ['wind', 'foil'], ['float', 'foil', 'shelf']]; return { v: Math.min(1.35, .85 + i * .022), wax: Math.max(48, 74 - i), mix: [mixes[n - 1 + (i % 2 && n < 10 ? 1 : 0)]], bits: [i < 8 ? bits[i] : bits[5 + (i * 5 + 1) % 6]], gift: .75, care: i % 4 === 3 ? .6 : 0 };
 }
 const HOUSE = new Map(); // endless rooms are made when you get there
 function roomOf(p, i) {
@@ -44,20 +45,21 @@ function make(r, level) {
 }
 const blow = ([x, y, k, d, q, c]) => ({ x, y, vx: d * VX[k], vy: 0, k, q, c, w: 0, z: 0 });
 /** Walk into room i. */
-function enter(p, s, i) { const q = roomOf(p, i); s.i = i; s.b = q.b.map(blow); s.sh = []; s.box = q.gift.map((_, n) => n); s.drop = []; s.rest = READY; s.done = 0; s.rt = 0; s.wax = q.wax; s.late = 0; s.slow = 0; }
-function start(p) { const s = { i: 0, t: 0, rt: 0, x: W / 2, tx: W / 2, face: 1, hp: p.hp, safe: 0, pow: '', shield: 0, slow: 0, pops: 0, shots: 0, cold: 0, fx: [] }; enter(p, s, 0); return s; }
+function enter(p, s, i) { const q = roomOf(p, i); s.i = i; s.b = q.b.map(blow); s.sh = []; s.burst = 0; s.drop = []; s.rest = READY; s.done = 0; s.rt = 0; s.wax = q.wax; s.late = 0; s.slow = 0; }
+function start(p) { const s = { i: 0, t: 0, rt: 0, x: W / 2, tx: W / 2, face: 1, hp: p.hp, safe: 0, pow: '', gun: 0, shield: 0, slow: 0, pops: 0, shots: 0, cold: 0, fx: [] }; enter(p, s, 0); return s; }
 /** How hard the wind blows, and which way. It turns around every six seconds, with a short lull in between. */
 const wind = (q, t) => { if (!q.wind) return 0; const u = t % 720, a = u % 360, k = Math.min(1, a / 50, (360 - a) / 50); return q.wind * (u < 360 ? 1 : -1) * k * .85 / SEC; };
 const over = (p, s) => s.hp <= 0 || !p.endless && s.i >= p.rooms.length;
 const fx = (s, k, x, y, m) => { s.fx.push({ k, x, y, a: 0, m }); };
-/** Fire a quill. Only one at a time, or two with the double present. */
+/** Fire a quill. It flies all the way up to the ceiling, and the next one has to wait until it's gone. Some presents change that: two at once, or little ones without a streamer as fast as you can tap. */
 function shoot(p, s) {
-  if (over(p, s) || s.rest || s.done || s.cold || s.sh.filter(q => !q.stuck).length >= (s.pow === 'twin' ? 2 : 1)) return false; if (s.sh.length > 3) s.sh.shift();
-  s.sh.push({ x: s.x, y: FLOOR - .85, stuck: 0 }); s.shots++; s.cold = 7; return true;
+  const quick = s.pow === 'rapid'; if (over(p, s) || s.rest || s.done || s.cold || s.sh.filter(q => !q.stuck).length >= (quick ? 6 : s.pow === 'twin' ? 2 : 1)) return false; if (s.sh.length > 6) s.sh.shift();
+  s.sh.push({ x: s.x, y: FLOOR - .85, stuck: 0, dart: quick ? 1 : 0 }); s.shots++; s.cold = 7; return true;
 }
 function pop(p, s, i) {
   const b = s.b[i]; s.pops++; if (b.q === 1 && !b.w) { b.w = 1; b.vy = -HOP; fx(s, 'dent', b.x, b.y, b.k); return; } // foil needs a second one
   s.b.splice(i, 1); fx(s, 'pop', b.x, b.y, [b.k, b.q, b.c]); if (b.k > 1) for (const d of [-1, 1]) { const k = b.k - 1; s.b.push({ x: near(b.x + d * R[k] * .7, R[k], W - R[k]), y: b.y, vx: d * VX[k], vy: -HOP, k, q: 0, c: b.c, w: 0, z: 0 }); }
+  s.burst++; const e = roomOf(p, s.i).loot.find(e => e[0] === s.burst); if (e && s.b.length) { s.drop.push({ x: near(b.x, .6, W - .6), y: b.y, k: e[1], t: 0 }); fx(s, 'open', b.x, b.y); }
 }
 /** Move one balloon. f = how much time passes in this tick. */
 function drift(s, q, b, f, push) {
@@ -71,25 +73,24 @@ function drift(s, q, b, f, push) {
 }
 /** Would balloon b touch a hedgehog standing at x? */
 const touch = (b, x) => { const dx = b.x - x, dy = b.y - (FLOOR - .42), m = R[b.k] + ME; return dx * dx + dy * dy < m * m; };
-/** Does a streamer at x, reaching up to y, touch balloon b? */
-const hits = (b, x, y) => { const dx = b.x - x, dy = b.y < y ? b.y - y : 0, m = R[b.k] + .05; return dx * dx + dy * dy < m * m; };
+/** Does a streamer at x, reaching up to y, touch balloon b? to: where it ends below, if it doesn't go down to the floor. */
+const hits = (b, x, y, to = H) => { const dx = b.x - x, dy = b.y < y ? b.y - y : b.y > to ? b.y - to : 0, m = R[b.k] + .05; return dx * dx + dy * dy < m * m; };
 /** One sixtieth of a second. */
 function tick(p, s) {
   s.t++; if (s.fx.length) s.fx = s.fx.filter(e => ++e.a < 42); if (s.safe) s.safe--; if (s.cold) s.cold--; const q = roomOf(p, s.i);
   const d = s.tx - s.x; s.x = near(s.x + near(d, -RUN, RUN), .45, W - .45); if (Math.abs(d) > .04) s.face = d > 0 ? 1 : -1;
   if (s.rest) { s.rest--; return; } s.rt++;
   if (s.done) { s.sh = []; if (++s.done > 75) { if (p.endless || s.i + 1 < p.rooms.length) enter(p, s, s.i + 1); else s.i++; } return; }
-  const f = pace(p, s.i) * (s.slow ? .45 : 1), push = wind(q, s.rt); if (s.slow) s.slow--;
+  const f = pace(p, s.i) * (s.slow ? .45 : 1), push = wind(q, s.rt); if (s.slow) s.slow--; if (s.gun && !--s.gun && s.pow === 'rapid') s.pow = '';
   for (const b of s.b) drift(s, q, b, f, push);
   for (let i = s.sh.length - 1; i >= 0; i--) {
     const h = s.sh[i]; if (h.stuck) { if (!--h.stuck) { s.sh.splice(i, 1); continue; } } else {
-      h.y -= FLY; let stop = h.y < TOP + .1 ? TOP + .1 : 0; for (const [a, y, w] of q.sh) if (h.x > a - .05 && h.x < a + w + .05 && h.y < y + .4 && h.y > y - .6) stop = y + .4;
-      const g = s.box.find(n => Math.abs(q.gift[n][0] - h.x) < .62 && h.y < q.gift[n][1] + .45); if (g !== undefined) { const [x, y, k] = q.gift[g]; s.box = s.box.filter(n => n !== g); s.drop.push({ x, y, k, t: 0 }); fx(s, 'open', x, y); s.sh.splice(i, 1); continue; }
-      if (stop) { if (s.pow === 'hang') { h.y = stop; h.stuck = STUCK; } else { fx(s, 'miss', h.x, stop); s.sh.splice(i, 1); continue; } }
+      h.y -= FLY * (h.dart ? 1.2 : 1); // past the shelves, all the way to the ceiling
+      if (h.y < TOP + .1) { if (s.pow === 'hang' && !h.dart) { h.y = TOP + .1; h.stuck = STUCK; } else { if (!h.dart) fx(s, 'miss', h.x, TOP + .1); s.sh.splice(i, 1); continue; } }
     }
-    const n = s.b.findIndex(b => hits(b, h.x, h.y)); if (n >= 0) { pop(p, s, n); s.sh.splice(i, 1); }
+    const n = s.b.findIndex(b => hits(b, h.x, h.y, h.dart ? h.y + .8 : H)); if (n >= 0) { pop(p, s, n); s.sh.splice(i, 1); }
   }
-  for (const e of s.drop) { if (e.y < FLOOR - .36) e.y += 3.4 / SEC; else e.t++; if (Math.abs(e.x - s.x) < .75 && e.y > FLOOR - 1.2) { e.t = 999; if (e.k === 'heart') s.hp = Math.min(3, s.hp + 1); else if (e.k === 'shield') s.shield = 1; else if (e.k === 'slow') s.slow = SLOW; else s.pow = e.k; fx(s, 'gift', s.x, FLOOR - 1.3, e.k); } } s.drop = s.drop.filter(e => e.t < 480);
+  for (const e of s.drop) { if (e.y < FLOOR - .36) e.y += 3.4 / SEC; else e.t++; if (Math.abs(e.x - s.x) < .75 && e.y > FLOOR - 1.2) { e.t = 999; if (e.k === 'heart') s.hp = Math.min(3, s.hp + 1); else if (e.k === 'shield') s.shield = 1; else if (e.k === 'slow') s.slow = SLOW; else if (e.k === 'time') { s.wax = Math.min(q.wax, s.wax + WAX); s.late = 0; } else { s.pow = e.k; s.gun = e.k === 'rapid' ? RAPID : 0; } fx(s, 'gift', s.x, FLOOR - 1.3, e.k); } } s.drop = s.drop.filter(e => e.t < 480);
   if (!s.safe) { const b = s.b.find(b => touch(b, s.x)); if (b) { b.vy = -LEAP[b.k]; b.y = Math.min(b.y, FLOOR - R[b.k] - .1); s.safe = SAFE; if (s.shield) { s.shield = 0; fx(s, 'saved', s.x, FLOOR - 1.3); } else { s.hp--; s.pow = ''; fx(s, 'ow', s.x, FLOOR - 1.3); if (s.hp <= 0) return; } } }
   if (!s.b.length) { s.done = 1; s.slow = 0; fx(s, 'clear', W / 2, 5); return; }
   if (q.wax) { if (s.wax) { if (!--s.wax) fx(s, 'dark', W / 2, 4); } else if (++s.late % 480 === 60 && s.b.length < 14) { const x = s.x < W / 2 ? W - 1.2 : 1.2; s.b.push({ x, y: TOP + R[2], vx: x > 5 ? -VX[2] : VX[2], vy: 0, k: 2, q: 0, c: 10, w: 0, z: 0 }); } }
@@ -117,9 +118,11 @@ const ICON = { // what a present holds
   twin: [['#e0315a', 'M-.28.4V-.2H-.12V.4zM.12.4V-.2H.28V.4z'], ['#54382a', 'M-.32-.18L-.2-.46-.08-.18zM.08-.18L.2-.46.32-.18z']],
   hang: [['#54382a', 'M-.42-.44H.42V-.32H-.42z'], ['#3fae5a', 'M-.08-.32H.08Q-.1-.12.08.08T.06.44H-.08Q.1.26-.08.08T-.08-.32z']],
   slow: [['#9a5bd0', 'M-.1-.42L.32-.5V.2H.2V-.26L.02-.22V.32H-.1z' + oval(-.16, .32, .16, .12) + oval(.14, .2, .16, .12)]],
+  rapid: [['#e8762c', 'M-.38.4V-.02H-.26V.4zM-.06.24V-.22H.06V.24zM.26.4V-.02H.38V.4z'], ['#54382a', 'M-.44 0L-.32-.26-.2 0zM-.12-.2L0-.46.12-.2zM.2 0L.32-.26.44 0z']],
+  time: [['#fff0cf', 'M-.17-.1H.17V.42H-.17z'], ['#e6c98f', 'M-.17-.1H.17V.02Q0 .12-.17.02z'], ['#ff8a2a', 'M0-.48Q.2-.26.1-.12H-.1Q-.2-.26 0-.48z'], ['#ffe27a', oval(0, -.2, .05, .08)]],
   heart: [['#e0315a', 'M0 .42L-.4 0A.22.22 0 0 1 0-.24 .22.22 0 0 1 .4 0z']]
 };
-const GOT = { shield: 'Umbrella!', twin: 'Two at once!', hang: 'Sticky streamers!', slow: 'Slow dance!', heart: 'A heart!' };
+const GOT = { shield: 'Umbrella!', twin: 'Two at once!', hang: 'Sticky streamers!', rapid: 'Rapid fire!', time: 'More time!', slow: 'Slow dance!', heart: 'A heart!' };
 /* Rooms, drawn for a floor at 13.1 and moved to where it is: [name, wall, second wall color, floor, floor edge, what's in it (c)] */
 const box = (c, col, x, y, w, h, r = 0) => { c.fillStyle = col; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); }, fill = (c, col, d) => { c.fillStyle = col; c.fill(new Path2D(d)); };
 const ROOMS = [
@@ -133,19 +136,19 @@ const ROOMS = [
 const FLAG = ['#e8453c', '#ffc62e', '#3fae5a', '#3d84e0', '#9a5bd0'];
 
 ZOG.add({
-  id: 'quillpop', name: 'Quillpop', kind: 'Pop and dodge', arcade: true, noTime: true, unit: 'party',
+  id: 'quillpop', name: 'Quillpop', kind: 'Pop and dodge', rev: 1, arcade: true, noTime: true, unit: 'party',
   goal: 'Someone invited a hedgehog to the balloon party. Shoot your quills straight up, pop every balloon, and don\'t let the pieces land on you.',
   theme: { bg: '#ffe0ec', rise: '#ffc9de', line: '#dd86ac', text: '#48112f', dim: '#79345a', hot: '#a8195c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#ffe6cf"/><path d="M8 0h8v70H8zM32 0h8v70h-8zM56 0h8v70h-8zM80 0h8v70h-8zM104 0h8v70h-8z" fill="#ffdcc0"/><rect y="70" width="120" height="20" fill="#c98a5a"/><path d="M0 5Q60 17 120 5" fill="none" stroke="#a8195c" stroke-width="1.5"/>${[10, 30, 50, 70, 90, 110].map((x, i) => `<path d="M${x - 6} ${8 + 5 * (1 - Math.abs(x - 60) / 60)}h12l-6 12z" fill="${FLAG[i % 5]}"/>`).join('')}<path d="M57 68Q52 62 57 55T57 42 57 33" fill="none" stroke="#e0315a" stroke-width="4"/><path d="M53 36L57 25l4 11z" fill="#54382a"/><g transform="translate(26 42) scale(19)"><path d="M-.14.96H.14L.24 1.2H-.24z" fill="#3d84e0"/><circle r="1" fill="#3d84e0"/><path d="M-.72-.22Q-.66-.66-.24-.76-.2-.62-.4-.52-.58-.4-.6-.18-.68-.14-.72-.22z" fill="#fff" opacity=".6"/><circle cx="-.27" cy="-.08" r=".22" fill="#fff"/><circle cx=".3" cy="-.08" r=".22" fill="#fff"/><circle cx="-.18" cy="0" r=".11" fill="#2a1230"/><circle cx=".39" cy="0" r=".11" fill="#2a1230"/><path d="M-.24.36Q0 .6.24.36" fill="none" stroke="#2a1230" stroke-width=".1"/></g><g transform="translate(94 38) scale(13)"><path d="M-.14.96H.14L.24 1.2H-.24z" fill="#3fae5a"/><circle r="1" fill="#3fae5a"/><path d="M-.72-.22Q-.66-.66-.24-.76-.2-.62-.4-.52-.58-.4-.6-.18-.68-.14-.72-.22z" fill="#fff" opacity=".6"/><circle cx="-.3" cy="-.02" r=".24" fill="#fff"/><circle cx=".27" cy="-.02" r=".24" fill="#fff"/><circle cx="-.4" cy=".07" r=".12" fill="#2a1230"/><circle cx=".17" cy=".07" r=".12" fill="#2a1230"/></g><g transform="translate(64 73) scale(26)">${svg(HOG)}${svg(HAT)}</g>`,
   keys: 'Left and right run, and space shoots.',
-  rules: ['Drag left and right to run. Your hedgehog follows your finger, wherever on the board it is.', 'Tap to shoot a quill straight up. While one thumb runs, tap with the other, or use the <b>Shoot</b> button. Hold the button to keep shooting.', 'A streamer trails behind each quill, all the way to the floor. Any balloon that touches it pops, so you can also let them fly into it.', 'Big balloons burst into two smaller ones, and smaller ones bounce lower but drift faster. The smallest are gone for good.', '<b>Foil stars</b> take two quills. <b>Sleepy balloons</b> stay up at the ceiling and can\'t reach you, but their pieces come down.', 'Shoot a hanging present and catch what falls out: an umbrella that stops one hit, two quills at once, streamers that stay up for a while, a slow dance, or now and then a heart.', 'When the candle at the top burns out, more balloons join the party.', 'Shelves stop quills, so think about where you stand. In windy rooms, the flags show which way the balloons get blown.', '<b>Master</b> has one heart and no presents. <b>Endless</b> goes on until your three hearts are gone.'],
+  rules: ['Slide the <b>slider</b> under the game to run, or drag anywhere on the board.', 'Tap the board or the <b>Shoot</b> button to shoot a quill straight up. Hold the button to keep shooting.', 'A quill always flies all the way to the ceiling. The next one has to wait until it has hit a balloon or the ceiling.', 'A streamer trails behind each quill, all the way to the floor. Any balloon that touches it pops, so you can also let them fly into it.', 'Big balloons burst into two smaller ones, and smaller ones bounce lower but drift faster. The smallest are gone for good.', '<b>Foil stars</b> take two quills. <b>Sleepy balloons</b> stay up at the ceiling and can\'t reach you, but their pieces come down.', 'Sometimes a present falls out of a balloon you pop. Catch it! An umbrella stops one hit. You can also get two quills at once, sticky streamers that hang from the ceiling for a while, rapid fire, a slow dance, more time on the candle, or now and then a heart.', 'When the candle at the top burns out, more balloons join the party.', 'Balloons bounce off the shelves, but your quills fly right past them. In windy rooms, the flags show which way the balloons get blown.', '<b>Master</b> has one heart and no presents. <b>Endless</b> goes on until your three hearts are gone.'],
   levels: { ...Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info }])), [ENDLESS]: { name: 'Endless', info: 'Room after room', best: n => `best: room ${n}` } },
   make, start, won, lost, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
   rate: (p, s) => p.endless ? 0 : [Math.max(1, 3 - (p.hp - s.hp)), 'Keep every heart for all three stars.'],
   extra: (p, s) => p.endless ? `You made it to room ${s.i + 1} and popped ${many(s.pops, 'balloon')}.` : `${many(s.pops, 'pop')} with ${many(s.shots, 'quill')}. ${s.hp === p.hp ? p.hp > 1 ? 'And nobody laid a balloon on you!' : 'With a single heart!' : 'Best party ever.'}`,
   status(p, s) {
     if (!s.t) return 'Drag to run, tap to shoot.'; const q = roomOf(p, s.i), n = s.b.length, name = ROOMS[q.look][0]; if (s.done) return `The ${name.toLowerCase()} is all clear!`;
-    return s.rest ? `${name}. Get ready!` : q.wax && !s.wax ? 'The candle is out! More balloons are coming.' : `${name}, room ${s.i + 1}${p.endless ? '' : ' of ' + p.rooms.length}. ${many(n, 'balloon')} left${s.pow === 'twin' ? ', two quills at once' : s.pow === 'hang' ? ', sticky streamers' : ''}.`;
+    return s.rest ? `${name}. Get ready!` : q.wax && !s.wax ? 'The candle is out! More balloons are coming.' : `${name}, room ${s.i + 1}${p.endless ? '' : ' of ' + p.rooms.length}. ${many(n, 'balloon')} left${s.pow === 'twin' ? ', two quills at once' : s.pow === 'hang' ? ', sticky streamers' : s.pow === 'rapid' ? ', rapid fire' : ''}.`;
   },
   view(G) {
     const { p } = G; let said = '', clock = 0, base = null, held = false, seen = null, way = 0, up = false; G.s.tx = G.s.x; // stand still until there's a finger again
@@ -158,15 +161,15 @@ ZOG.add({
     const flags = (c, s, q) => { const u = wind(q, s.rt) * SEC / .85, L = .34; c.strokeStyle = '#48112f'; c.lineWidth = .05; c.beginPath(); for (let k = 0; k < 2; k++) { c.moveTo(k * 5, TOP + .02); c.quadraticCurveTo(k * 5 + 2.5, TOP + .75, k * 5 + 5, TOP + .02); } c.stroke(); for (let i = 0; i < 10; i++) { const m = (i % 5 + .5) / 5, x = (i / 5 | 0) * 5 + m * 5, y = TOP + .02 + 1.46 * m * (1 - m), sway = u * .3 + Math.sin(s.t * .12 + i) * (.02 + Math.abs(u) * .06); c.fillStyle = FLAG[i % 5]; c.beginPath(); c.moveTo(x - .2, y); c.lineTo(x + .2, y); c.lineTo(x + sway, y + L); c.fill(); } };
     const ribbon = (c, x, y0, y1, t, stuck) => { for (const [col, w] of [['#48112f', .17], [stuck ? '#3fae5a' : '#e0315a', .11]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x, y0); for (let y = y0 - .3; y > y1; y -= .3) c.lineTo(x + Math.sin(y * 3.2 + t * .25) * .1 * Math.min(1, (y0 - y) * .8, (y - y1) * 1.5), y); c.lineTo(x, y1); c.stroke(); } fill2(c, x, y1); };
     const fill2 = (c, x, y) => { c.fillStyle = '#54382a'; c.beginPath(); c.moveTo(x - .11, y + .2); c.lineTo(x, y - .24); c.lineTo(x + .11, y + .2); c.fill(); };
+    const dart = (c, x, y) => { c.strokeStyle = '#48112f'; c.lineWidth = .17; c.beginPath(); c.moveTo(x, y + .1); c.lineTo(x, y + .75); c.stroke(); c.strokeStyle = '#e8762c'; c.lineWidth = .1; c.stroke(); fill2(c, x, y); };
     const ball = (c, s, b) => { const r = R[b.k], z = b.z / 8, sx = r * (1 + z * .1), sy = r * (1 - z * .12), up = b.q === 2; if (up) { c.strokeStyle = '#9d74cf'; c.lineWidth = .05; c.beginPath(); c.moveTo(b.x, b.y + r * 1.15); c.bezierCurveTo(b.x + .25, b.y + r + .35, b.x - .25, b.y + r + .6, b.x + Math.sin(s.t * .05 + b.c) * .1, b.y + r + .95); c.stroke(); } c.save(); c.translate(b.x, b.y); c.scale(sx, sy); sprite(c, `qp${b.q}.${b.c}.${b.w}`, [-1.36, -1.36, 2.72, 2.72], 0, 0, 1, k => skin(k, b.q, b.c, b.w)); if (!up) { const dx = s.x - b.x, dy = FLOOR - .4 - b.y, d = Math.sqrt(dx * dx + dy * dy) || 1; for (const e of [-.27, .27]) dot(c, '#2a1230', e + dx / d * .09, -.08 + dy / d * .09, .1); } c.restore(); };
     const icon = (c, k, x, y, z) => { dot(c, '#48112f', x, y, z * .68); dot(c, '#fff8ee', x, y, z * .61); stamp(c, ICON[k], x, y, z * .92); };
     const paint = sketch(G, W, H, c => {
       const s = G.s, q = roomOf(p, s.i), on = s.t > 0; wall(c, s.i); flags(c, s, q); const u = wind(q, s.rt);
       if (u && !s.rest) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = .06; c.beginPath(); for (let i = 0; i < 7; i++) { const x = ((i * 3.7 + Math.sign(u) * s.rt * .09) % 13 + 13) % 13 - 1.5, y = 2.6 + i * 1.45; c.moveTo(x, y); c.quadraticCurveTo(x + .5, y - .14, x + 1.1, y); } c.stroke(); }
-      for (const n of s.box) { const [x, y] = q.gift[n], a = Math.sin(s.t * .04 + n) * .05; c.strokeStyle = '#48112f'; c.lineWidth = .05; c.beginPath(); c.moveTo(x, TOP); c.lineTo(x + a, y - .4); c.stroke(); box(c, '#25788a', x + a - .47, y - .4, .94, .85, .08); box(c, '#3fb2c4', x + a - .47, y - .4, .94, .28, .08); box(c, '#ffd23f', x + a - .09, y - .4, .18, .85); fill(c, '#ffd23f', `M${x + a} ${y - .4}Q${x + a - .42} ${y - .82} ${x + a - .36} ${y - .42}zM${x + a} ${y - .4}Q${x + a + .42} ${y - .82} ${x + a + .36} ${y - .42}z`); }
-      for (const h of s.sh) ribbon(c, h.x, FLOOR - (h.stuck ? 0 : .1), h.y, s.t, h.stuck);
+      for (const h of s.sh) if (h.dart) dart(c, h.x, h.y); else ribbon(c, h.x, FLOOR - (h.stuck ? 0 : .1), h.y, s.t, h.stuck);
       for (const b of s.b) if (b.q === 2) ball(c, s, b); for (const b of s.b) if (b.q !== 2) ball(c, s, b);
-      for (const e of s.drop) if (e.t < 360 || e.t % 16 < 8) icon(c, e.k, e.x, e.y, .62);
+      for (const e of s.drop) if (e.t < 360 || e.t % 16 < 8) { if (!e.t) { c.fillStyle = '#ffd23f'; c.strokeStyle = '#48112f'; c.lineWidth = .035; c.beginPath(); c.moveTo(e.x - .55, e.y - .8); c.lineTo(e.x, e.y - .3); c.lineTo(e.x + .55, e.y - .8); c.stroke(); c.beginPath(); c.arc(e.x, e.y - .8, .58, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); } icon(c, e.k, e.x, e.y, .62); }
       const down = s.hp <= 0, going = Math.abs(s.tx - s.x) > .05, hop = going ? Math.abs(Math.sin(s.t * .35)) * .07 : 0; c.fillStyle = 'rgba(50,15,35,.25)'; c.beginPath(); c.ellipse(s.x, FLOOR + .05, .5, .1, 0, 0, 7); c.fill();
       if (!(s.safe && go.going && Math.floor(s.t / 6) % 2)) { const turn = down ? Math.PI * s.face : going ? Math.sin(s.t * .35) * .06 : 0, y = down ? FLOOR - .75 : FLOOR + .03 - hop; stamp(c, HOG, s.x, y, .98, s.face < 0, turn); if (!down) stamp(c, HAT, s.x, y, .98, s.face < 0, turn); }
       if (s.shield) { c.strokeStyle = 'rgba(61,132,224,.85)'; c.lineWidth = .08; c.beginPath(); c.arc(s.x, FLOOR - .45, .85, Math.PI, 0); c.stroke(); stamp(c, ICON.shield, s.x + s.face * -.1, FLOOR - 1.35, .8); }
@@ -181,18 +184,25 @@ ZOG.add({
       // the strip at the top: which room you're in, the candle, and what you're carrying
       if (p.endless) caption(c, `Room ${s.i + 1}`, .3, TOP / 2, .52, '#ffe0ec', null, 'left'); else p.rooms.forEach((_, n) => { dot(c, n < s.i || n === s.i && s.done ? '#7ee06a' : n === s.i ? '#ffd23f' : '#7a2a55', .45 + n * .42, TOP / 2, n === s.i ? .16 : .13); });
       if (q.wax) { const x0 = 3.6, w = 3.8, f = s.wax / q.wax, y = TOP / 2; box(c, '#7a2a55', x0, y - .13, w, .26, .13); if (f > 0) { box(c, f < .25 ? '#ff9a5a' : '#fff0cf', x0, y - .13, Math.max(.26, w * f), .26, .13); const X = x0 + Math.max(.26, w * f), z = .2 + Math.sin(s.t * .4) * .02; dot(c, '#ff8a2a', X + .06, y, z); dot(c, '#ffe27a', X + .06, y + .02, z * .55); } }
-      const kit = [s.shield && 'shield', s.pow, s.slow && 'slow'].filter(Boolean); kit.forEach((k, n) => { if (k !== 'slow' || s.slow > 120 || s.t % 16 < 8) icon(c, k, W - .55 - n * .85, TOP / 2, .58); });
+      const kit = [s.shield && 'shield', s.pow, s.slow && 'slow'].filter(Boolean); kit.forEach((k, n) => { const last = k === 'slow' ? s.slow : k === 'rapid' ? s.gun : 999; if (last > 120 || s.t % 16 < 8) icon(c, k, W - .55 - n * .85, TOP / 2, .58); });
       if (s.rest && on && go.going && s.i + 1) { c.globalAlpha = Math.min(1, s.rest / 15); caption(c, ROOMS[q.look][0], W / 2, 7.1, .95, '#fff'); c.globalAlpha = 1; }
       if (!go.going && !G.won && s.hp > 0) { c.fillStyle = 'rgba(72,17,47,.88)'; c.fillRect(0, 5.8, W, 2.3); caption(c, on ? 'Paused' : 'Drag to run', W / 2, 6.5, .85, '#fff', null); caption(c, on ? 'Touch the board to go on' : 'Tap to shoot', W / 2, 7.4, .62, '#ffd9e8', null); }
     });
-    if (!G.won) { G.pad.innerHTML = '<button class="key" style="touch-action:none;font-weight:700">Shoot</button>'; const b = G.pad.firstChild, off = () => { held = false; }; b.onpointerdown = e => { e.preventDefault(); held = true; fire(); }; b.onpointerup = b.onpointercancel = b.onpointerleave = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault(); b.onclick = e => { if (!e.detail) { fire(); held = false; } }; } // detail 0: pressed from a keyboard
+    let bar = null, knob = null, grip = null, shown = ''; // the slider: your thumb stays off the board, and the hedgehog runs to wherever the knob is
+    const follow = () => { if (!knob) return; const q = `translateX(${(near(((grip ? G.s.tx : G.s.x) - .45) / (W - .9), 0, 1) * 100).toFixed(2)}%)`; if (q !== shown) knob.style.transform = shown = q; };
+    if (!G.won) { G.pad.innerHTML = '<div class="slider" role="slider" aria-label="Hedgehog" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"><i><b></b></i></div><button class="key" style="touch-action:none;font-weight:700">Shoot</button>'; bar = G.pad.firstChild; knob = bar.firstChild;
+      const pull = e => { const r = bar.getBoundingClientRect(); aim(.45 + near((e.clientX - grip.off - r.left - grip.w / 2) / (r.width - grip.w), 0, 1) * (W - .9)); follow(); };
+      bar.onpointerdown = e => { if (e.button || G.won) return; e.preventDefault(); try { bar.setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } const k = knob.firstChild.getBoundingClientRect(), off = e.clientX - k.left - k.width / 2; base = null; grip = { id: e.pointerId, w: k.width, off: Math.abs(off) < k.width * .6 ? off : 0 }; bar.classList.add('on'); go.begin(); pull(e); };
+      bar.onpointermove = e => { if (grip && e.pointerId === grip.id && !G.won) pull(e); }; bar.oncontextmenu = e => e.preventDefault(); bar.onpointerup = bar.onpointercancel = e => { if (!grip || e.pointerId !== grip.id) return; aim(G.s.x); grip = null; bar.classList.remove('on'); };
+      const b = G.pad.lastChild, off = () => { held = false; }; b.onpointerdown = e => { e.preventDefault(); held = true; fire(); }; b.onpointerup = b.onpointercancel = b.onpointerleave = b.onlostpointercapture = off; b.oncontextmenu = e => e.preventDefault(); b.onclick = e => { if (!e.detail) { fire(); held = false; } }; // detail 0: pressed from a keyboard
+    }
     function step(dt) {
       clock += dt; const s = G.s; if (s !== seen) { seen = s; base = null; } while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); if (held) shoot(p, s); if (way) aim(s.x + way * 1.3); const i = s.i; tick(p, s); if (p.endless && G.rec && s.i !== i) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); if (won(p, s) || lost(p, s)) { held = false; if (p.endless && G.rec) G.rec.peak = Math.max(G.rec.peak || 0, s.i + 1); G.pad.innerHTML = ''; paint(); return G.check(); } }
-      const t = [s.b.length, s.hp, s.i, s.rest > 0, s.done > 0, s.pow, !s.wax, s.t > 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
+      const t = [s.b.length, s.hp, s.i, s.rest > 0, s.done > 0, s.pow, !s.wax, s.t > 0].join(); if (t !== said) { said = t; G.live(); } follow(); go.show(paint, clock);
     }
     const go = live(G, step, () => { held = false; paint(); }, s => [[s, 'x'], ...[...s.b, ...s.sh, ...s.drop].map(b => [b, 'x', 'y']), ...s.fx.map(f => [f, 'a'])]), aim = x => { G.s.tx = near(x, .45, W - .45); }; function fire() { if (go.going) shoot(p, G.s); else go.begin(); }
     return {
-      w: W, h: H, step, draw: paint, second() { fire(); }, // the other thumb
+      w: W, h: H, step, draw() { follow(); paint(); }, second() { fire(); }, // the other thumb
       drag(x, y, x0, y0, first) { go.begin(); if (first || !base || base[0] !== x0) base = [x0, G.s.x - (x - x0) * 1.3]; const to = base[1] + (x - x0) * 1.3; aim(to); if (to < .45 || to > W - .45) base[1] += near(to, .45, W - .45) - to; return true; }, // turning back at a wall works right away
       drop() { base = null; G.s.tx = G.s.x + near(G.s.tx - G.s.x, -.5, .5); }, tap() { fire(); },
       steer(x, y) { if (x) go.begin(); if (way && !x) aim(G.s.x); way = x; if (y < 0 && !up) fire(); up = y < 0; },

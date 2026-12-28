@@ -49,7 +49,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Noggin Fair:** twelve quick fairground booths based on real thinking tests, with your scores over time
 - **Crumbguard:** stand toasters, kettles and jelly in the way of marching bugs to save your cake, for one picnic or for as many waves as you can last
 - **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
-- **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up, and mind the pieces, because every balloon bursts into two smaller ones
+- **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up to the ceiling, catch the presents that fall out, and mind the pieces, because every balloon bursts into two smaller ones
 - **Llamaslam:** a llama piñata came alive, and it won't give up its candy without a fight. Swing a big foam hand: the faster the slap, the more falls out
 - **Octopool:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
 - **Armadodge:** a baby armadillo running home through seven kinds of rooms full of burrs that sweep, spin, and breathe. One touch and it's back to the start of the room
