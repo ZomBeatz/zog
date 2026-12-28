@@ -51,7 +51,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
 - **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up, and mind the pieces, because every balloon bursts into two smaller ones
 - **Llamaslam:** a llama piñata came alive, and it won't give up its candy without a fight. Swing a big foam hand: the faster the slap, the more falls out
-- **Pocketopus:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
+- **Octopool:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
 - **Armadodge:** a baby armadillo running home through seven kinds of rooms full of burrs that sweep, spin, and breathe. One touch and it's back to the start of the room
 - **Flapjackal:** a jackal pup with enormous ears, flapping between towering stacks of flapjacks, with kettles that carry it up on their steam
 - **Routerunner:** the internet is out, so a little router runs across town to find a signal. Jump the floppy disks, duck the pop-ups
@@ -68,7 +68,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Knightsum:** climb the number towers in the right order until you can beat the dragon
 - **Quackrush:** lead a crowd of ducklings through the ×2 gates and past the geese
 - **Dampduke:** match tiles to drain the room before the water reaches the duke
-- **Fixflop:** fix a freezing cottage by picking the right tool at the right time
+- **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time
 - **Finmunch:** eat fish with smaller numbers until you can swallow the shark
 - **Honkout:** roll the parked cars aside to get the ice cream van out
 - **Digsplash:** dig through the sand so the water reaches a stranded fish
