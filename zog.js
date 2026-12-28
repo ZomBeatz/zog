@@ -579,7 +579,7 @@ function fit() {
 new ResizeObserver(fit).observe($('stage'));
 
 function draw() {
-  const { g, p, s } = G, hint = G.hint || G.say, note = $('note'); ZOG.hear(G);
+  const { g, p, s } = G, word = G.say, hint = G.hint || typeof word === 'object' && word, note = $('note'); ZOG.hear(G); // a game says something in plain words, and anything with buttons comes as { text, label, go }
   G.view.draw(); if (!g.arcade) tag(); aim();
   $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
@@ -591,7 +591,7 @@ function draw() {
     note.firstChild.textContent = hint.text;
     $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost && !hint.back && !hint.go; $('do').onclick = () => hint.go ? hint.go() : hint.lost ? rescue() : hint.back ? retreat(hint.back) : follow(hint.act);
     $('no').onclick = () => { G.hint = G.say = null; draw(); };
-  } else note.textContent = g.status(p, s, G);
+  } else note.textContent = word || g.status(p, s, G);
 }
 /** Stuck: looks back through the moves made for the latest position that can still be won, and offers to go there. */
 async function rescue() {
