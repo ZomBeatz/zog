@@ -2,7 +2,7 @@
 {
 const { int, shuffle, range, bits } = ZOG;
 const LV = {
-  easy:   { w: 3, h: 4, k: 12, par: [6, 12] },
+  easy:   { w: 3, h: 4, k: 12, par: [6, 8] }, // a dye in almost every roll, so it can be learned
   medium: { w: 4, h: 4, k: 16, par: [10, 15] },
   hard:   { w: 4, h: 5, k: 16, par: [16, 20] },
   expert: { w: 5, h: 5, k: 16, par: [21, 99] }
@@ -76,8 +76,10 @@ ZOG.add({
   art: `<rect width="120" height="90" fill="#ff9db3"/><g fill="#fff1ea"><path d="M14 52h26l-5 19H6zM43 52h26l-1 19H38zM72 52h26l4 19H72zM19 31h23l-3 18H14zM45 31h23l1 18H43zM71 31h23l4 18H72zM5 74h30l-5 19H-3z"/><path d="M38 74h31v19H36zM72 74h31l5 19H72z"/></g><ellipse cx="85" cy="61" rx="11" ry="6.5" fill="${PINK}"/><ellipse cx="27" cy="40" rx="9" ry="5.500" fill="${PINK}"/><ellipse cx="53" cy="84" rx="12" ry="6" fill="${PINK}"/><path d="M36 26l31-7 10 13-31 8z" fill="#f6cd98"/><path d="M46 40l31-8v31l-31 8z" fill="${PINK}"/><path d="M36 26l10 14v31L36 56z" fill="#b9783a"/><path d="M89 20c9 1 15 6 17 14m0 0l-7-4m7 4l4-7" fill="none" stroke="#3d0f22" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`.replace(/\.500/g, '.5'),
   keys: 'Arrow keys or WASD roll the block.',
   rules: ["Swipe to roll the block one square at a time.", "When a clean side lands on dye, it soaks up the dye. When a dyed side lands on a clean square, the dye comes back off.", "Get all six sides colored to win.", "The fewest rolls needed is shown, if you want to match it."],
-  levels: { easy: { name: 'Easy', info: 'Small floor' }, medium: { name: 'Medium', info: '4 × 4 floor' }, hard: { name: 'Hard', info: 'Floor with gaps' }, expert: { name: 'Expert', info: 'Winding floor, 21 rolls or more' } },
+  levels: { easy: { name: 'Easy', info: 'Small floor, 6 to 8 rolls' }, medium: { name: 'Medium', info: '4 × 4 floor' }, hard: { name: 'Hard', info: 'Floor with gaps' }, expert: { name: 'Expert', info: 'Winding floor, 21 rolls or more' } },
   make,
+  /** Easy used to allow up to 12 rolls. A board like that waiting from before gives way to a gentler one. */
+  adopt(R) { const b = R.boards && R.boards.easy; if (b && b.par > LV.easy.par[1]) { delete R.boards.easy; if (R.games) delete R.games.easy; } },
   start: p => ({ at: p.at, m: p.floor, rolls: 0 }),
   won: (p, s) => s.m >> p.cells.length === 63,
   rate: (p, s) => [s.rolls <= p.par ? 3 : s.rolls <= p.par * 1.3 + 1 ? 2 : 1, 'Do it in the fewest rolls for all three stars.'],
