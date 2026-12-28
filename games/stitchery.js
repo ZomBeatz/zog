@@ -186,6 +186,7 @@ async function make(r, level, breathe, num) { // goes through every picture befo
   return null;
 }
 const stitch = (x, y, col) => `<rect x="${x + .05}" y="${y + .05}" width=".9" height=".9" rx=".16" fill="${col}"/><path d="M${x + .25} ${y + .25}l.5.5m0-.5l-.5.5" stroke="#fff" stroke-opacity=".5" stroke-width=".13" stroke-linecap="round"/>`;
+let close = false; // the closer look, once it's been switched on
 const TILE = ['..rr.rr.', '.rrrrrrr', '.rrrrrrr', '..rrrrr.', '...rrr..', '....r...'];
 
 ZOG.add({
@@ -194,7 +195,7 @@ ZOG.add({
   goal: 'The numbers tell how many stitches sit side by side in each row and column, in order. Follow them to reveal a picture.',
   theme: { bg: '#f4e8d2', rise: '#e6d4b4', line: '#cdb68d', text: '#3a2740', dim: '#6d5868', hot: '#b3245a', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#efe0c4"/><path d="${range(10).map(i => `M${10 + i * 11} 0V90`).join('')}${range(8).map(i => `M0 ${8 + i * 11}H120`).join('')}" stroke="#d9c39b" stroke-width="1"/><circle cx="58" cy="44" r="43" fill="none" stroke="#a8763f" stroke-width="5"/><g transform="translate(10 8) scale(11)">${TILE.map((t, y) => [...t].map((c, x) => c === 'r' ? stitch(x, y + .5, C.red) : '').join('')).join('')}</g><path d="M66 76L104 34" stroke="#8b93a3" stroke-width="3.500" stroke-linecap="round"/><path d="M104 34q14-14 4-24t-20 4" fill="none" stroke="#d1344b" stroke-width="2.500"/>`.replace(/\.500/g, '.5'),
-  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "Once the stitches in a row or column match its numbers, the rest of it is marked empty for you. That doesn't mean it's right. You can switch this off on the game's page.", "You never have to guess. Finish to see the picture in color."],
+  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "Once the stitches in a row or column match its numbers, the rest of it is marked empty for you. That doesn't mean it's right. You can switch this off on the game's page.", "If the squares are small on your screen, there's a Zoom in button. The numbers stay in sight, and you can drag them, or the small picture in the corner, to look somewhere else.", "You never have to guess. Finish to see the picture in color."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h} stitches` }])),
   make,
   /** Boards that were made ahead with the old, mirrored pictures and haven't been started make way for new ones. */
@@ -213,35 +214,48 @@ ZOG.add({
       : `and every way to fit ${q.length === 1 ? 'that' : 'them'} ${on && off ? 'agrees on the outlined squares.' : on ? 'stitches the outlined squares.' : 'leaves the outlined squares empty.'}`;
     return { text: `${who} ${need}, ${say}`, aim: k.set.map(e => e[0]), look: k.L, label: 'Fill in', act: s => { k.set.forEach(([c, x]) => { s[c] = x; }); } };
   },
+  /* On the biggest boards a square is smaller than a fingertip, so there's a closer look: the numbers stay at the edges, and a small copy of the picture in the corner shows where you are. */
   view(G) {
     const { p, el, pad } = G, { w, h } = p, wide = n => n > 9 ? .98 : .66, mx = Math.max(...p.rows.map(q => q.reduce((a, n) => a + wide(n), 0)), .66) + .16, my = Math.max(...p.cols.map(q => q.length)) * .82 + .2;
-    let marks = false, base = null, seen = null;
-    el.innerHTML = `<svg viewBox="${-mx} ${-my} ${w + mx + .1} ${h + my + .1}"><rect width="${w}" height="${h}" fill="#fffaf0"/><g></g></svg>`;
-    const g = el.querySelector('g'), cell = (x, y) => { const a = Math.floor(x - mx), b = Math.floor(y - my); return a < 0 || b < 0 || a >= w || b >= h ? -1 : b * w + a; };
-    pad.style.gridTemplateColumns = '1fr 1fr'; pad.innerHTML = '<button class="key">Stitch</button><button class="key">Mark empty</button>';
-    pad.onclick = e => { const i = [...pad.children].indexOf(e.target.closest('button')); if (i >= 0) { marks = i === 1; G.draw(); } };
+    let marks = false, base = null, seen = null, k = 1, ox = 0, oy = 0, from = null, shown = null;
+    const W = w + mx + .1, H = h + my + .1; el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><svg></svg><svg></svg><svg></svg><g></g></svg>`; const board = el.firstChild, [body, tops, sides] = board.querySelectorAll('svg'), map = board.lastChild;
+    const size = () => (el.clientWidth || 390) / W, tiny = () => !ZOG.mouse() && size() < 27, cols = () => W * k - mx - .1, rows = () => H * k - my - .1, keep = () => { ox = Math.max(0, Math.min(w - cols(), ox)); oy = Math.max(0, Math.min(h - rows(), oy)); };
+    /** From a spot on the board to one on the picture. */
+    const on = (x, y) => [x * k - mx + ox, y * k - my + oy], cell = (x, y) => { if (x * k < mx || y * k < my) return -1; const [a, b] = on(x, y).map(Math.floor); return a >= w || b >= h ? -1 : b * w + a; };
+    const zoom = near => { k = near ? Math.min(1, Math.max(size() / 36, (6 + mx + .1) / W, (6 + my + .1) / H)) : 1; keep(); }, corner = (x, y) => k < 1 && x * k < mx && y * k < my, z = Math.min((mx - .3) / w, (my - .3) / h);
+    /** Looks at the part around a square. */
+    const look = (a, b) => { ox = a - cols() / 2; oy = b - rows() / 2; keep(); }, peek = (x, y) => look((x * k - (mx - w * z) / 2) / z, (y * k - (my - h * z) / 2) / z);
+    if (close && tiny()) zoom(true);
+    pad.innerHTML = '<button class="key">Stitch</button><button class="key">Mark empty</button><button class="key"></button>';
+    pad.onclick = e => { const i = [...pad.children].indexOf(e.target.closest('button')); if (i === 2) { close = k === 1; if (close && G.hint) shown = null; zoom(close); } else if (i >= 0) marks = i === 1; if (i >= 0) G.draw(); };
     const put = (c, m) => G.commit(s => { const v = m ? 2 : 1; s[c] = s[c] === v ? 0 : v; });
     let grid = ''; for (let x = 0; x <= w; x++) grid += `<path d="M${x} 0V${h}" stroke="#a98d62" stroke-width="${x % 5 ? .035 : .09}"/>`; for (let y = 0; y <= h; y++) grid += `<path d="M0 ${y}H${w}" stroke="#a98d62" stroke-width="${y % 5 ? .035 : .09}"/>`;
     return {
-      w: w + mx + .1, h: h + my + .1, cursor: () => ({ cols: w, rows: h, x: mx, y: my }),
+      w: W, h: H, cursor: () => k < 1 ? null : { cols: w, rows: h, x: mx, y: my },
       draw() {
-        const s = tidy(p, G.s, auto(G)), H = G.hint; let o = '', L = H && H.look;
-        if (L) o += `<rect x="${L.row ? -mx : L.i}" y="${L.row ? L.i : -my}" width="${L.row ? w + mx : 1}" height="${L.row ? 1 : h + my}" fill="#f6c667" opacity=".55"/>`;
+        const s = tidy(p, G.s, auto(G)), Q = G.hint, small = !G.won && tiny(); let o = '<rect width="' + w + '" height="' + h + '" fill="#fffaf0"/>', up = '', left = '', L = Q && Q.look; if (k < 1 && !small) zoom(false);
+        if (Q && Q !== shown && k < 1 && Q.aim.length) { const mid = f => (Math.min(...Q.aim.map(f)) + Math.max(...Q.aim.map(f)) + 1) / 2; look(mid(c => c % w), mid(c => Math.floor(c / w))); } shown = Q;
+        if (L) { const at = `<rect x="${L.row ? -mx : L.i}" y="${L.row ? L.i : -my}" width="${L.row ? w + mx : 1}" height="${L.row ? 1 : h + my}" fill="#f6c667" opacity=".55"/>`; o += at; if (L.row) left += at; else up += at; }
         s.forEach((v, c) => { const x = c % w, y = Math.floor(c / w); if (v === 1) o += G.won ? `<g class="pop" style="animation-delay:${(x + y) * 25}ms;animation-fill-mode:backwards">${stitch(x, y, C[KEYS[p.pic[c] - 1]])}</g>` : stitch(x, y, '#5b3a6b'); else if (v === 2 && !G.won) o += `<circle cx="${x + .5}" cy="${y + .5}" r=".11" fill="#a98d62"/>`; });
         if (!G.won) o += grid;
         const num = (x, y, n, done) => `<text x="${x}" y="${y}" fill="${done ? '#b7a382' : '#3a2740'}">${n}</text>`;
-        o += '<g font-size=".74" font-weight="700" text-anchor="middle">';
-        for (const l of linesOf(p)) { const q = l.clue.length ? l.clue : [0], v = l.cells.map(c => s[c]), done = l.clue.length ? finished(l.clue, v) : [!v.includes(1)]; q.forEach((n, i) => { const back = l.row ? q.slice(i + 1).reduce((a, m) => a + wide(m), 0) + wide(n) / 2 : q.length - i - .5; o += l.row ? num(-.08 - back, l.i + .77, n, done[i]) : num(l.i + .5, -.1 - (back - .5) * .82, n, done[i]); }); }
-        o += '</g>';
-        if (H) o += H.aim.map(c => `<rect x="${c % w + .07}" y="${Math.floor(c / w) + .07}" width=".86" height=".86" rx=".14" fill="none" stroke="#b3245a" stroke-width=".13"/>`).join('');
-        g.innerHTML = o; [...pad.children].forEach((b, i) => { b.classList.toggle('on', marks === (i === 1)); b.disabled = G.won; });
+        const F = '<g font-size=".74" font-weight="700" text-anchor="middle">'; up += F; left += F;
+        for (const l of linesOf(p)) { const q = l.clue.length ? l.clue : [0], v = l.cells.map(c => s[c]), done = l.clue.length ? finished(l.clue, v) : [!v.includes(1)]; q.forEach((n, i) => { const back = l.row ? q.slice(i + 1).reduce((a, m) => a + wide(m), 0) + wide(n) / 2 : q.length - i - .5; if (l.row) left += num(-.08 - back, l.i + .77, n, done[i]); else up += num(l.i + .5, -.1 - (back - .5) * .82, n, done[i]); }); }
+        up += '</g>'; left += '</g>';
+        if (Q) o += Q.aim.map(c => `<rect x="${c % w + .07}" y="${Math.floor(c / w) + .07}" width=".86" height=".86" rx=".14" fill="none" stroke="#b3245a" stroke-width=".13"/>`).join('');
+        const vw = cols(), vh = rows(), put = (e, x, y, a, b, u, v, t) => { for (const [n, q] of [['x', x], ['y', y], ['width', a], ['height', b], ['viewBox', `${u} ${v} ${a} ${b}`]]) e.setAttribute(n, q); e.innerHTML = t; };
+        board.setAttribute('viewBox', `0 0 ${W * k} ${H * k}`); put(body, mx - .05, my - .05, vw + .1, vh + .1, ox - .05, oy - .05, o); put(tops, mx, 0, vw, my, ox, -my, up); put(sides, 0, my, mx, vh, -mx, oy, left);
+        map.innerHTML = k < 1 ? `<g transform="translate(${(mx - w * z) / 2} ${(my - h * z) / 2}) scale(${z})"><rect width="${w}" height="${h}" fill="#fffaf0"/><path d="${s.map((v, c) => v === 1 ? `M${c % w} ${Math.floor(c / w)}h1v1h-1z` : '').join('')}" fill="#5b3a6b"/><rect x="${ox}" y="${oy}" width="${vw}" height="${vh}" fill="#f6c667" fill-opacity=".25" stroke="#b3245a" stroke-width="${.09 / z}"/></g>` : '';
+        pad.style.gridTemplateColumns = small ? '1fr 1fr 1fr' : '1fr 1fr'; [...pad.children].forEach((b, i) => { b.classList.toggle('on', i < 2 && marks === (i === 1)); b.disabled = G.won; }); pad.lastChild.hidden = !small; pad.lastChild.textContent = k < 1 ? 'Zoom out' : 'Zoom in';
       },
-      tap(x, y) { const c = cell(x, y); if (c >= 0) put(c, marks); },
+      tap(x, y) { if (corner(x, y)) { peek(x, y); return G.draw(); } const c = cell(x, y); if (c >= 0) put(c, marks); },
       hold(x, y) { const c = cell(x, y); if (c >= 0) put(c, !marks); },
       drag(x, y, x0, y0, first) { // a straight run from where the finger went down; only squares like the first one change
-        const c = cell(x0, y0); if (c < 0) return false;
+        if (first) { from = cell(x0, y0); if (from < 0 && k < 1) from = corner(x0, y0) ? 'map' : { ox, oy }; }
+        if (from === 'map') { peek(x, y); G.draw(); return true; } if (from.ox !== undefined) { ox = y0 * k < my ? from.ox + (x0 - x) * k : from.ox; oy = x0 * k < mx ? from.oy + (y0 - y) * k : from.oy; keep(); G.draw(); return true; } // the corner and the numbers move the closer look
+        const c = from; if (c < 0) return false;
         if (first) { G.snap(); base = G.s.slice(); seen = tidy(p, base, auto(G)); }
-        const a = c % w, b = Math.floor(c / w), X = Math.max(0, Math.min(w - 1, Math.floor(x - mx))), Y = Math.max(0, Math.min(h - 1, Math.floor(y - my))), v = marks ? 2 : 1, to = base[c] === v ? 0 : v, s = base.slice();
+        const a = c % w, b = Math.floor(c / w), [u, t] = on(x, y), X = Math.max(Math.floor(ox + .01), Math.min(Math.ceil(ox + cols() - .01) - 1, Math.floor(u))), Y = Math.max(Math.floor(oy + .01), Math.min(Math.ceil(oy + rows() - .01) - 1, Math.floor(t))), v = marks ? 2 : 1, to = base[c] === v ? 0 : v, s = base.slice();
         const run = Math.abs(X - a) >= Math.abs(Y - b) ? range(Math.abs(X - a) + 1).map(i => b * w + a + i * Math.sign(X - a)) : range(Math.abs(Y - b) + 1).map(i => (b + i * Math.sign(Y - b)) * w + a);
         run.forEach(d => { if (seen[d] === seen[c]) s[d] = to; }); G.s = s; G.live(); return true;
       }

@@ -1,9 +1,11 @@
-/* Tombstack: spooky solitaire. A solver plays every deal first, so each one can be won. */
+/* Tombstack: spooky solitaire. A solver plays every deal first, so each one can be won, unless you'd rather have them as they come. */
 {
 const { rng, shuffle, range } = ZOG;
 const LV = {
   easy:   { draw: 1, max: 99, nodes: [0, 90], name: 'Easy', info: 'Turn 1 card, gentle deals', off: true },
   medium: { draw: 1, max: 99, nodes: [91, 1e9], name: 'Turn 1 card', info: 'Every deal can be won' },
+  any1:   { draw: 1, max: 99, any: true, name: 'Turn 1 card', info: 'Shuffled at random, so some can\'t be won' },
+  any3:   { draw: 3, max: 99, any: true, name: 'Turn 3 cards', info: 'Shuffled at random, so some can\'t be won' },
   hard:   { draw: 3, max: 99, nodes: [0, 1e9], name: 'Turn 3 cards', info: 'Every deal can be won' },
   expert: { draw: 3, max: 3, nodes: [91, 1e9], name: 'Expert', info: 'Turn 3 cards, 3 times through the deck', off: true }
 };
@@ -76,7 +78,7 @@ async function solve(p, s0, limit, r, breathe) {
 }
 const begin = p => { const D = p.deck.slice(), t = range(7).map(i => D.splice(0, i + 1)); return { t, d: range(7), f: [0, 0, 0, 0], st: D, w: [], n: 1 }; };
 async function make(r, level, breathe) {
-  const L = LV[level], p = { draw: L.draw, max: L.max, deck: shuffle(r, range(52)) }, q = await solve(p, begin(p), 1500, r, breathe);
+  const L = LV[level], p = { draw: L.draw, max: L.max, deck: shuffle(r, range(52)) }; if (L.any) return p; const q = await solve(p, begin(p), 1500, r, breathe);
   return q && q.nodes >= L.nodes[0] && q.nodes <= L.nodes[1] ? Object.assign(p, { path: q.path.map(m => m.join('.')).join(' ') }) : null;
 }
 const known = new WeakMap();
@@ -85,7 +87,7 @@ function next(p, s) {
   let K = known.get(p);
   const learn = (s, path) => { s = copy(s); for (const m of path) { K.set(keyOf(p, s, true), m); apply(p, s, m); // the latest visit wins, so hints never go in circles
   } };
-  if (!K) { known.set(p, K = new Map()); learn(begin(p), p.path.split(' ').map(m => m.split('.').map(Number))); }
+  if (!K) { known.set(p, K = new Map()); if (p.path) learn(begin(p), p.path.split(' ').map(m => m.split('.').map(Number))); }
   return K.get(keyOf(p, s, true)) || (quick => { if (quick) learn(s, quick); return quick && quick[0]; })(solveNow(p, s));
 }
 function solveNow(p, s0) { // the same search without pauses, kept short so the screen stays quick
@@ -111,18 +113,20 @@ const PIP = [
   '<path d="M-.16-.02h.32V.44h-.32z" fill="#c2303c"/><path d="M0-.46C.16-.28.13-.1 0-.1S-.16-.28 0-.46z" fill="#e2711d"/><path d="M-.3.36H.3V.45H-.3z" fill="#c2303c"/>'
 ];
 const at = (x, y, k, i) => `<g transform="translate(${x} ${y}) scale(${k})">${i}</g>`;
-const FACE = c => `<rect width="1" height="1.4" rx=".09" fill="#fbf5e6" stroke="#14251f" stroke-width=".025"/><text x=".07" y=".37" font-size=".41" font-weight="800" letter-spacing="-.03" fill="${bright(c) ? '#b9381f' : '#3a3152'}">${RANKS[rank(c)]}</text>${at(.77, .24, .36, PIP[suit(c)])}${at(.5, .9, .72, PIP[suit(c)])}`;
-const REAR = '<rect width="1" height="1.4" rx=".09" fill="#6b5aa8" stroke="#14251f" stroke-width=".025"/><rect x=".09" y=".09" width=".82" height="1.22" rx=".05" fill="none" stroke="#a897e0" stroke-width=".03"/><path d="M.32 1.02V.6a.18.18 0 0 1 .36 0v.42zM.24 1.02h.52" fill="#8a79c8" stroke="#a897e0" stroke-width=".03"/>';
+/** A card, h high. Where there's room for taller ones, the numbers in their corners are bigger too. */
+const FACE = (c, h = 1.4) => { const big = h > 1.5; return `<rect width="1" height="${h}" rx=".09" fill="#fbf5e6" stroke="#14251f" stroke-width=".025"/><text x=".07" y="${big ? .44 : .37}" font-size="${big ? rank(c) === 9 ? .43 : .5 : .41}" font-weight="800" letter-spacing="-.03" fill="${bright(c) ? '#b9381f' : '#3a3152'}">${RANKS[rank(c)]}</text>${at(.77, big ? .27 : .24, big ? .4 : .36, PIP[suit(c)])}${at(.5, .9 + (h - 1.4) * 1.1, .72, PIP[suit(c)])}`; };
+const REAR = (h = 1.4) => `<rect width="1" height="${h}" rx=".09" fill="#6b5aa8" stroke="#14251f" stroke-width=".025"/><rect x=".09" y=".09" width=".82" height="${h - .18}" rx=".05" fill="none" stroke="#a897e0" stroke-width=".03"/><path transform="translate(0 ${(h - 1.4) / 2})" d="M.32 1.02V.6a.18.18 0 0 1 .36 0v.42zM.24 1.02h.52" fill="#8a79c8" stroke="#a897e0" stroke-width=".03"/>`;
 
 ZOG.add({
   id: 'tombstack', name: 'Tombstack', kind: 'Spooky solitaire', unit: 'deal', pick: 'Cards to turn',
-  goal: 'Build each suit from ace to king to lay it to rest. Stack cards downward in alternating colors to dig out the rest. Every deal can be won.',
+  goal: 'Build each suit from ace to king to lay it to rest. Stack cards downward in alternating colors to dig out the rest.',
   theme: { bg: '#1e3f38', rise: '#2d574d', line: '#437367', text: '#f3f0dc', dim: '#b5cfc1', hot: '#ffb13d', ink: '#1d2c26' },
-  art: `<rect width="120" height="90" fill="#2d574d"/><circle cx="96" cy="20" r="13" fill="#f3f0dc"/><path d="M0 74q30-10 60-3t60-4v23H0z" fill="#173029"/><g transform="rotate(-9 30 50) translate(14 25) scale(31)">${FACE(0)}</g><g transform="rotate(5 60 50) translate(44 22) scale(31)">${FACE(25)}</g><g transform="rotate(12 90 60) translate(75 34) scale(31)">${REAR}</g>`,
-  rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. On Expert you can go through the deck three times."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off }])),
+  art: `<rect width="120" height="90" fill="#2d574d"/><circle cx="96" cy="20" r="13" fill="#f3f0dc"/><path d="M0 74q30-10 60-3t60-4v23H0z" fill="#173029"/><g transform="rotate(-9 30 50) translate(14 25) scale(31)">${FACE(0)}</g><g transform="rotate(5 60 50) translate(44 22) scale(31)">${FACE(25)}</g><g transform="rotate(12 90 60) translate(75 34) scale(31)">${REAR()}</g>`,
+  rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. If you'd rather have them shuffled at random, like a real deck, you can switch that off on the game's page."],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off, luck: v.any }])),
+  options: [{ key: 'sure', label: 'Only winnable deals', def: true }], shows: (lv, opt) => !LV[lv].any === !!opt('sure'),
   make, start: begin, won: (p, s) => done(s),
-  status(p, s) { const n = s.f.reduce((a, b) => a + b); return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
+  status(p, s) { const n = s.f.reduce((a, b) => a + b); if (!p.path && !done(s) && !plays(p, s).length) return 'No moves left that help. Undo a few, or take a new deal.'; return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
   hint(p, s) {
     const m = next(p, s); if (!m) return { text: "I can't find a way to win from here. Undo a few moves and try another way.", lost: true };
     const [a, b, n] = m, c = a === 7 ? top(s.w) : a < 7 ? s.t[a][s.t[a].length - n] : null, on = b < 7 ? top(s.t[b]) : null;
@@ -131,38 +135,38 @@ ZOG.add({
   },
   room: true,
   view(G) {
-    const { p, el, pad } = G, X = 1.09, TOP = 1.72, W = 7 * X - .09, H = ZOG.filled(G, W, 7.8, 12.6, 9.4), SPREAD = Math.max(.47, Math.min(.6, H * .05));
+    const { p, el, pad } = G, X = 1.09, W = 7 * X - .09, H = ZOG.filled(G, W, 7.8, 12.6, 9.4), CH = H < 9.6 ? 1.4 : +Math.min(1.68, 1.4 + (H - 9.4) * .15).toFixed(2), TOP = CH + .32, BACK = CH > 1.5 ? .23 : .19, SPREAD = Math.max(.47, Math.min(CH > 1.5 ? .5 + (CH - 1.4) * 1.1 : .5, H * .062));
     let held = null, was = {}, first = true;
     el.innerHTML = `<svg viewBox="-.03 -.03 ${W + .06} ${H + .06}"><g></g><g></g><g></g></svg>`;
     const [base, deck, over] = el.querySelectorAll('g'), node = range(52).map(() => document.createElementNS('http://www.w3.org/2000/svg', 'g'));
     pad.innerHTML = '<button class="key on" hidden>Finish the rest</button>';
     pad.onclick = () => G.commit(s => { for (let go = true; go;) { go = false; for (let a = 0; a < 7; a++) { const c = top(s.t[a]); if (c !== undefined && legal(p, s, [a, 8 + suit(c), 1])) { apply(p, s, [a, 8 + suit(c), 1]); go = true; } } } });
-    const slot = (x, i) => `<g transform="translate(${x} 0)"><rect width="1" height="1.4" rx=".09" fill="#17332d" stroke="#437367" stroke-width=".03"/>${i || ''}</g>`;
+    const slot = (x, i) => `<g transform="translate(${x} 0)"><rect width="1" height="${CH}" rx=".09" fill="#17332d" stroke="#437367" stroke-width=".03"/>${i || ''}</g>`;
     /** Where every card sits: [card, x, y, face up, pile, cards from here to the end]. */
     function layout(s) {
       const out = [];
       s.st.forEach((c, i) => out.push([c, 0, 0, false, 12, 1]));
       const shown = p.draw > 1 ? 3 : 1, from = Math.max(0, s.w.length - shown); s.w.forEach((c, i) => out.push([c, X + Math.max(0, i - from) * .58, 0, true, 7, i === s.w.length - 1 ? 1 : 0]));
       s.f.forEach((n, u) => { for (let i = 0; i < n; i++) out.push([u * 13 + i, (3 + u) * X, 0, true, 8 + u, i === n - 1 ? 1 : 0]); });
-      s.t.forEach((A, a) => { const up = A.length - s.d[a], gap = Math.min(SPREAD, (H - TOP - 1.4 - s.d[a] * .19) / Math.max(1, up - 1)); let y = TOP; A.forEach((c, i) => { const face = i >= s.d[a]; out.push([c, a * X, y, face, a, face ? A.length - i : 0]); y += face ? gap : .19; }); });
+      s.t.forEach((A, a) => { const up = A.length - s.d[a], gap = Math.min(SPREAD, (H - TOP - CH - s.d[a] * BACK) / Math.max(1, up - 1)); let y = TOP; A.forEach((c, i) => { const face = i >= s.d[a]; out.push([c, a * X, y, face, a, face ? A.length - i : 0]); y += face ? gap : BACK; }); });
       return out;
     }
-    const hit = (x, y) => { let r = null; for (const q of layout(G.s)) if (x >= q[1] && x <= q[1] + 1 && y >= q[2] && y <= q[2] + 1.4) r = q; return r; };
+    const hit = (x, y) => { let r = null; for (const q of layout(G.s)) if (x >= q[1] && x <= q[1] + 1 && y >= q[2] && y <= q[2] + CH) r = q; return r; };
     const nope = c => { if (node[c].animate) node[c].firstChild.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-.06px)' }, { transform: 'translateX(.06px)' }, { transform: 'translateX(0)' }], 180); };
     return {
       w: W + .06, h: H + .06,
       draw() {
         const s = G.s, m = G.hint && G.hint.m, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-        base.innerHTML = slot(0, s.w.length && s.n < p.max ? '<path d="M.72.5A.28.28 0 1 0 .78.78M.76.32v.22H.54" fill="none" stroke="#6fa294" stroke-width=".08" stroke-linecap="round" stroke-linejoin="round"/>' : '') + range(4).map(u => `<g transform="translate(${(3 + u) * X} 0)">${slot(0, `<g opacity=".35">${at(.5, .7, .62, PIP[u].replace(/#3a3152/g, '#8fb8ab'))}</g>`)}</g>`).join('') + range(7).map(a => `<rect x="${a * X}" y="${TOP}" width="1" height="1.4" rx=".09" fill="#1a3831"/>`).join('');
+        base.innerHTML = slot(0, s.w.length && s.n < p.max ? '<path d="M.72.5A.28.28 0 1 0 .78.78M.76.32v.22H.54" fill="none" stroke="#6fa294" stroke-width=".08" stroke-linecap="round" stroke-linejoin="round"/>' : '') + range(4).map(u => `<g transform="translate(${(3 + u) * X} 0)">${slot(0, `<g opacity=".35">${at(.5, CH / 2, .62, PIP[u].replace(/#3a3152/g, '#8fb8ab'))}</g>`)}</g>`).join('') + range(7).map(a => `<rect x="${a * X}" y="${TOP}" width="1" height="${CH}" rx=".09" fill="#1a3831"/>`).join('');
         const now = {}; let ring = '';
         for (const [c, x0, y0, face, pile, n] of layout(s)) {
           const lift = held && held.cards.includes(c), x = x0 + (lift ? held.dx : 0), y = y0 + (lift ? held.dy : 0), g = node[c], old = was[c];
-          if (!old || old[2] !== face) g.innerHTML = `<g>${face ? FACE(c) : REAR}</g>`;
+          if (!old || old[2] !== face) g.innerHTML = `<g>${face ? FACE(c, CH) : REAR(CH)}</g>`;
           g.setAttribute('transform', `translate(${x} ${y})`); now[c] = [x, y, face]; (lift ? over : deck).append(g);
           if (old && !first && !held && !still && g.animate && Math.hypot(old[0] - x, old[1] - y) > .01) g.animate([{ transform: `translate(${old[0]}px,${old[1]}px)` }, { transform: `translate(${x}px,${y}px)` }], { duration: 170, easing: 'ease-out' });
-          if (m && (m[0] === pile && (pile === 12 || n === m[2]))) ring = `<rect x="${x - .02}" y="${y - .02}" width="1.04" height="${1.44 + (pile < 7 ? (layout(s).filter(q => q[4] === pile).pop()[2] - y) : 0)}" rx=".1" fill="none" stroke="#ffb13d" stroke-width=".09"/>`;
+          if (m && (m[0] === pile && (pile === 12 || n === m[2]))) ring = `<rect x="${x - .02}" y="${y - .02}" width="1.04" height="${CH + .04 + (pile < 7 ? (layout(s).filter(q => q[4] === pile).pop()[2] - y) : 0)}" rx=".1" fill="none" stroke="#ffb13d" stroke-width=".09"/>`;
         }
-        if (m) { if (m[0] === 12 && !s.st.length) ring = '<rect width="1" height="1.4" rx=".1" fill="none" stroke="#ffb13d" stroke-width=".09"/>'; if (m[0] !== 12) { const b = m[1], e = b < 7 ? layout(s).filter(q => q[4] === b).pop() : null; ring += `<rect x="${b < 7 ? b * X : (b - 5) * X}" y="${b < 7 ? e ? e[2] : TOP : 0}" width="1" height="1.4" rx=".1" fill="none" stroke="#fff" stroke-width=".07"/>`; } }
+        if (m) { if (m[0] === 12 && !s.st.length) ring = `<rect width="1" height="${CH}" rx=".1" fill="none" stroke="#ffb13d" stroke-width=".09"/>`; if (m[0] !== 12) { const b = m[1], e = b < 7 ? layout(s).filter(q => q[4] === b).pop() : null; ring += `<rect x="${b < 7 ? b * X : (b - 5) * X}" y="${b < 7 ? e ? e[2] : TOP : 0}" width="1" height="${CH}" rx=".1" fill="none" stroke="#fff" stroke-width=".07"/>`; } }
         if (!held) over.innerHTML = ring;
         was = now; first = false;
         pad.firstChild.hidden = G.won || s.st.length + s.w.length > 0 || s.d.some(Boolean) && true;
@@ -170,7 +174,7 @@ ZOG.add({
       },
       tap(x, y) {
         const s = G.s;
-        if (x <= 1 && y <= 1.4) { if (legal(p, s, [12, 7, 1])) G.commit(s => apply(p, s, [12, 7, 1])); return; }
+        if (x <= 1 && y <= CH) { if (legal(p, s, [12, 7, 1])) G.commit(s => apply(p, s, [12, 7, 1])); return; }
         const q = hit(x, y); if (!q) return; let [c, , , face, a, n] = q; if (!face || a > 7) return; if (a === 7) { c = top(s.w); n = 1; }
         const go = [[a, 8 + suit(c), 1], ...range(7).filter(b => s.t[b].length).map(b => [a, b, n]), ...(a < 7 && n === s.t[a].length ? [] : range(7).filter(b => !s.t[b].length).map(b => [a, b, n]))].find(m => (m[1] < 8 || n === 1) && legal(p, s, m));
         if (go) G.commit(s => apply(p, s, go)); else nope(c);

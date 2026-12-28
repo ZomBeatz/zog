@@ -305,7 +305,7 @@ ZOG.add({
     ...[['Magnet', 'Pulls in food from further away.'], ['Mega', 'Makes you much wider for a while.'], ['Zoom', 'Makes you faster.'], ['Chill', 'Freezes every rival.'], ['Lid', 'Nobody can swallow you.']].map(([n, t], i) => `<svg viewBox="-.5 -1.2 1 1.35" width="36" height="48" style="float:left;margin:0 12px 2px 0" aria-hidden="true">${svg(jarArt(JARS[i][1]))}</svg><b>${n} jar</b><br>${t}`),
     "In quick towns and daily trials, be the biggest when time runs out or the town is picked clean. Rivals you swallow dig back out too.",
     "<b>The Tour</b><br>Endless towns with different goals, and a boss every ten stages. Win for one star, reach the goal size or time for another, and never get swallowed for a third. New stars pay buttons, which buy upgrades. Quick towns and daily trials don't use upgrades."],
-  levels: Object.assign({ [TOUR]: { name: 'The Tour', info: 'Endless towns, bosses, upgrades', stages: true } }, Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `Quick town, ${v.rivals} ${v.rivals === 1 ? 'rival' : 'rivals'}` }]))),
+  levels: Object.assign({ [TOUR]: { name: 'The Tour', info: 'A long trip, with bosses and upgrades', stages: true } }, Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `Quick town, ${v.rivals} ${v.rivals === 1 ? 'rival' : 'rivals'}` }]))),
   make, start, won,
   stars: (p, s) => 1 + (p.goal === 'big' ? feet(p, s.holes[0]) >= p.par : s.t <= p.par) + !s.fell,
   land: townName, coin: BUTTON, coins: 'buttons', shops: ZOG.shops({ kit: KIT, wear: WEAR, coin: BUTTON, face }),

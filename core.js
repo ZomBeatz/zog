@@ -28,8 +28,8 @@ var ZOG = (function () {
   }
   const turn = () => typeof MessageChannel === 'undefined' ? new Promise(f => setTimeout(f, 0)) : new Promise(f => { const m = new MessageChannel(); m.port1.onmessage = () => { m.port1.close(); f(); }; m.port2.postMessage(0); }); // a timer would wait a little longer each time
   /** The same game, level and number give the same board on every device. later() says whether something more urgent is being made. */
-  async function generate(g, level, num, later) {
-    const r = rng(seedFor(g, level, num));
+  async function generate(g, level, num, later, skip) { // skip = how many random deals were passed over
+    const r = rng(seedFor(g, level, num) + (skip || 0) * 104729);
     let t = Date.now();
     // Hand control back regularly so the screen never freezes.
     const nap = ms => new Promise(f => setTimeout(f, ms));
@@ -336,7 +336,7 @@ var ZOG = (function () {
   };
   const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
-  function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
+  function add(g) { let n = -1; for (const L of Object.values(g.levels)) { if (L.head) n++; const tag = L.tag !== undefined ? L.tag : n >= 0 && g.tags && g.tags[n]; L.full = tag ? `${tag} ${L.name.toLowerCase()}` : L.name; } return games.push(g); }
   return { tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

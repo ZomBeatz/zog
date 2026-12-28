@@ -76,7 +76,8 @@ function board(g, lv, num = numOf(g, lv)) {
   const b = rec(g).boards[lv];
   if (b && b.num === num && fresh(g, b)) return Promise.resolve(b);
   if (b && !fresh(g, b)) delete rec(g).games[lv]; // the game was retuned, so its old board goes
-  return making[k] = making[k] || ZOG.generate(g, lv, num, () => rush && rush !== k).then(p => { delete making[k]; rec(g).boards[lv] = p; save(); return p; });
+  const skip = (rec(g).skip || {})[lv] || 0, m = k + '+' + skip;
+  return making[m] = making[m] || ZOG.generate(g, lv, num, () => rush && rush !== k, skip).then(p => { delete making[m]; if (((rec(g).skip || {})[lv] || 0) === skip) { rec(g).boards[lv] = p; save(); } return p; });
 }
 async function warm(g) { for (const lv of shown(g)) await board(g, lv); }
 
@@ -598,7 +599,7 @@ async function play(g, lv, d, n) {
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
   G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
   const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = (g.arcade || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
-  $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast || !!g.noBack && !fixed);
+  $('swap').hidden = !passable(); $('undo').parentNode.classList.toggle('four', passable()); $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast || !!g.noBack && !fixed);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
   $('note').textContent = ''; G.tall = shape(); G.view = g.view(G); fit(); draw();
 }
@@ -620,7 +621,7 @@ function draw() {
   G.view.draw(); if (!g.arcade) tag(); aim();
   $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
-  $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p, G.rec));
+  $('swap').disabled = G.won; $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p, G.rec));
   $('hint').disabled = G.won;
   if (G.won) return;
   if (hint) {
@@ -635,7 +636,8 @@ async function rescue() {
   const mine = G, { g, p, hist: H } = G, end = Date.now() + 4000, rest = () => new Promise(f => setTimeout(f, 30)), why = G.hint.text.replace(/\. .*/, '.');
   const can = t => { const h = g.hint(p, JSON.parse(t), mine); return !!h && !!h.act && !h.unsure; }, len = H.length, gone = () => G !== mine || H.length !== len || !G.hint || !G.hint.lost;
   $('note').textContent = 'Looking back…'; await rest(); if (gone()) return;
-  if (!len || !can(H[0])) { const first = g.start(p, G.rec); G.hint = { text: `${why} The moves that led here are too long ago to take back, but ${can(JSON.stringify(first)) ? 'if you start over, hints can take you all the way.' : 'you can start over.'}`, label: 'Start over', act: s => { const { tips } = s; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, first); if (tips) s.tips = tips; } }; }
+  if ((!len || !can(H[0])) && passable()) G.hint = { text: 'I can\'t find a way to win this deal. It was shuffled at random, and some of those can\'t be won.', label: 'New deal', go: pass };
+  else if (!len || !can(H[0])) { const first = g.start(p, G.rec); G.hint = { text: `${why} The moves that led here are too long ago to take back, but ${can(JSON.stringify(first)) ? 'if you start over, hints can take you all the way.' : 'you can start over.'}`, label: 'Start over', act: s => { const { tips } = s; for (const k of Object.keys(s)) delete s[k]; Object.assign(s, first); if (tips) s.tips = tips; } }; }
   else {
     let a = 0, b = len - 1; while (a < b && Date.now() < end) { const c = (a + b + 1) >> 1; if (can(H[c])) a = c; else b = c - 1; await rest(); if (gone()) return; }
     const n = len - a; G.hint = { text: `${why} ${n > 1 ? `Take back your last ${n} moves` : 'Take back your last move'} and it can still be done.`, label: n > 1 ? `Take back ${n}` : 'Take it back', back: n };
@@ -716,11 +718,17 @@ $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.
 /* An action game can end in the middle of some frantic tapping. For a moment those taps don't count, so nobody skips the result by accident. */
 let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && G.g.arcade && Date.now() - ended < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 /* Action games and pool can't be undone, so starting over takes a second tap once you're under way. */
-let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('clear').textContent = G && (G.g.arcade || G.g.noBack) ? 'Start over' : G && G.g.unit === 'deal' ? 'Restart' : 'Clear'; };
+let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('swap').textContent = 'New deal'; $('clear').textContent = G && (G.g.arcade || G.g.noBack) ? 'Start over' : G && G.g.unit === 'deal' ? 'Restart' : 'Clear'; };
 $('clear').onclick = () => {
   if (!G) return; if ((G.g.arcade || G.g.noBack) && !G.g.quick && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
   unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (G.g.arcade || G.g.noBack) G.first = JSON.stringify(G.s); });
 };
+/* A level with luck shuffles its deals at random. Some of those can't be won, so there's a way past them that doesn't count as a win. */
+const passable = () => !!G && !!G.g.levels[G.lv].luck && !G.D && G.p.num === numOf(G.g, G.lv);
+function pass() {
+  if (!passable() || G.won) return; const { g, lv } = G, R = rec(g); unask(); R.skip = R.skip || {}; R.skip[lv] = (R.skip[lv] || 0) + 1; delete R.boards[lv]; delete R.games[G.slot]; G = null; save(); nav++; play(g, lv);
+}
+$('swap').onclick = () => { if (!G) return; if (!asked && G.hist.length) { unask(); $('swap').textContent = 'Sure?'; asked = setTimeout(unask, 3000); return; } pass(); };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
 $('hint').onclick = askHint; for (const q of ['board', 'pad']) $(q).addEventListener('pointerdown', () => { if (G) G.say = null; }, true); // a word about hints goes away with the next touch

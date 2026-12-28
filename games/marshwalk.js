@@ -147,7 +147,7 @@ ZOG.add({
     const L = layout(p), n = p.huts.filter((h, i) => count(L, s, i) === h[2]).length;
     if (p.huts.some((h, i) => count(L, s, i) > h[2])) return 'A hut has too many boardwalks.';
     if (n === p.huts.length) return "The numbers match, but the village isn't all joined up.";
-    return n || s.b.some(Boolean) ? `${n} of ${p.huts.length} huts finished` : 'Swipe from a hut toward another to build. Repeat for a second walk, then to clear.';
+    return n || s.b.some(Boolean) ? `${n} of ${p.huts.length} huts finished` : 'Swipe from a hut toward another to build. Repeat for a second walk, and again to clear it.';
   },
   hint(p, s) {
     const L = layout(p), w = s.b.findIndex((v, k) => v > p.sol[k]);

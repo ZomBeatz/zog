@@ -27,7 +27,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword
 - **Skyspell:** find words hidden among the stars
 - **Stitchery:** follow the number clues to stitch a hidden picture
-- **Tombstack:** spooky solitaire where every deal can be won
+- **Tombstack:** spooky solitaire where every deal can be won, or shuffled at random if you like
 - **Spider:** the classic Spider solitaire with one, two or four suits. Every deal can be won
 - **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won
 - **Cardigan:** word solitaire. File word cards by topic, with as many moves as you like or a set number

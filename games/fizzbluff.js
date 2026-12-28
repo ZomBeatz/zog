@@ -3,12 +3,12 @@
 const { int, pick, shuffle, range, move, fitted, girth } = ZOG;
 /* Things that change the odds. Each works once. */
 const KIT = {
-  ear: { name: 'Stethoscope', say: 'Listen to the next can to find out if it\'s shaken.' },
+  ear: { name: 'Stethoscope', tag: 'Listen', say: 'Listen to the next can to find out if it\'s shaken.' },
   towel: { name: 'Towel', say: 'Dry off and get one shirt back.' },
   bin: { name: 'Bin', say: 'Throw the next can away. It\'s still your turn.' },
   mint: { name: 'Mint', say: 'Drop it in the next can. If that can\'s shaken, it soaks twice.' },
-  gum: { name: 'Chewing gum', say: 'Gum up Clunk\'s arm, so it misses its next turn.' },
-  tilt: { name: 'Switcheroo', say: 'A shaken can turns calm, and a calm one turns shaken.' }
+  gum: { name: 'Chewing gum', tag: 'Gum', say: 'Gum up Clunk\'s arm, so it misses its next turn.' },
+  tilt: { name: 'Switcheroo', tag: 'Switch', say: 'A shaken can turns calm, and a calm one turns shaken.' }
 };
 /* me and it = how often each can be soaked, cans = fewest and most in a crate, mine and its = things handed out with each crate, wit = how often Clunk thinks before it acts, tell = whether you see what's left in the crate. */
 const LV = {
@@ -128,7 +128,7 @@ ZOG.add({
   rate: (p, s) => [s.v[0] === cap(p, 0) ? 3 : s.v[0] * 2 >= cap(p, 0) ? 2 : 1, 'Stay completely dry for all three stars.'],
   extra: (p, s) => s.v[0] === cap(p, 0) ? 'Clunk is out of fuses, and you\'re completely dry!' : `Clunk is out of fuses, and you still have ${s.v[0] === 1 ? 'one dry shirt' : s.v[0] + ' dry shirts'}.`,
   view(G) {
-    const { p, el } = G, L = LV[p.L], W = 10, H = 13.1, Y = { can: 6.62, go: 8.95, line: 10.9, kit: 11.78 }, slot = i => .2 + i * 1.94; let busy = false, sel = -1, seen = -1, crates = -1, held = null;
+    const { p, el } = G, L = LV[p.L], W = 10, H = 13.35, Y = { can: 6.62, go: 8.95, line: 10.9, kit: 11.78 }, slot = i => .2 + i * 1.94; let busy = false, sel = -1, seen = -1, crates = -1, held = null;
     el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-weight="800" text-anchor="middle"></svg>`; const root = el.firstChild, at = q => root.querySelector(q);
     const words = (t, x, y, size, col, more = '') => `<text x="${x}" y="${y}" font-size="${size}" fill="${col}" ${more}>${t}</text>`, big = (t, x, y, size, col, cls) => `<g class="${cls}">${words(t, x, y, size, col, `stroke="${DARK}" stroke-width=".2" stroke-linejoin="round" paint-order="stroke"`)}</g>`;
     const pill = (x, y, w, h, bg, t, size, on, ink = DARK) => `<rect x="${x}" y="${y + .1}" width="${w}" height="${h}" rx=".3" fill="${DARK}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx=".3" fill="${on ? bg : '#a9869a'}"/>${words(t, x + w / 2, y + h / 2 + size * .36, size, ink)}`;
@@ -138,7 +138,7 @@ ZOG.add({
     function perform(m) {
       const s = G.s, n = s.n, who = s.turn, k = s.k[who].indexOf(m); busy = true; sel = -1; G.hint = null; if (who === 0) G.live(); const still = ZOG.still(); let ms = still ? 60 : 420;
       if (m === 'self' || m === 'foe') move(at('.next'), [{ transform: 'none' }, { transform: `translateY(${(m === 'foe') === !who ? -3.5 : 3.7}px) scale(.8)` }], ms, { fill: 'forwards', easing: 'ease-in' });
-      else { const q = at(`.${who ? 'its' : 'mine'}${k}`), x = who ? spot(k)[0] : slot(k) + .92, y = who ? spot(k)[1] : Y.kit + .62; ms = still ? 60 : 620; if (q) { q.parentNode.parentNode.append(q.parentNode); move(q, [{ transform: 'none' }, { transform: `translate(${5 - x}px,${Y.can - y}px) scale(1.9)`, offset: .7 }, { transform: `translate(${5 - x}px,${Y.can - y}px) scale(1.7)` }], ms, { fill: 'forwards' }); } if (m === 'bin') move(at('.next'), [{ transform: 'none', offset: .55 }, { transform: 'translate(6px,1px) rotate(140deg)' }], ms + 80, { fill: 'forwards', easing: 'ease-in' }); }
+      else { const q = at(`.${who ? 'its' : 'mine'}${k}`), x = who ? spot(k)[0] : slot(k) + .92, y = who ? spot(k)[1] : Y.kit + .54; ms = still ? 60 : 620; if (q) { q.parentNode.parentNode.append(q.parentNode); move(q, [{ transform: 'none' }, { transform: `translate(${5 - x}px,${Y.can - y}px) scale(1.9)`, offset: .7 }, { transform: `translate(${5 - x}px,${Y.can - y}px) scale(1.7)` }], ms, { fill: 'forwards' }); } if (m === 'bin') move(at('.next'), [{ transform: 'none', offset: .55 }, { transform: 'translate(6px,1px) rotate(140deg)' }], ms + 80, { fill: 'forwards', easing: 'ease-in' }); }
       later(() => { busy = false; if (G.s.n === n) G.commit(s => play(p, s, m)); else G.live(); }, ms); // a hint may have been played in the meantime
     }
     const spot = i => [8.42 + i % 2 * .98, .95 + (i >> 1) * 1.02], mine = m => { if (!busy && !G.won && G.s.turn === 0 && allowed(p, G.s, m)) perform(m); };
@@ -146,15 +146,15 @@ ZOG.add({
       const s = G.s, C = crate(p, s), end = over(), n = end ? C.length - s.i : C.length - s.i - 1, l = s.last, new_ = seen >= 0 && s.n !== seen, my = s.turn === 0 && !busy && !G.won && !end, kind = s.know[0] ? s.know[0] === 1 ? 'wet' : 'dry' : 'none', [a, b] = L.tell ? left(p, s) : [C.reduce((n, k) => n + k, 0), C.length - C.reduce((n, k) => n + k, 0)];
       const look = l && l.wet === 1 && l.to === 1 || s.v[1] <= 0 ? 'wet' : l && l.wet === 1 && l.to === 0 || s.v[0] <= 0 ? 'happy' : s.turn ? 'think' : '';
       let o = `<rect width="${W}" height="${H}" rx=".3" fill="#8c1244"/><path d="M0 1.2H${W}V1.5H0zM0 2.6H${W}V2.9H0zM0 4H${W}V4.3H0z" fill="#a01a52"/><g transform="translate(5 2.55)"><g class="clunk">${machine(look, s.stuck === 1)}</g></g><rect y="4.72" width="${W}" height="4" fill="#ffe9d2"/><rect y="4.72" width="${W}" height=".16" fill="#fff8ee"/><rect y="8.46" width="${W}" height=".26" fill="#e3b98c"/>`;
-      o += range(L.it).map(i => fuse(1.05, .75 + i * .72, i < s.v[1])).join('') + s.k[1].map((k, i) => { const [x, y] = spot(i); return `<circle cx="${x}" cy="${y}" r=".45" fill="#ffe9d2"/>${icon(k, x, y, .66, 'its' + i)}`; }).join('');
+      o += range(L.it).map(i => fuse(1.05, .75 + i * .72, i < s.v[1])).join('') + words('Fuses', 1.05, .75 + L.it * .72 - .02, .36, '#ffd9e6') + s.k[1].map((k, i) => { const [x, y] = spot(i); return `<circle cx="${x}" cy="${y}" r=".45" fill="#ffe9d2"/>${icon(k, x, y, .66, 'its' + i)}`; }).join('');
       // the crate, and what's in it
       o += `<g class="crate"><rect x=".3" y="5.15" width="3" height="3.05" rx=".12" fill="${DARK}"/><rect x=".38" y="5.23" width="2.84" height="2.89" rx=".08" fill="#7a4a28"/>${range(n).map(i => can(.86 + i % 4 * .63, 5.98 + (i >> 2) * 1.22, .5)).join('')}<path d="M.38 6.42H3.22V6.74H.38zM.38 7.72H3.22V8.12H.38z" fill="#c98f5c"/><path d="M.38 6.42H3.22V6.49H.38zM.38 7.72H3.22V7.79H.38z" fill="#e3b98c"/></g>${n ? '' : words('Last one!', 1.8, 7.35, .5, '#ffe9d2')}`;
       o += `<g class="tally">${words(L.tell ? 'Still left' : 'Crate had', 8.2, 5.5, .46, DARK)}<rect x="6.9" y="5.72" width="2.7" height="1.08" rx=".26" fill="#e8453c"/><rect x="6.9" y="6.98" width="2.7" height="1.08" rx=".26" fill="#2f86d6"/>${words(a, 7.4, 6.5, .72, '#fff')}${words('shaken', 8.62, 6.42, .46, '#fff')}${words(b, 7.4, 7.76, .72, '#fff')}${words('calm', 8.62, 7.68, .46, '#fff')}</g>`;
       if (!end) o += `<ellipse cx="5" cy="${Y.can + 1.35}" rx=".85" ry=".18" fill="#d9a87a"/><g transform="translate(5 ${Y.can})"><g class="next">${can(held ? held.x : 0, held ? held.y : 0, 1.26, kind, says[kind])}${s.mint ? icon('mint', .72, -1.05, .7) : ''}${s.flip ? icon('tilt', -.76, -1.05, .74) : ''}</g></g>`;
       if (sel >= 0 && s.k[0][sel]) { const k = s.k[0][sel], can = allowed(p, s, k), T = wrap(can || !my ? KIT[k].say : WHY[k], 16.4), ok = my && can; o += `<rect x=".2" y="${Y.go}" width="9.6" height="1.28" rx=".3" fill="#fff"/>${T.length > 2 ? '' : words(KIT[k].name, .5, Y.go + (T.length > 1 ? .4 : .55), .42, DARK, 'text-anchor="start"')}${T.map((t, i) => words(t, .5, Y.go + (T.length > 1 ? .76 : .98) + i * .38, .38, DARK, 'text-anchor="start" font-weight="600"')).join('')}${pill(7.55, Y.go + .14, 2.05, .9, '#ffe14d', 'Use it', .5, ok)}`; }
       else o += pill(.2, Y.go, 4.7, 1.18, '#ffe14d', '▲ At Clunk', .62, my) + pill(5.1, Y.go, 4.7, 1.18, '#fff', '▼ At me', .62, my);
-      o += `<path d="M.2 ${Y.line - .58}Q5 ${Y.line - .42} 9.8 ${Y.line - .58}" fill="none" stroke="#ffd9e6" stroke-width=".06"/>${range(L.me).map(i => shirt(5 + (i - (L.me - 1) / 2) * 1.75, Y.line + .04, i < s.v[0])).join('')}${s.stuck === 0 ? words('Stuck!', 9.2, Y.line + .2, .44, '#ff9cc2') : ''}`;
-      o += range(MOST).map(i => { const k = s.k[0][i], x = slot(i); return `<rect x="${x}" y="${Y.kit}" width="1.84" height="1.24" rx=".24" fill="${k ? i === sel ? '#ffe14d' : '#ffe9d2' : 'rgba(0,0,0,.2)'}"/>${k ? icon(k, x + .92, Y.kit + .62, 1.02, 'mine' + i) : ''}`; }).join('');
+      o += `<path d="M.2 ${Y.line - .58}Q5 ${Y.line - .42} 9.8 ${Y.line - .58}" fill="none" stroke="#ffd9e6" stroke-width=".06"/>${range(L.me).map(i => shirt(5 + (i - (L.me - 1) / 2) * 1.75, Y.line + .04, i < s.v[0])).join('')}${words('Your', .82, Y.line - .02, .36, '#ffd9e6')}${words('shirts', .82, Y.line + .36, .36, '#ffd9e6')}${s.stuck === 0 ? words('Stuck!', 9.2, Y.line + .2, .44, '#ff9cc2') : ''}`;
+      o += range(MOST).map(i => { const k = s.k[0][i], x = slot(i); return `<rect x="${x}" y="${Y.kit}" width="1.84" height="1.5" rx=".24" fill="${k ? i === sel ? '#ffe14d' : '#ffe9d2' : 'rgba(0,0,0,.2)'}"/>${k ? icon(k, x + .92, Y.kit + .54, .92, 'mine' + i) + words(KIT[k].tag || KIT[k].name, x + .92, Y.kit + 1.36, .36, DARK) : ''}`; }).join('');
       if (new_ && l.to !== undefined) { const y = l.to ? 2.5 : Y.line; o += l.wet ? `<g transform="translate(5 ${y})"><g class="burst" opacity="0"><g fill="#d6f1ff" stroke="#6fb9e6" stroke-width=".06">${range(16).map(i => { const u = i * .3927, d = 1.1 + i % 3 * .75; return `<circle cx="${(Math.cos(u) * d * 1.35).toFixed(2)}" cy="${(Math.sin(u) * d * .8).toFixed(2)}" r="${.4 - i % 3 * .09}"/>`; }).join('')}<circle r="1"/></g></g></g>${big(l.hit > 1 ? 'Double splash!' : 'Splash!', 5, y + .3, 1.05, '#fff', 'shout')}` : big(l.m === 'self' ? 'Ahh!' : 'Pfft.', 5, y + .3, .95, '#ffe14d', 'shout'); }
       else if (new_ && l.m === 'bin') o += big(l.wet ? 'It was shaken' : 'It was calm', 5, Y.can + .2, .72, l.wet ? '#ffb8ae' : '#bfe3ff', 'shout');
       root.innerHTML = o; const shout = at('.shout'); if (shout) { shout.style.opacity = 0; if (!move(shout, [{ opacity: 0, transform: 'translateY(.3px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, transform: 'none', offset: .75 }, { opacity: 0, transform: 'translateY(-.5px)' }], 1150)) { shout.style.opacity = 1; } }

@@ -103,7 +103,7 @@ ZOG.add({
   theme: { bg: '#c3ced9', rise: '#dbe3ea', line: '#98a8b7', text: '#1d2733', dim: '#455464', hot: '#9c5300', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8b9cae"/><path d="M0 34h120v26H0zM46 0h28v90H46z" fill="#ffe489"/><path d="M0 0h16v30H0zM104 64h16v26h-16z" fill="#a4b3c2"/><g fill="#26313f"><rect x="16" y="4" width="27" height="27" rx="4"/><rect x="77" y="63" width="27" height="27" rx="4"/></g><g font-family="Roboto,system-ui,sans-serif" font-size="19" font-weight="800" text-anchor="middle" fill="#ffe489"><text x="29.5" y="24.5">2</text><text x="90.5" y="83.5">1</text></g><g transform="translate(60 47) scale(46)">${LAMP}</g>`,
   rules: ["Put out lamps until every open square is lit.", "A lamp shines up, down, left and right until a post blocks it.", "No lamp may shine on another lamp.", "A number on a post is how many lamps sit right beside it. Diagonals don't count.", "Up to Hard you never have to guess. When no spot is certain, look for one where a lamp can't go: it would leave a post short, or a dark spot with nothing left to light it."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}${k === 'hard' ? ', but never a guess' : k === 'expert' ? ', and you have to think a few steps ahead' : ''}` }])),
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}${{ medium: ', with fewer numbers to go by', hard: ', and it takes some working out', expert: ', and you have to think a few steps ahead' }[k] || ''}` }])),
   options: [],
   make,
   /** Boards that were made ahead when Hard still took some trying out, and haven't been started, make way for new ones. */
@@ -133,7 +133,7 @@ ZOG.add({
   },
   view(G) {
     const { p, el } = G, { w, h } = p, L = layout(p), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
-    el.innerHTML = `<svg viewBox="-.05 -.05 ${w + .1} ${h + .1}"><rect x="-.05" y="-.05" width="${w + .1}" height="${h + .1}" rx=".15" fill="#5d6e80"/>${p.wall.map((v, c) => `<rect class="${v === OPEN ? 'sea' : 'post'}" x="${c % w + .025}" y="${Math.floor(c / w) + .025}" width=".95" height=".95" rx=".09"/>`).join('')}<g></g></svg>`;
+    el.innerHTML = `<svg viewBox="-.05 -.05 ${w + .1} ${h + .1}"><rect x="-.05" y="-.05" width="${w + .1}" height="${h + .1}" rx=".15" fill="#31475a"/>${p.wall.map((v, c) => `<rect class="${v === OPEN ? 'sea' : 'post'}" x="${c % w + .025}" y="${Math.floor(c / w) + .025}" width=".95" height=".95" rx=".09"/>`).join('')}<g></g></svg>`;
     const rects = [...el.querySelectorAll('rect')].slice(1), g = el.querySelector('g');
     let old = null, to = 2, last = -1;
     return {

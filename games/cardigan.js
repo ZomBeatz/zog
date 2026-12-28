@@ -14,8 +14,8 @@ const LV = {
   counted1: { name: 'Easy', info: '5 topics, up to 9 moves to spare', head: 'A set number of moves', topics: 5, words: [4, 5], cols: [3, 4, 4, 5], drawers: 4, near: 0, trick: 0, moves: [.8, .96], give: .1, slack: 9 },
   counted2: { name: 'Medium', info: '6 topics, up to 7 moves to spare', topics: 6, words: [4, 6], cols: [4, 5, 5, 6], drawers: 4, near: 1, trick: 0, moves: [.5, .72], give: .05, slack: 7 },
   counted3: { name: 'Hard', info: '8 topics, up to 6 moves to spare', topics: 8, words: [4, 6], cols: [5, 6, 7, 8], drawers: 3, near: 3, trick: 0, pick: 1, moves: [.2, .42], give: .02, slack: 6 },
-  counted4: { name: 'Expert', info: '9 topics, at most 4 moves to spare', topics: 9, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 4, trick: 1, pick: 1, moves: [.04, .15], give: 0, slack: 4 },
-  counted5: { name: 'Master', info: '12 topics, at most 5 moves to spare', topics: 12, words: [4, 7], cols: [8, 9, 10, 11], drawers: 4, near: 4, trick: 3, pick: 1, lift: .4, moves: [.04, .15], give: 0, slack: 5 }
+  counted4: { name: 'Expert', info: '9 topics, up to 5 moves to spare', topics: 9, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 4, trick: 1, pick: 1, moves: [.04, .15], give: 0, slack: 5 },
+  counted5: { name: 'Master', info: '12 topics, at most 4 moves to spare', topics: 12, words: [4, 7], cols: [8, 9, 10, 11], drawers: 4, near: 4, trick: 3, pick: 1, lift: .4, moves: [.04, .15], give: 0, slack: 4 }
 };
 const PILES = 4, WASTE = 4, DECK = 5, SHELF = 6;
 /* Cards: 0 to T-1 are the topic cards, and the rest are words. p.a says which topic each card belongs to. p.max = moves allowed, or 0 for as many as you like.
