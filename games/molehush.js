@@ -90,8 +90,16 @@ function step(p, k, max) {
   return null;
 }
 
-async function make(r, level, breathe) {
-  const L = LV[level], { w, h } = L, N = w * h, first = pick(r, range(N).filter(c => c % w > 0 && c % w < w - 1 && c >= w && c < N - w));
+/* Lessons on a 5 by 5 lawn with three moles: what each one teaches, where digging starts, the moles, signs that are already up, and what to say. */
+const LESSONS = [
+  ['A number with just enough spots', 0, [13, 14, 17], [], 'The 1 in the second row touches only one covered spot, so that\'s where its mole is. Hold that spot to put up a sign. The 2s next to it have just enough spots too.'],
+  ['A number that has all its moles', 23, [3, 9, 11], [11], 'One mole is already marked. The 1 to the right of the sign touches it, so it has its one mole, and the other spots around it are safe. Tap that 1 to dig them all at once.'],
+  ['Comparing two numbers', 1, [8, 18, 19], [], 'The top 1 touches two covered spots, and one of them has the mole. The 1 below it touches the same two, and one more. So that one more is safe.']
+];
+const LEARN = ZOG.lessons(LESSONS.map(q => q[0]));
+async function make(r, level, breathe, num) {
+  if (level === 'learn') { const i = (num - 1) % LESSONS.length, [, first, moles, signs] = LESSONS[i]; return { w: 5, h: 5, first, moles, tier: 1, lesson: i, signs }; }
+  const L = LV[level === 'daily' ? ZOG.dayLevel(num) : level], { w, h } = L, N = w * h, first = pick(r, range(N).filter(c => c % w > 0 && c % w < w - 1 && c >= w && c < N - w));
   const p0 = { w, h }, A = around(p0), clear = new Set([first, ...A[first]]);
   let moles = shuffle(r, range(N).filter(c => !clear.has(c))).slice(0, L.moles);
   for (let fix = 0; fix < 60; fix++) {
@@ -122,14 +130,15 @@ ZOG.add({
   goal: 'Dig up the whole lawn without waking a mole. Each number tells how many sleeping moles touch that spot. You never have to guess.',
   theme: { bg: '#9ad873', rise: '#bdea9f', line: '#6db548', text: '#17330f', dim: '#2f5722', hot: '#6b3d1c', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#57a33f"/><path d="M0 0h30v30H0zM60 0h30v30H60zM30 30h30v30H30zM90 30h30v30H90zM0 60h30v30H0z" fill="#65b54a"/><path d="M60 30h30v30h30v30H30V60h30z" fill="#ecd3a8"/><path d="M60 60h30v30H60z" fill="#e3c594"/><g font-family="Roboto,system-ui,sans-serif" font-size="21" font-weight="800" text-anchor="middle"><text x="75" y="53" fill="${INK[3]}">3</text><text x="45" y="83" fill="${INK[2]}">2</text><text x="105" y="83" fill="${INK[1]}">1</text></g><g transform="translate(46 44) scale(33)">${mole(false)}</g><g transform="translate(105 45) scale(28)">${sign}</g><g transform="translate(75 16) scale(28)">${sign}</g><g fill="none" stroke="#fff" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M20 24h8l-8 9h8M9 10h6l-6 7h6"/></g>`.replace('2.500', '2.5'),
-  rules: ["Dig up every spot that has no mole.", "A number is how many moles are asleep in the eight spots around it. A dug spot with no number has none.", "Hold a covered spot, or switch to Put up signs, to mark a mole.", "Tap a number that has all its moles marked to dig the rest around it.", "You never have to guess. If you wake a mole, tap Undo."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}, ${v.moles} moles` }])),
+  rules: ["Dig up every spot that has no mole.", "A number is how many moles are asleep in the eight spots around it. A dug spot with no number has none.", "Hold a covered spot, or switch to Put up signs, to mark a mole.", "Tap a number that has all its moles marked to dig the rest around it.", "<b>Shade the spots a number touches</b> shows them when you tap a number, or point at it.", "You never have to guess. If you wake a mole, tap Undo."],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}, ${v.moles} moles` }]).concat([['daily', ZOG.daily('Daily lawn')], ['learn', LEARN.level]])),
+  options: [{ key: 'near', label: 'Shade the spots a number touches', def: false, school: true }], log: LEARN.log, page: LEARN.page,
   make,
-  start(p) { const d = Array(p.w * p.h).fill(0); dig(p, d, p.first); return { d, hit: -1 }; }, // 0 covered, 1 dug, 2 signposted
+  start(p) { const d = Array(p.w * p.h).fill(0); dig(p, d, p.first); for (const c of p.signs || []) d[c] = 2; return { d, hit: -1 }; }, // 0 covered, 1 dug, 2 signposted
   won: (p, s) => s.hit < 0 && numbers(p).every((n, c) => n < 0 || s.d[c] === 1),
   status(p, s) {
     if (s.hit >= 0) return 'You woke a mole! Tap Undo to tuck it back in.';
-    const n = p.moles.length - s.d.filter(v => v === 2).length;
+    const n = p.moles.length - s.d.filter(v => v === 2).length; if (p.lesson !== undefined && n >= 0) return LESSONS[p.lesson][4];
     return n < 0 ? 'More signs than moles. One of them is wrong.' : `${n} ${n === 1 ? 'mole' : 'moles'} left to mark. Tap to dig, hold to put up a sign.`;
   },
   hint(p, s) {
@@ -137,7 +146,7 @@ ZOG.add({
     if (s.hit >= 0) return { text: 'Shh! Tuck the mole back in and carry on.', aim: [s.hit], look: [], label: 'Tuck it in', act: s => { s.d[s.hit] = 2; s.hit = -1; } };
     if (w >= 0) return { text: "There's no mole under this sign.", aim: [w], look: [], label: 'Take it down', act: s => { s.d[w] = 0; } };
     const k = step(p, s.d.slice(), 3) || { safe: [N.findIndex((v, c) => v >= 0 && s.d[c] !== 1)], moles: [], from: [], why: 'gift' }, n = k.from.length ? N[k.from[0]] : 0, dg = k.safe.length > 0;
-    const text = { full: `This ${n} already has all its moles marked, so the other spots around it are safe.`, all: `This ${n} has only just enough covered spots left, so they're all moles.`,
+    const text = { full: `This ${n} already has ${n === 1 ? 'its mole' : 'all its moles'} marked, so the other spots around it are safe.`, all: k.moles.length === 1 ? `Only one covered spot is left around this ${n}, and it still needs ${n === 1 ? 'its mole' : 'one more mole'}. So that's where it is.` : `This ${n} has only just enough covered spots left, so they're all moles.`,
       none: 'Every mole is marked, so the rest of the lawn is safe.', pair: `Compare the two outlined numbers. The spots they share settle the ones they don't.`,
       fit: 'Try every way the moles could sit around these numbers: the marked spots come out the same each time.', count: 'Count the moles that are left. Only some layouts use exactly that many.', gift: 'This spot is safe.' }[k.why];
     return { text, aim: dg ? k.safe : k.moles, look: k.from.length < 5 ? k.from : [], label: dg ? 'Dig' : 'Put up signs',
@@ -145,18 +154,19 @@ ZOG.add({
   },
   view(G) {
     const { p, el, pad } = G, { w, h } = p, N = numbers(p), A = around(p), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
-    let signs = false, old = null;
-    el.innerHTML = `<svg viewBox="-.06 -.06 ${w + .12} ${h + .12}"><rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".14" fill="#3c7a2a"/><g></g></svg>`;
+    let signs = false, old = null, spot = -1; // spot = the number whose neighbors are shaded
+    const point = c => { const to = c >= 0 && G.s.d[c] === 1 && N[c] > 0 && !G.won && G.opt('near') ? c : -1; if (to !== spot) { spot = to; return true; } return false; };
+    el.innerHTML = `<svg viewBox="-.06 -.06 ${w + .12} ${h + .12}"><rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".14" fill="#3c7a2a"/><g></g></svg>`; const seat = el.firstChild; seat.onpointermove = e => { if (e.pointerType !== 'mouse') return; const b = seat.getBoundingClientRect(); if (point(at((e.clientX - b.left) / b.width * (w + .12) - .06, (e.clientY - b.top) / b.height * (h + .12) - .06))) G.draw(); }; seat.onpointerleave = e => { if (e.pointerType === 'mouse' && point(-1)) G.draw(); };
     const g = el.querySelector('g');
     pad.style.gridTemplateColumns = '1fr 1fr';
     pad.innerHTML = '<button class="key">Dig</button><button class="key">Put up signs</button>';
     pad.onclick = e => { const i = [...pad.children].indexOf(e.target.closest('button')); if (i >= 0) { signs = i === 1; G.draw(); } };
     const open = (s, c) => { if (N[c] < 0) s.hit = c; else dig(p, s.d, c); };
     const act = (c, sign) => {
-      if (c < 0 || G.s.hit >= 0) return;
+      if (c < 0 || G.s.hit >= 0) return; const news = point(c);
       const v = G.s.d[c];
       if (v === 1) { // tap a finished number to dig the rest around it
-        if (N[c] && A[c].filter(d => G.s.d[d] === 2).length === N[c]) G.commit(s => { for (const d of A[c]) if (!s.d[d] && s.hit < 0) open(s, d); });
+        if (N[c] && A[c].filter(d => G.s.d[d] === 2).length === N[c]) G.commit(s => { for (const d of A[c]) if (!s.d[d] && s.hit < 0) open(s, d); }); else if (news) G.draw();
       } else if (sign) G.commit(s => { s.d[c] = v ? 0 : 2; }); else if (!v) G.commit(s => open(s, c));
     };
     return {
@@ -172,14 +182,17 @@ ZOG.add({
           else if (v === 2) o += `<g ${T}><g class="${old && old[c] !== 2 ? 'pop' : ''}">${sign}</g></g>`;
           else o += `<path d="M${x + .3} ${y + .66}l.05-.16.05.16M${x + .6} ${y + .4}l.05-.16.05.16" fill="none" stroke="#3f8a2b" stroke-width=".04" stroke-linejoin="round" stroke-linecap="round"/>`;
         });
+        if (spot >= 0 && s.d[spot] === 1 && !G.won) o += A[spot].map(c => `<rect x="${c % w}" y="${Math.floor(c / w)}" width="1.01" height="1.01" fill="${s.d[c] === 1 ? '#fff' : '#ffef9a'}" opacity="${s.d[c] === 1 ? .3 : .42}"/>`).join('') + `<rect x="${spot % w + .05}" y="${Math.floor(spot / w) + .05}" width=".9" height=".9" rx=".12" fill="none" stroke="#fff8ea" stroke-width=".07"/>`;
         const ring = (c, col) => `<rect x="${c % w + .06}" y="${Math.floor(c / w) + .06}" width=".88" height=".88" rx=".1" fill="none" stroke="${col}" stroke-width=".11"/>`;
         if (H) o += H.look.map(c => ring(c, '#6b3d1c')).join('') + H.aim.map(c => ring(c, '#fff')).join('');
         old = s.d.slice(); g.innerHTML = o;
         [...pad.children].forEach((b, i) => { b.classList.toggle('on', signs === (i === 1)); b.disabled = G.won; });
       },
+      aimed(i, j) { if (point(j * w + i)) G.draw(); },
       tap(x, y) { act(at(x, y), signs); },
       hold(x, y) { const c = at(x, y); if (c >= 0 && G.s.d[c] !== 1) act(c, !signs); }
     };
   }
 });
+ZOG.get('molehush').parts = { LV, make, numbers, dig, step };
 }

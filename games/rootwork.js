@@ -2,14 +2,16 @@
 {
 const { int, pick, shuffle, range, bits } = ZOG;
 const LV = {
+  tiny:   { w: 4, h: 4, stakes: 1, tier: [1, 2], arms: 2, name: 'Starter', info: '4 × 4, one long root', little: true }, // straights and corners only
   easy:   { w: 5, h: 5, stakes: 1, tier: [1, 2] },
   medium: { w: 7, h: 7, stakes: 1, tier: [2, 2] },
   hard:   { w: 8, h: 9, stakes: 2, tier: [2, 3] },
-  expert: { w: 9, h: 11, stakes: 1, tier: [3, 3] }
+  expert: { w: 9, h: 11, stakes: 1, tier: [3, 3] },
+  wrap:   { w: 6, h: 7, stakes: 4, tier: [2, 3], wrap: true, name: 'All around', info: '6 × 7, and roots run over the edges', head: 'A garden without edges' }
 };
 // Arms: 1 up, 2 right, 4 down, 8 left.
 const turn = (m, k) => { k &= 3; return ((m << k) | (m >> (4 - k))) & 15; };
-const next = (p, c, d) => { const x = c % p.w + [0, 1, 0, -1][d], y = Math.floor(c / p.w) + [-1, 0, 1, 0][d]; return x < 0 || y < 0 || x >= p.w || y >= p.h ? -1 : y * p.w + x; };
+const next = (p, c, d) => { const x = c % p.w + [0, 1, 0, -1][d], y = Math.floor(c / p.w) + [-1, 0, 1, 0][d]; if (p.wrap) return (y + p.h) % p.h * p.w + (x + p.w) % p.w; return x < 0 || y < 0 || x >= p.w || y >= p.h ? -1 : y * p.w + x; };
 
 /* ---------- Logic: o[c] lists the ways each piece could still sit ---------- */
 const open = (p, stakes) => p.sol.map((m, c) => stakes.includes(c) ? [m] : [...new Set(range(4).map(k => turn(m, k)))]);
@@ -45,11 +47,11 @@ function step(p, o, max) {
   return null;
 }
 
-async function make(r, level, breathe) {
-  const L = LV[level], { w, h } = L, N = w * h, p = { w, h, well: Math.floor(h / 2) * w + Math.floor(w / 2), sol: Array(N).fill(0) };
+async function make(r, level, breathe, num) {
+  const L = LV[level === 'daily' ? ZOG.dayLevel(num) : level], { w, h } = L, N = w * h, p = { w, h, well: Math.floor(h / 2) * w + Math.floor(w / 2), sol: Array(N).fill(0), ...(L.wrap ? { wrap: 1 } : {}) };
   const inn = [p.well], has = new Set(inn);
   while (inn.length < N) { // grow a random root with at most three arms a piece
-    const e = []; for (const c of inn) if (bits(p.sol[c]) < 3) for (let d = 0; d < 4; d++) { const n = next(p, c, d); if (n >= 0 && !has.has(n)) e.push([c, d, n]); }
+    const e = []; for (const c of inn) if (bits(p.sol[c]) < (L.arms || 3)) for (let d = 0; d < 4; d++) { const n = next(p, c, d); if (n >= 0 && !has.has(n)) e.push([c, d, n]); }
     if (!e.length) return null;
     const [c, d, n] = pick(r, e); p.sol[c] |= 1 << d; p.sol[n] |= 1 << (d ^ 2); has.add(n); inn.push(n);
   }
@@ -65,8 +67,12 @@ async function make(r, level, breathe) {
   p.spin = p.sol.map((m, c) => p.stakes.includes(c) ? 0 : int(r, 4)); p.tier = tier;
   return wet(p, start(p)).size === N ? null : p;
 }
-const start = p => ({ r: p.spin.slice(), k: p.sol.map(() => 0) }); // quarter turns, and which pieces are pinned
+const start = p => ({ r: p.spin.slice(), k: p.sol.map(() => 0), n: 0 }); // quarter turns, which pieces are pinned, and how often you turned something
 const arms = (p, s, c) => turn(p.sol[c], s.r[c]);
+/** How many turns a piece takes from here, always turning the same way. */
+const toGo = (p, r, c, way) => range(4).find(k => turn(p.sol[c], r[c] + k * way) === p.sol[c]), way = () => ZOG.opt('rootwork', 'left') ? -1 : 1;
+/** The fewest turns a garden takes, and a goal with a little room for turning something twice. */
+const fewest = p => p.sol.reduce((a, m, c) => a + (p.stakes.includes(c) ? 0 : toGo(p, p.spin, c, way())), 0), goal = p => Math.round(fewest(p) * 1.12) + 2;
 function wet(p, s) {
   const q = [p.well], g = new Set(q);
   for (const c of q) for (let d = 0; d < 4; d++) { const n = next(p, c, d); if (n >= 0 && !g.has(n) && (arms(p, s, c) >> d) & 1 && (arms(p, s, n) >> (d ^ 2)) & 1) { g.add(n); q.push(n); } }
@@ -87,11 +93,14 @@ ZOG.add({
   goal: 'Tap to turn the pieces until one unbroken root carries water from the well to every flower, with no loops and no loose ends.',
   theme: { bg: '#432417', rise: '#603828', line: '#855442', text: '#fdf0e2', dim: '#dfbfa8', hot: '#93e05c', ink: '#2a1610' },
   art: `<rect width="120" height="90" fill="#5b3425"/><path d="M30 0v90M60 0v90M90 0v90M0 30h120M0 60h120" stroke="#432417" stroke-width="2.5"/><g fill="none" stroke-width="8" stroke-linejoin="round"><path d="M75 45H45V15H15M75 45V75H105M45 45V75H15" stroke="#93e05c"/><path d="M105 15h15M105 45V30M75 15V0" stroke="#b58463"/></g><g class="won"><g class="wet" transform="translate(15 15) scale(36)">${bloom}</g><g class="wet" transform="translate(15 75) scale(36)">${bloom}</g><g class="wet" transform="translate(105 75) scale(36)">${bloom}</g></g><g transform="translate(105 15) scale(32)">${tip(2, bud)}</g><g transform="translate(105 45) scale(32)">${tip(1, bud)}</g><g transform="translate(75 15) scale(32)">${tip(1, bud)}</g><g transform="translate(75 45) scale(34)">${well}</g>`,
-  rules: ["Tap a piece to turn it. Pieces turn to the right, unless you tick Turn pieces to the left on the game's page.", "Connect every piece to the well so water reaches every flower.", "Leave no loose ends and no loops.", "Hold a piece to pin it once you're sure, so you can't turn it by accident. A piece with a white corner is already right."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}` }])),
+  rules: ["Tap a piece to turn it. Pieces turn to the right, unless you tick Turn pieces to the left on the game's page.", "Connect every piece to the well so water reaches every flower.", "Leave no loose ends and no loops.", "Every garden has a goal for how few turns to take. Keep to it for all three stars.", "On <b>All around</b> the garden has no edges. A root that runs off one side comes back in on the other. The faded strips around it show what's there.", "Hold a piece to pin it once you're sure, so you can't turn it by accident. A piece with a white corner is already right."],
+  levels: Object.fromEntries(Object.entries(LV).flatMap(([k, v]) => [...(k === 'wrap' ? [['daily', ZOG.daily('Daily garden')]] : []), [k, { name: v.name || k[0].toUpperCase() + k.slice(1), info: v.info || `${v.w} × ${v.h}`, little: v.little, head: v.head }]])),
+  rate: (p, s) => [(s.n || 0) <= goal(p) ? 3 : (s.n || 0) <= goal(p) * 1.5 ? 2 : 1, `Take no more than ${goal(p)} turns for all three stars.`],
+  extra: (p, s) => `${ZOG.many(s.n || 0, 'turn')}${(s.n || 0) <= fewest(p) ? ', the fewest possible!' : '.'}`,
+  share: (p, s, good, clock) => `${s.n <= goal(p) ? '⭐⭐⭐' : s.n <= goal(p) * 1.5 ? '⭐⭐' : '⭐'}\n${ZOG.many(s.n, 'turn')} in ${clock}`,
   make, start,
   won: (p, s) => wet(p, s).size === p.sol.length,
-  status(p, s) { const g = wet(p, s), f = p.sol.map((m, c) => c).filter(c => bits(p.sol[c]) === 1 && c !== p.well); return `${f.filter(c => g.has(c)).length} of ${f.length} flowers watered. Tap to turn, hold to pin.`; },
+  status(p, s) { const g = wet(p, s), f = p.sol.map((m, c) => c).filter(c => bits(p.sol[c]) === 1 && c !== p.well); return `${f.filter(c => g.has(c)).length} of ${f.length} flowers watered. ${s.n ? `${ZOG.many(s.n, 'turn')} so far, and the goal is ${goal(p)}.` : `Tap to turn, hold to pin. The goal is ${goal(p)} turns.`}`; },
   hint(p, s) {
     const x = s.k.findIndex((k, c) => k && arms(p, s, c) !== p.sol[c]);
     if (x >= 0) return { text: "This piece is pinned the wrong way.", c: x, label: 'Unpin it', act: s => { s.k[x] = 0; } };
@@ -104,28 +113,31 @@ ZOG.add({
     }
     const text = { sides: 'Given the edges and the settled pieces around it, this one can only sit one way.', whole: 'Any other way, this piece would make a loop, cut roots off from the well, or leave a neighbor stuck.',
       whatif: 'Try this piece the other ways and follow each through: they all end up stuck.' }[last[c]] || 'This piece can only sit one way.';
-    return { text, c, label: 'Set and pin it', act: s => { while (arms(p, s, c) !== p.sol[c]) s.r[c]--; s.k[c] = 1; } };
+    return { text, c, label: 'Set and pin it', act: s => { const k = toGo(p, s.r, c, way()); s.r[c] += k * way(); s.n = (s.n || 0) + k; s.k[c] = 1; } };
   },
   view(G) {
-    const { p, el } = G, { w, h } = p, xy = c => [c % w, Math.floor(c / w)];
-    el.innerHTML = `<svg viewBox="-.06 -.06 ${w + .12} ${h + .12}"><rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".12" fill="#2a1610"/>${p.sol.map((m, c) => {
-      const [x, y] = xy(c), stake = p.stakes.includes(c);
-      return `<g class="cell"><rect class="soil" x="${x + .02}" y="${y + .02}" width=".96" height=".96" rx=".06"/><g class="piece">${root(m, 'edge')}${root(m, 'root')}<path class="root" style="stroke-linecap:round" d="M0 0h.001"/>${c !== p.well && bits(m) === 1 ? tip(m, bud + bloom) : ''}</g>${c === p.well ? `<g transform="translate(${x + .5} ${y + .5})">${well}</g>` : ''}<circle class="pin" cx="${x + .13}" cy="${y + .13}" r=".07"/>${stake ? `<path d="M${x + .06} ${y + .06}h.2l-.2.2z" fill="#fdf0e2"/>` : ''}</g>`;
+    const { p, el } = G, { w, h } = p, M = p.wrap ? .5 : .06, B = p.wrap ? .5 : 0, xy = c => [c % w, Math.floor(c / w)];
+    /* Without edges, half of the pieces from the other side show around the garden: [which piece, how far over]. */
+    const spots = p.sol.map((m, c) => [c, 0, 0]); if (p.wrap) p.sol.forEach((m, c) => { const [x, y] = xy(c), a = x === 0 ? w : x === w - 1 ? -w : 0, b = y === 0 ? h : y === h - 1 ? -h : 0; if (a) spots.push([c, a, 0]); if (b) spots.push([c, 0, b]); });
+    el.innerHTML = `<svg viewBox="${-M} ${-M} ${w + M * 2} ${h + M * 2}"><rect x="${-M}" y="${-M}" width="${w + M * 2}" height="${h + M * 2}" rx=".12" fill="${p.wrap ? '#432417' : '#2a1610'}"/>${p.wrap ? `<rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".12" fill="#2a1610"/>` : ''}${spots.map(([c, a, b]) => {
+      const m = p.sol[c], x = xy(c)[0] + a, y = xy(c)[1] + b, stake = p.stakes.includes(c);
+      return `<g class="cell"${a || b ? ' opacity=".38"' : ''}><rect class="soil" x="${x + .02}" y="${y + .02}" width=".96" height=".96" rx=".06"/><g class="piece">${root(m, 'edge')}${root(m, 'root')}<path class="root" style="stroke-linecap:round" d="M0 0h.001"/>${c !== p.well && bits(m) === 1 ? tip(m, bud + bloom) : ''}</g>${c === p.well ? `<g transform="translate(${x + .5} ${y + .5})">${well}</g>` : ''}<circle class="pin" cx="${x + .13}" cy="${y + .13}" r=".07"/>${stake ? `<path d="M${x + .06} ${y + .06}h.2l-.2.2z" fill="#fdf0e2"/>` : ''}</g>`;
     }).join('')}<g class="mark"></g></svg>`;
     const cells = [...el.querySelectorAll('.cell')], mark = el.querySelector('.mark'), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
     return {
-      w, h, cursor: () => ({ cols: w, rows: h }),
+      w: w + B * 2, h: h + B * 2, cursor: () => ({ cols: w, rows: h, x: B, y: B }),
       draw() {
         const s = G.s, g = wet(p, s);
-        cells.forEach((e, c) => {
-          const [x, y] = xy(c); e.setAttribute('class', 'cell' + (g.has(c) ? ' wet' : '') + (s.k[c] ? ' pinned' : ''));
+        cells.forEach((e, i) => {
+          const [c, a, b] = spots[i], x = xy(c)[0] + a, y = xy(c)[1] + b; e.setAttribute('class', 'cell' + (g.has(c) ? ' wet' : '') + (s.k[c] ? ' pinned' : ''));
           e.children[1].style.transform = `translate(${x + .5}px,${y + .5}px) rotate(${s.r[c] * 90}deg)`;
         });
         mark.innerHTML = G.hint ? (([x, y]) => `<rect x="${x + .04}" y="${y + .04}" width=".92" height=".92" rx=".08" fill="none" stroke="#fff" stroke-width=".08"/>`)(xy(G.hint.c)) : '';
       },
-      tap(x, y) { const c = at(x, y); if (c >= 0 && !p.stakes.includes(c) && !G.s.k[c]) G.commit(s => { s.r[c] += G.opt('left') ? -1 : 1; }); },
-      hold(x, y) { const c = at(x, y); if (c >= 0 && !p.stakes.includes(c)) G.commit(s => { s.k[c] ^= 1; }); }
+      tap(x, y) { const c = at(x - B, y - B); if (c >= 0 && !p.stakes.includes(c) && !G.s.k[c]) G.commit(s => { s.r[c] += way(); s.n = (s.n || 0) + 1; }); },
+      hold(x, y) { const c = at(x - B, y - B); if (c >= 0 && !p.stakes.includes(c)) G.commit(s => { s.k[c] ^= 1; }); }
     };
   }
 });
+ZOG.get('rootwork').parts = { LV, make, start, step, open, wet, fewest, goal, spoiled };
 }

@@ -3,6 +3,7 @@
 const { shuffle, range, int, pick, oval, path, many } = ZOG;
 /* rows, wide = the biggest layer, layers = how many lie on top of each other, tiles = how many in all, wits = how often someone who takes any pair they see gets through, same = tiles that nearly look alike, sand = tiles are hidden until they're free. */
 const LV = {
+  tiny: { name: 'Starter', info: '16 tiles, all in one layer', little: true, rows: 4, wide: 5, layers: 1, tiles: 16, wits: [0, 1] },
   easy: { name: 'Easy', info: '40 tiles, 2 layers', rows: 6, wide: 7, layers: 2, tiles: 40, wits: [.5, 1] },
   medium: { name: 'Medium', info: '72 tiles, 3 layers', rows: 8, wide: 8, layers: 3, tiles: 72, wits: [.12, .45] },
   hard: { name: 'Hard', info: '100 tiles, 4 layers', rows: 9, wide: 9, layers: 4, tiles: 100, wits: [.015, .1] },
@@ -31,8 +32,8 @@ function sure(p, g, L) { const c = {}, o = {}; p.f.forEach((f, i) => { if (!g[i]
 function wander(p, g0, r, wise) {
   const g = g0.slice(), N = net(p), out = []; let n = g.reduce((a, v) => a + !v, 0); while (n) { const L = pairs(p, g); if (!L.length) return null; let m = wise && sure(p, g, L); if (!m) { if (wise) { let best = -1; for (const q of L) { let v = r() * wise; for (const i of q) { for (const S of [N.up, N.left, N.right]) for (let j = 0; j < g.length; j++) if (!g[j] && S[j].includes(i)) v += S === N.up ? 1.4 : 1; v += p.t[i][2] * .5; } if (v > best) { best = v; m = q; } } } else m = pick(r, L); } g[m[0]] = g[m[1]] = 1; out.push(m); n -= 2; } return out;
 }
-async function make(r, level, breathe) {
-  const V = LV[level], t = heap(r, V); if (!t) return null; const p = { t, f: [] }, N = net(p), base = shuffle(r, range(BASE)), n = Math.ceil(V.tiles / 4), kinds = V.same ? [...base.slice(0, n - V.same)] : base.slice(0, n); if (V.same) kinds.push(...shuffle(r, kinds.filter(k => k < TWINS)).slice(0, V.same).map(k => k + BASE)); while (kinds.length < n) kinds.push(base[kinds.length]); if (V.sand) p.sand = true;
+async function make(r, level, breathe, num) {
+  const V = LV[level === 'daily' ? ZOG.dayLevel(num) : level], t = heap(r, V); if (!t) return null; const p = { t, f: [] }, N = net(p), base = shuffle(r, range(BASE)), n = Math.ceil(V.tiles / 4), kinds = V.same ? [...base.slice(0, n - V.same)] : base.slice(0, n); if (V.same) kinds.push(...shuffle(r, kinds.filter(k => k < TWINS)).slice(0, V.same).map(k => k + BASE)); while (kinds.length < n) kinds.push(base[kinds.length]); if (V.sand) p.sand = true;
   const F = shuffle(r, kinds.flatMap(k => [k, k])).slice(0, V.tiles / 2), g = t.map(() => 0), way = []; for (const f of F) { const L = range(t.length).filter(i => open(N, g, i)); if (L.length < 2) return null; const [a, b] = shuffle(r, L); p.f[a] = p.f[b] = f; g[a] = g[b] = 1; way.push([a, b]); } await breathe();
   const T = 160, g0 = t.map(() => 0); let won = 0; for (let i = 0; i < T; i++) { if (wander(p, g0, r, 0)) won++; if (i % 8 === 0) await breathe(); if (won / T > V.wits[1] || (won + T - i - 1) / T < V.wits[0]) return null; } p.way = way.map(m => m.join('.')).join(' '); return p;
 }
@@ -41,6 +42,16 @@ const known = new WeakMap(), keyOf = g => g.join('');
 function next(p, s) {
   let K = known.get(p); const learn = (g, W) => { g = g.slice(); for (const m of W) { K.set(keyOf(g), m); g[m[0]] = g[m[1]] = 1; } }; if (!K) { known.set(p, K = new Map()); learn(start(p).g, p.way.split(' ').map(m => m.split('.').map(Number))); }
   const k = keyOf(s.g); if (K.has(k)) return K.get(k); const r = ZOG.rng(s.n + 5), end = Date.now() + 900; let W = null; for (let i = 0; !W && i < 900 && Date.now() < end; i++) W = wander(p, s.g, r, 1 + i % 12); if (W) learn(s.g, W); else K.set(k, null); return K.get(k);
+}
+
+/** Why a pair is a good one to take: what it sets free, or what would go wrong with the other ones. */
+function reason(p, g, m) {
+  const N = net(p), f = p.f[m[0]], same = range(g.length).filter(i => !g[i] && p.f[i] === f && !m.includes(i)), free = i => open(N, g, i), gone = a => { const h = g.slice(); for (const i of a) h[i] = 1; return h; }, frees = a => { const h = gone(a); return range(g.length).filter(i => open(N, h, i) && !free(i)); };
+  const O = frees(m), after = gone(m), tell = L => p.sand || L.length > 2 ? many(L.length, 'more tile') : L.map(i => 'the ' + ART[p.f[i]][0]).join(' and '), third = same.filter(free), mate = O.filter(i => range(g.length).some(j => j !== i && p.f[j] === p.f[i] && open(N, after, j)));
+  if (!same.length) return `They're the last two of these${O.length ? `, and taking them frees ${tell(O)}` : ', so nothing can go wrong'}.`; if (same.length === 2 && third.length === 2) return `All four are free, so any two of them will do${O.length ? `. These free ${tell(O)}` : ''}.`;
+  if (third.length === 1) { const c = third[0], alt = [frees([m[0], c]), frees([m[1], c])], lost = O.filter(i => !alt[0].includes(i) || !alt[1].includes(i)), last = same.find(i => i !== c); if (lost.length) return `These two free ${tell(O)}. The third one can wait, as it wouldn't.`; if (last !== undefined && [N.up, N.left, N.right].some(S => S[last].some(i => m.includes(i)))) return 'The fourth one is stuck behind these. Leave the third one, so that it still has a mate later on.'; return 'Leave the third one for now. It still has to wait for its mate.'; }
+  if (mate.length) return `Taking them frees ${tell(mate)}, and you can already see ${mate.length > 1 ? 'mates for those' : 'a mate for it'}.`; if (O.length) return `Taking them frees ${tell(O)}.`;
+  const under = range(g.length).filter(i => !g[i] && N.up[i].some(j => m.includes(j))); return under.length && !p.sand ? `They lie on ${tell(under)}, which you'll need later.` : 'The other two will come free together with something else.';
 }
 
 /* ---------- The beach finds, each about one unit wide: [name, [color, path], ...] ---------- */
@@ -81,32 +92,41 @@ const tile = (c, f, how, x, y, z = 1) => ZOG.sprite(c, `sm${how === 3 ? 'sand' :
 
 ZOG.add({
   id: 'shellmates', name: 'Shellmates', kind: 'Tile matching', unit: 'pile',
+  keys: 'Arrow keys or Tab go from one free tile to the next, and Enter or Space picks it.',
   goal: 'A big pile of things from the beach, and every one of them has a mate. Take them away two by two until the sand is clear.',
   theme: { bg: '#f7e3b5', rise: '#ecca86', line: '#c79a4c', text: '#3a2a16', dim: '#6d5330', hot: '#0f7f8c', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#f3d795"/><path d="M0 0H120V22q-15 9-30 0t-30 0-30 0-30 0z" fill="#3fb5c4"/><path d="M0 22q15 9 30 0t30 0 30 0 30 0v5q-15 9-30 0t-30 0-30 0-30 0z" fill="#fff"/>${[[17, 34, 1], [46, 30, 0], [75, 34, 0], [31, 58, 9], [61, 58, 8]].map(([x, y, f]) => `<g transform="translate(${x} ${y}) scale(26)"><rect x="0" y="0" width="1.03" height="1.38" rx=".16" fill="#7f6a4c"/><rect x=".01" y=".01" width="1" height="1.35" rx=".15" fill="#c0a47a"/><rect x=".02" y=".02" width=".95" height="1.22" rx=".13" fill="#fff9ea"/><g transform="translate(.495 .63) scale(.84)">${ZOG.svg(ART[f].slice(1))}</g></g>`).join('')}`,
   rules: ['Tap two tiles with the <b>same picture</b> to take them away.', 'A tile is only free if <b>nothing lies on top of it</b> and its <b>left or right side</b> is open. Tiles that are stuck look darker.', 'There are usually four of each. Think about which two to take, since the others may be trapped underneath.', '<b>Sandy tiles</b> show what they are once they\'re free.', 'On Expert, some things come in two colors, and those aren\'t mates.', 'Every pile can be cleared. If there are no pairs left, undo a few and try another way.'],
-  options: [{ key: 'shade', label: 'Shade tiles that are stuck', def: true }], tags: ['Sandy'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }])), make, start, won: (p, s) => left(s) === 0,
+  options: [{ key: 'shade', label: 'Shade tiles that are stuck', def: true }], tags: ['Sandy'], levels: Object.fromEntries(Object.entries(LV).flatMap(([k, v]) => [...(k === 'sandy1' ? [['daily', ZOG.daily('Daily pile')]] : []), [k, { name: v.name, info: v.info, head: v.head, little: v.little }]])), make, start, won: (p, s) => left(s) === 0,
   status(p, s, G) { if (G && G.say) return G.say; const n = pairs(p, s.g).length; return n ? `${left(s)} tiles left. ${many(n, 'pair')} to find right now.` : 'No pairs left. Undo a few and try another way.'; },
-  hint(p, s) { const m = next(p, s); return m ? { m, text: `These two match: ${ART[p.f[m[0]]][0]}.`, label: 'Take them', act: s => { take(s, m); } } : { text: pairs(p, s.g).length ? 'I can\'t find a way to clear it from here. Undo a few and try another way.' : 'No pairs left. Undo a few and try another way.', lost: true }; },
+  hint(p, s) { const m = next(p, s); return m ? { m, text: `These two match: ${ART[p.f[m[0]]][0]}. ${reason(p, s.g, m)}`, label: 'Take them', act: s => { take(s, m); } } : { text: pairs(p, s.g).length ? 'I can\'t find a way to clear it from here. Undo a few and try another way.' : 'No pairs left. Undo a few and try another way.', lost: true }; },
   view(G) {
     const { p } = G, N = net(p), T = p.t, x1 = Math.min(...T.map(q => q[0])) / 2, x2 = Math.max(...T.map(q => q[0])) / 2 + 1, y1 = Math.min(...T.map(q => q[1])) / 2, y2 = Math.max(...T.map(q => q[1])) / 2 + 1, deep = Math.max(...T.map(q => q[2])), W = x2 - x1 + .3 + deep * RISE[0], H = (y2 - y1) * TH + .45 + deep * RISE[1], now = () => performance.now();
-    const at = i => [T[i][0] / 2 - x1 + .14 + (deep - T[i][2]) * RISE[0], (T[i][1] / 2 - y1) * TH + .12 + (deep - T[i][2]) * RISE[1]]; let sel = -1, last = '', prev = null, fly = [], raf = 0, shaky = null;
+    const at = i => [T[i][0] / 2 - x1 + .14 + (deep - T[i][2]) * RISE[0], (T[i][1] / 2 - y1) * TH + .12 + (deep - T[i][2]) * RISE[1]]; let sel = -1, last = '', prev = null, fly = [], raf = 0, shaky = null, cur = -1;
     const paint = ZOG.sketch(G, W, H, c => {
       const g = G.s.g, t = now(), m = G.hint && G.hint.m, shade = G.opt('shade'); c.clearRect(0, 0, W, H);
       T.forEach((q, i) => { if (g[i]) return; let [x, y] = at(i); const free = open(N, g, i), sand = p.sand && !free; if (shaky && shaky.i === i) x += Math.sin((t - shaky.t) / 22) * .06; tile(c, p.f[i], sand ? 3 : sel === i || m && m.includes(i) ? 2 : shade && !free ? 1 : 0, x, y - (sel === i ? .06 : 0)); });
+      if (cur >= 0 && !G.won) { if (!open(N, g, cur)) cur = near(at(cur)); if (cur >= 0) { const [x, y] = at(cur), up = sel === cur ? .06 : 0; c.lineWidth = .09; c.strokeStyle = '#0f7f8c'; c.beginPath(); c.roundRect(x - .05, y - .05 - up, 1.1, TH + .2, .2); c.stroke(); } }
       for (const f of fly) { const u = Math.min(1, (t - f.t) / 420), e = u * u, [x, y] = [f.x + (f.mx - f.x) * (1 - (1 - u) ** 2), f.y + (f.my - f.y) * (1 - (1 - u) ** 2)]; c.globalAlpha = u > .6 ? (1 - u) / .4 : 1; const z = 1 + .15 * Math.sin(u * Math.PI) - e * .25; tile(c, f.f, 2, x + (1 - z) / 2, y + (1 - z) * TH / 2, z); c.globalAlpha = 1; if (f.lead && u > .45) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, d = (u - .45) * 2.2; ZOG.dot(c, i % 2 ? '#0f9aa8' : '#ffb52e', f.mx + .5 + Math.cos(a) * d, f.my + TH / 2 + Math.sin(a) * d, .09 * (1 - u) * 1.8); } }
     });
     G.el.firstChild.style.borderRadius = 0; const run = () => { cancelAnimationFrame(raf); const step = () => { const t = now(); fly = fly.filter(f => t - f.t < 420); if (shaky && t > shaky.t + 240) shaky = null; paint(); if (G.alive() && (fly.length || shaky)) raf = requestAnimationFrame(step); }; step(); };
+    /* Playing with the keyboard: cur = the tile it's at, always a free one. */
+    const frees = () => range(T.length).filter(i => open(N, G.s.g, i)).sort((a, b) => at(a)[1] - at(b)[1] || at(a)[0] - at(b)[0]), near = ([x, y]) => frees().reduce((b, i) => { const d = Math.hypot(at(i)[0] - x, (at(i)[1] - y) / TH); return b[1] <= d ? b : [i, d]; }, [-1, 1e9])[0];
     const hit = (x, y) => { let r = -1; T.forEach((q, i) => { if (G.s.g[i]) return; const [a, b] = at(i); if (x >= a - .02 && x <= a + 1.02 && y >= b - .02 && y <= b + TH + .08) r = i; }); return r; }, say = t => { G.draw(); G.say = t; const el = document.getElementById('note'); if (el && t && !el.querySelector('button')) el.textContent = t; };
     return {
-      w: W, h: H, draw() { const s = G.s, k = keyOf(s.g); if (k !== last || G.hint) { sel = -1; G.say = ''; } if (prev && k !== last && !ZOG.still()) { const gone = s.g.map((v, i) => v && !prev[i] ? i : -1).filter(i => i >= 0); if (gone.length === 2) { const [a, b] = gone.map(at), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, t = now(), side = a[0] <= b[0] ? 1 : -1; gone.forEach((i, j) => fly.push({ f: p.f[i], x: at(i)[0], y: at(i)[1], mx: mx + (j ? 1 : -1) * side * .3, my, t, lead: j })); } } prev = s.g.slice(); last = k; run(); },
-      tap(x, y) {
-        const i = hit(x, y), g = G.s.g; if (i < 0) { if (sel >= 0) { sel = -1; run(); } return; } if (!open(N, g, i)) { G.hint = null; if (!ZOG.still()) shaky = { i, t: now() }; const was = sel; say(N.up[i].some(j => !g[j]) ? 'Something lies on top of that one.' : 'That one is stuck between two others.'); sel = was; return run(); }
+      w: W, h: H, cur: () => cur, draw() { const s = G.s, k = keyOf(s.g); if (k !== last || G.hint) { sel = -1; G.say = ''; } if (prev && k !== last && !ZOG.still()) { const gone = s.g.map((v, i) => v && !prev[i] ? i : -1).filter(i => i >= 0); if (gone.length === 2) { const [a, b] = gone.map(at), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, t = now(), side = a[0] <= b[0] ? 1 : -1; gone.forEach((i, j) => fly.push({ f: p.f[i], x: at(i)[0], y: at(i)[1], mx: mx + (j ? 1 : -1) * side * .3, my, t, lead: j })); } } prev = s.g.slice(); last = k; run(); },
+      key(k) {
+        const L = frees(), D = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k]; if (G.won || !L.length || !D && k !== 'Tab' && k !== 'Enter' && k !== ' ') return false; if (cur < 0 || !L.includes(cur)) { if (!D && k !== 'Tab') return false; cur = cur < 0 ? L[0] : near(at(cur)); run(); return true; }
+        if (k === 'Tab') cur = L[(L.indexOf(cur) + 1) % L.length]; else if (D) { const [x, y] = at(cur); let best = 1e9, to = cur; for (const i of L) { const a = at(i)[0] - x, b = (at(i)[1] - y) / TH, go = a * D[0] + b * D[1], off = Math.abs(a * D[1]) + Math.abs(b * D[0]); if (i === cur || go < .3) continue; const d = go + off * 2.2; if (d < best) { best = d; to = i; } } cur = to; } else { this.take(cur); return true; } run(); return true;
+      },
+      tap(x, y) { cur = -1; this.take(hit(x, y)); },
+      take(i) {
+        const g = G.s.g; if (i < 0) { if (sel >= 0) { sel = -1; run(); } return; } if (!open(N, g, i)) { G.hint = null; if (!ZOG.still()) shaky = { i, t: now() }; const was = sel; say(N.up[i].some(j => !g[j]) ? 'Something lies on top of that one.' : 'That one is stuck between two others.'); sel = was; return run(); }
         if (sel === i) { sel = -1; return run(); } if (sel >= 0 && p.f[sel] === p.f[i]) { const m = [sel, i]; return G.commit(s => { take(s, m); }); } if (!G.hint || !G.hint.m || !G.hint.m.includes(i)) G.hint = null; if (G.say) { G.say = ''; } G.draw(); sel = i; run();
       }
     };
   }
 });
 function take(s, [a, b]) { s.g[a] = s.g[b] = 1; s.n++; }
-ZOG.get('shellmates').parts = { LV, heap, net, open, pairs, wander, next, start, take, ART, BASE, tile };
+ZOG.get('shellmates').parts = { LV, heap, reason, net, open, pairs, wander, next, start, take, ART, BASE, tile };
 }

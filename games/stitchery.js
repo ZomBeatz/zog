@@ -1,7 +1,7 @@
 /* Stitchery: number clues reveal a cross-stitch picture. The pictures are drawn by code, a little different each time. */
 {
 const { rng, pick, shuffle, range } = ZOG;
-const LV = { easy: { w: 8, h: 8 }, medium: { w: 10, h: 10 }, hard: { w: 15, h: 15 }, expert: { w: 15, h: 20 } };
+const LV = { tiny: { w: 5, h: 5 }, easy: { w: 8, h: 8 }, medium: { w: 10, h: 10 }, hard: { w: 15, h: 15 }, expert: { w: 15, h: 20 } };
 const C = { red: '#d1344b', pink: '#ef7fa6', orange: '#ee8a2c', gold: '#e8b423', green: '#4a9a4b', dark: '#2f6b46', teal: '#1f9490', blue: '#3b74c4', navy: '#33407c', purple: '#8453b0', brown: '#8a5733', gray: '#7f8794', black: '#3b3340', tan: '#cf9f63' }, KEYS = Object.keys(C);
 
 /* Drawing on a 100 × 100 sheet. d.e = ellipse, d.r = box, d.p = polygon, d.l = thick line, d.turn = tilt whatever comes next; color 0 cuts a hole.
@@ -110,6 +110,14 @@ function sketch(r, name, w, h) {
   return range(w * h).map(c => { const u = (c % w + .5) / w; return at(X(flip ? 1 - u : u), Y((Math.floor(c / w) + .5) / h)); });
 }
 
+/* Tiny pictures for the starter, 5 by 5: a letter for each color, r red, p pink, o orange, y gold, g green, d dark green, t teal, b blue, n navy, v purple, w brown, s gray, k black, a tan. */
+const MINI = {
+  duck: '.yy..oyy.y.yyyy.yyyy..oo.', boot: '.ww...ww...www..wwwwkkkkk', mug: '.....bbbb.bbbbbbbbbbbbbb.', flag: 'krrr.krrrrkrrr.k....k....', key: 'yyy..y.y..yyyyy...y....yy', fish: '..o...oo.ooooooooooo..o..', 'music note': '..kkk..k.k..k.kkkk.kkk.kk',
+  tree: '.ggg.ggggg.ggg...w..aaaa.', house: '..rwb.rrwbrrrrraa.aaaa.aa'.replace(/b/g, '.'), cat: 'k.k..kkk..kkk.kkkkk.k.kk.', umbrella: '..t...ttt.ttttt..w...ww..', sailboat: '..r....rr...w..wwwww.www.', moon: '.yy..yy...yy...yyy.y.yyy.', candle: '..o....o...pp...pp..yyyyy', mushroom: '.rrr.rrrrrr.rrr..aa...aa.',
+  bird: '.bb..obb...bbbb..bb...o..', hammer: 'ssss.sssss..w....w....w..', snake: 'gggg.g....gggg....g.gggg.', dog: 'w....ww..wwwwww.www..w.w.', sock: '..rr...rr...rr..rrr.rrr..', 'pair of cherries': '..ggg.g.g.rr.g.rr.rr...rr', banana: '....w...yy...yy..yy.yyy..', cactus: '..g..g.g..ggg.g..ggg..g..', snail: '..ooo..o.o..oooaa.o.aaaaa'
+};
+const INKS = { r: 'red', p: 'pink', o: 'orange', y: 'gold', g: 'green', d: 'dark', t: 'teal', b: 'blue', n: 'navy', v: 'purple', w: 'brown', s: 'gray', k: 'black', a: 'tan' }, small = (name, flip) => range(25).map(c => { const q = MINI[name][flip ? c - c % 5 + 4 - c % 5 : c]; return q === '.' ? 0 : KEYS.indexOf(INKS[q]) + 1; });
+
 const runs = a => { const o = []; let n = 0; for (const v of [...a, 0]) if (v === 1) n++; else if (n) { o.push(n); n = 0; } return o; };
 const linesOf = p => [...range(p.h).map(y => ({ row: true, i: y, clue: p.rows[y], cells: range(p.w).map(x => y * p.w + x) })), ...range(p.w).map(x => ({ row: false, i: x, clue: p.cols[x], cells: range(p.h).map(y => y * p.w + x) }))];
 /** F[j][i]: the first j groups fit in the first i squares. v: 0 unknown, 1 stitched, 2 empty. */
@@ -180,7 +188,14 @@ function draw(r, name, w, h) {
   }
   return null;
 }
-async function make(r, level, breathe, num) { // goes through every picture before repeating one
+/* Pictures of your own. The one that's ready to play is kept as text, 'width.height.the squares.the name', with a letter for each square. */
+const LETTERS = '.abcdefghijklmn', pack = q => [q.w, q.h, q.v.map(k => LETTERS[k]).join(''), q.name].join('.' + '|'), unpack = t => { const [w, h, v, name] = t.split('.|'); return { w: +w, h: +h, name, pic: [...v].map(c => LETTERS.indexOf(c)) }; };
+/** The squares that could still go either way with just the numbers to go by. None means that it works as a puzzle. */
+const loose = q => { const s = solve(sheet(q.w, q.h, '', q.v)).s; return range(s.length).filter(c => !s[c]); };
+async function make(r, level, breathe, num, own) { // goes through every picture before repeating one
+  if (level === 'draw') { const [w, h] = (own || '10.10').split('.').map(Number); return { w, h, draw: 1, art: 2 }; }
+  if (level === 'mine') { const q = unpack(own); return { ...sheet(q.w, q.h, q.name, q.pic), mine: 1, art: 2 }; }
+  if (level === 'tiny') { const names = Object.keys(MINI), lap = Math.floor((num - 1) / names.length), name = shuffle(rng(lap * 7331 + 25), names.slice())[(num - 1) % names.length]; return Object.assign(sheet(5, 5, name, small(name, r() < .5)), { art: 2 }); }
   const { w, h } = LV[level], names = Object.keys(ART).filter(n => w > 8 || !BIG.includes(n)), lap = Math.floor((num - 1) / names.length), order = shuffle(rng(lap * 7331 + w * h), names.slice()), at = (num - 1) % names.length;
   for (let k = 0; k < names.length; k++) for (let t = 0; t < 30; t++) { await breathe(); const p = draw(r, order[(at + k * 11) % names.length], w, h); if (p) return p; }
   return null;
@@ -189,23 +204,57 @@ const stitch = (x, y, col) => `<rect x="${x + .05}" y="${y + .05}" width=".9" he
 let close = false; // the closer look, once it's been switched on
 const TILE = ['..rr.rr.', '.rrrrrrr', '.rrrrrrr', '..rrrrr.', '...rrr..', '....r...'];
 
+/** A finished picture as a small patch for the quilt, the same every time: [how wide, its squares]. */
+const patch = name => { const own = MINI[name] && !ART[name]; return own ? [5, small(name)] : [14, sketch(rng([...name].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7)), name, 14, 14)]; };
+const tame = t => String(t || '').replace(/[<>&"'`|]/g, '').trim().slice(0, 24), easy = (p, s) => { if (s.v.filter(Boolean).length < 4) return 'Pick a color, and draw something. Tap a square again to clear it.'; const n = loose({ ...p, v: s.v }).length; return n ? `Not a puzzle yet: ${n === 1 ? '1 square' : `${n} squares`} could go either way. Hint shows where.` : 'This works as a puzzle! Tap Done when you like it.'; };
+/** Where you draw a picture of your own. */
+let paint = 1;
+function easel(G) {
+  const { p, el, pad } = G, { w, h } = p; let to = 0, last = -1; el.innerHTML = `<svg viewBox="-.05 -.05 ${w + .1} ${h + .1}"><g></g></svg>`; const g = el.querySelector('g'), at = (x, y) => { const a = Math.floor(x - .05), b = Math.floor(y - .05); return a < 0 || b < 0 || a >= w || b >= h ? -1 : b * w + a; };
+  pad.innerHTML = `<div class="paints">${KEYS.map(k => `<button aria-label="${k}" style="background:${C[k]}"></button>`).join('')}</div><div class="named"><input maxlength="24" placeholder="What is it?" aria-label="What is it?"><button class="key">Done</button></div>`; const [paints, named] = pad.children, [name, ok] = named.children; name.value = G.s.name;
+  name.oninput = () => { G.s.name = name.value; G.live(); }; [...paints.children].forEach((b, i) => { b.onclick = () => { paint = i + 1; G.draw(); }; }); ok.onclick = () => G.commit(s => { s.name = name.value; s.done = 1; });
+  let grid = ''; for (let x = 0; x <= w; x++) grid += `M${x} 0V${h}`; for (let y = 0; y <= h; y++) grid += `M0 ${y}H${w}`;
+  return {
+    w: w + .1, h: h + .1, cursor: () => ({ cols: w, rows: h, x: .05, y: .05 }),
+    draw() {
+      const s = G.s, Q = G.hint; g.innerHTML = `<rect width="${w}" height="${h}" fill="#fffaf0"/>${s.v.map((v, c) => v ? stitch(c % w, Math.floor(c / w), C[KEYS[v - 1]]) : '').join('')}${G.won ? '' : `<path d="${grid}" stroke="#a98d62" stroke-width=".04" fill="none"/>`}${Q ? Q.aim.map(c => `<rect x="${c % w + .07}" y="${Math.floor(c / w) + .07}" width=".86" height=".86" rx=".14" fill="none" stroke="#b3245a" stroke-width=".13"/>`).join('') : ''}`;
+      [...paints.children].forEach((b, i) => b.classList.toggle('on', i + 1 === paint)); ok.disabled = G.won || s.v.filter(Boolean).length < 4 || loose({ ...p, v: s.v }).length > 0; if (document.activeElement !== name) name.value = s.name; pad.hidden = G.won;
+    },
+    tap(x, y) { const c = at(x, y); if (c >= 0) G.commit(s => { s.v[c] = s.v[c] === paint ? 0 : paint; }); }, hold(x, y) { const c = at(x, y); if (c >= 0 && G.s.v[c]) G.commit(s => { s.v[c] = 0; }); },
+    drag(x, y, x0, y0, first) { const c = at(x, y), c0 = at(x0, y0); if (first) { if (c0 < 0) return false; if (c === c0) return !first; G.snap(); to = G.s.v[c0] === paint ? 0 : paint; G.s.v[c0] = to; last = c0; } if (c < 0) return true; const a = last % w, b = Math.floor(last / w), u = c % w - a, v = Math.floor(c / w) - b, n = Math.max(Math.abs(u), Math.abs(v)); for (let i = 1; i <= n; i++) G.s.v[Math.round(b + v * i / n) * w + Math.round(a + u * i / n)] = to; last = c; G.live(); return true; }
+  };
+}
+
 ZOG.add({
   id: 'stitchery', name: 'Stitchery', kind: 'Picture logic',
-  keys: 'Arrow keys pick a square, Enter or Space stitches it, and X marks it empty.',
+  keys: 'Arrow keys pick a square, Enter or Space stitches it, X marks it empty, and N goes to the next line that isn\'t finished.',
   goal: 'The numbers tell how many stitches sit side by side in each row and column, in order. Follow them to reveal a picture.',
   theme: { bg: '#f4e8d2', rise: '#e6d4b4', line: '#cdb68d', text: '#3a2740', dim: '#6d5868', hot: '#b3245a', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#efe0c4"/><path d="${range(10).map(i => `M${10 + i * 11} 0V90`).join('')}${range(8).map(i => `M0 ${8 + i * 11}H120`).join('')}" stroke="#d9c39b" stroke-width="1"/><circle cx="58" cy="44" r="43" fill="none" stroke="#a8763f" stroke-width="5"/><g transform="translate(10 8) scale(11)">${TILE.map((t, y) => [...t].map((c, x) => c === 'r' ? stitch(x, y + .5, C.red) : '').join('')).join('')}</g><path d="M66 76L104 34" stroke="#8b93a3" stroke-width="3.500" stroke-linecap="round"/><path d="M104 34q14-14 4-24t-20 4" fill="none" stroke="#d1344b" stroke-width="2.500"/>`.replace(/\.500/g, '.5'),
-  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "Once the stitches in a row or column match its numbers, the rest of it is marked empty for you. That doesn't mean it's right. You can switch this off on the game's page.", "If the squares are small on your screen, there's a Zoom in button. The numbers stay in sight, and you can drag them, or the small picture in the corner, to look somewhere else.", "You never have to guess. Finish to see the picture in color."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h} stitches` }])),
+  rules: ["The numbers beside a row or above a column are its groups of stitches, in order.", "A clue of 3 2 means three stitches in a row, a gap of at least one, then two more.", "A number turns gray once its stitches are in, as soon as it's clear they can't belong to another number.", "Tap a square to stitch it, or drag to sew a whole line.", "Hold a square, or switch to Mark empty, to mark a square you know is empty.", "Once the stitches in a row or column match its numbers, the rest of it is marked empty for you. That doesn't mean it's right. You can switch this off on the game's page.", "If the squares are small on your screen, there's a Zoom in button. The numbers stay in sight, and you can drag them, or the small picture in the corner, to look somewhere else.", "You never have to guess. Finish to see the picture in color.", "Every picture you finish gets a patch on <b>your quilt</b>. And with <b>Make your own</b>, you draw a picture, and somebody else works it out from the numbers."],
+  levels: {
+    ...Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, k === 'tiny' ? { name: 'Starter', info: '5 × 5 stitches', little: true } : { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h} stitches` }])),
+    draw: { name: 'Your own picture', info: 'Draw one for somebody else', solo: true, off: true, track: true, last: 1, noTime: true }, mine: { name: 'A picture for you', info: 'Somebody here made this one', solo: true, off: true, track: true, last: 1 }
+  },
+  own: (lv, q, R) => lv === 'draw' ? R.easel || '10.10' : lv === 'mine' ? R.mine || '' : '',
+  log(R, { lv, p, s, good }) { if (!good) return; if (lv === 'draw') R.mine = pack({ w: p.w, h: p.h, v: s.v, name: tame(s.name) }); else if (!p.mine) (R.quilt = R.quilt || {})[p.name] = 1; },
+  after: (R, { lv, good }) => lv === 'draw' && good ? { text: 'Hand it over', lv: 'mine', n: 1, go() {} } : null,
+  page(R, box, { go, save }) {
+    const had = R.quilt || {}, all = [...Object.keys(ART), ...Object.keys(MINI).filter(k => !ART[k])], n = all.filter(k => had[k]).length, d = document.createElement('details'); d.className = 'ways'; d.innerHTML = `<summary>Your quilt<small>${n ? `${n} of ${all.length} pictures` : 'every picture you finish gets a patch'}</small></summary><div class="quilt"></div>`;
+    d.ontoggle = () => { const q = d.querySelector('.quilt'); if (!d.open || q.firstChild) return; q.innerHTML = `${all.map(k => { const [w, pic] = had[k] ? patch(k) : [0]; return w ? `<svg viewBox="0 0 ${w} ${w}" role="img" aria-label="${k}"><title>${k}</title><rect width="${w}" height="${w}" fill="#fffaf0"/>${KEYS.map((col, i) => { const at = range(w * w).filter(c => pic[c] === i + 1); return at.length ? `<path d="${at.map(c => `M${c % w} ${Math.floor(c / w)}h1.03v1.03h-1.03z`).join('')}" fill="${C[col]}"/>` : ''; }).join('')}</svg>` : '<i></i>'; }).join('')}`; };
+    const m = document.createElement('details'); m.className = 'ways'; m.innerHTML = `<summary>Make your own<small>draw a picture for a friend to work out</small></summary><div class="pick">${[[5, 5], [8, 8], [10, 10], [15, 15]].map(([a, b]) => `<button class="key">${a} × ${b}</button>`).join('')}</div>${R.mine ? '<button class="text">Play the last one again</button>' : ''}`;
+    m.querySelectorAll('.pick button').forEach((b, i) => { b.onclick = () => { R.easel = ['5.5', '8.8', '10.10', '15.15'][i]; save(); go('draw', 1); }; }); if (R.mine) m.querySelector('.text').onclick = () => go('mine', 1); box.append(d, m);
+  },
   make,
   /** Boards that were made ahead with the old, mirrored pictures and haven't been started make way for new ones. */
   adopt(R) { for (const [lv, p] of Object.entries(R.boards || {})) if (p && p.art !== 2 && !(R.games || {})[lv]) delete R.boards[lv]; },
   options: [{ key: 'rest', label: 'Mark the rest empty once a line is full', def: true }],
-  start: p => Array(p.w * p.h).fill(0), // 0 blank, 1 stitched, 2 marked empty
-  won: (p, s) => p.pic.every((v, c) => !!v === (s[c] === 1)),
-  extra: p => /^moon/.test(p.name) ? 'The moon and stars!' : `It's ${/^[aeiou]/.test(p.name) ? 'an' : 'a'} ${p.name}!`,
-  status: (p, s) => `${s.filter(v => v === 1).length} of ${p.pic.filter(Boolean).length} stitches. Tap or drag to sew.`,
+  start: p => p.draw ? { v: Array(p.w * p.h).fill(0), name: '', done: 0 } : Array(p.w * p.h).fill(0), // 0 blank, 1 stitched, 2 marked empty
+  won: (p, s) => p.draw ? !!s.done : p.pic.every((v, c) => !!v === (s[c] === 1)),
+  extra: (p, s) => p.draw ? 'Your puzzle is ready. Hand it to somebody, and only the numbers will show.' : p.mine ? p.name ? `It's called "${p.name}"!` : 'There it is!' : /^moon/.test(p.name) ? 'The moon and stars!' : `It's ${/^[aeiou]/.test(p.name) ? 'an' : 'a'} ${p.name}!`,
+  status: (p, s) => p.draw ? easy(p, s) : `${s.filter(v => v === 1).length} of ${p.pic.filter(Boolean).length} stitches. Tap or drag to sew.`,
   hint(p, s, G) {
+    if (p.draw) { const L = loose({ ...p, v: s.v }); return s.v.filter(Boolean).length < 4 ? { text: 'Draw something first. Even a few squares will do.', aim: [] } : L.length ? { text: `The numbers don't settle ${L.length === 1 ? 'the outlined square' : `these ${L.length} squares`}. Fill or clear one of them, or a square next to them, and look again.`, aim: L } : { text: 'Everything can be worked out from the numbers. Tap Done when you like it.', aim: [] }; }
     const bad = range(s.length).filter(c => s[c] && (s[c] === 1) !== !!p.pic[c]);
     if (bad.length) return { text: bad.length === 1 ? "This square isn't right." : "These squares aren't right.", aim: bad, look: null, label: 'Clear', act: s => { bad.forEach(c => { s[c] = 0; }); } };
     s = tidy(p, s, auto(G)); const k = step(p, s), q = k.L.clue, on = k.set.filter(e => e[1] === 1).length, off = k.set.length - on, who = `${k.L.row ? 'Row' : 'Column'} ${k.L.i + 1}`;
@@ -216,7 +265,7 @@ ZOG.add({
   },
   /* On the biggest boards a square is smaller than a fingertip, so there's a closer look: the numbers stay at the edges, and a small copy of the picture in the corner shows where you are. */
   view(G) {
-    const { p, el, pad } = G, { w, h } = p, wide = n => n > 9 ? .98 : .66, mx = Math.max(...p.rows.map(q => q.reduce((a, n) => a + wide(n), 0)), .66) + .16, my = Math.max(...p.cols.map(q => q.length)) * .82 + .2;
+    if (G.p.draw) return easel(G); const { p, el, pad } = G, { w, h } = p, wide = n => n > 9 ? .98 : .66, mx = Math.max(...p.rows.map(q => q.reduce((a, n) => a + wide(n), 0)), .66) + .16, my = Math.max(...p.cols.map(q => q.length)) * .82 + .2;
     let marks = false, base = null, seen = null, k = 1, ox = 0, oy = 0, from = null, shown = null;
     const W = w + mx + .1, H = h + my + .1; el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><svg></svg><svg></svg><svg></svg><g></g></svg>`; const board = el.firstChild, [body, tops, sides] = board.querySelectorAll('svg'), map = board.lastChild;
     const size = () => (el.clientWidth || 390) / W, tiny = () => !ZOG.mouse() && size() < 27, cols = () => W * k - mx - .1, rows = () => H * k - my - .1, keep = () => { ox = Math.max(0, Math.min(w - cols(), ox)); oy = Math.max(0, Math.min(h - rows(), oy)); };
@@ -248,6 +297,9 @@ ZOG.add({
         map.innerHTML = k < 1 ? `<g transform="translate(${(mx - w * z) / 2} ${(my - h * z) / 2}) scale(${z})"><rect width="${w}" height="${h}" fill="#fffaf0"/><path d="${s.map((v, c) => v === 1 ? `M${c % w} ${Math.floor(c / w)}h1v1h-1z` : '').join('')}" fill="#5b3a6b"/><rect x="${ox}" y="${oy}" width="${vw}" height="${vh}" fill="#f6c667" fill-opacity=".25" stroke="#b3245a" stroke-width="${.09 / z}"/></g>` : '';
         pad.style.gridTemplateColumns = small ? '1fr 1fr 1fr' : '1fr 1fr'; [...pad.children].forEach((b, i) => { b.classList.toggle('on', i < 2 && marks === (i === 1)); b.disabled = G.won; }); pad.lastChild.hidden = !small; pad.lastChild.textContent = k < 1 ? 'Zoom out' : 'Zoom in';
       },
+      key(n) { // N: on to the next line that still has something to do
+        if (n.toLowerCase() !== 'n' || k < 1) return false; const s = tidy(p, G.s, auto(G)), L = linesOf(p), at = L.length; for (let i = 1; i <= at; i++) { const j = ((this.line === undefined ? -1 : this.line) + i) % at, l = L[j], c = l.cells.find(c => !s[c]); if (c === undefined) continue; this.line = j; G.point(c % w, Math.floor(c / w)); return true; } return true;
+      },
       tap(x, y) { if (corner(x, y)) { peek(x, y); return G.draw(); } const c = cell(x, y); if (c >= 0) put(c, marks); },
       hold(x, y) { const c = cell(x, y); if (c >= 0) put(c, !marks); },
       drag(x, y, x0, y0, first) { // a straight run from where the finger went down; only squares like the first one change
@@ -262,5 +314,5 @@ ZOG.add({
     };
   }
 });
-ZOG.get('stitchery').parts = { ART, LV, C, draw, mirror, finished, settle };
+ZOG.get('stitchery').parts = { MINI, small, sheet, solve, loose, patch, ART, LV, C, draw, mirror, finished, settle };
 }
