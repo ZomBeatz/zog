@@ -174,7 +174,7 @@ ZOG.add({
     const go = m => { told = tale(G.s, m); G.commit(s => apply(p, s, m)); }, turn = () => { if (legal(p, G.s, [12, 7, 1])) go([12, 7, 1]); else { G.hint = null; G.draw(); note(G.s.w.length ? 'That was the last time through the deck.' : 'The deck is empty.'); } };
     const choose = (a, n) => { const s = G.s, c = cardOf(s, a, n); return [[a, 8 + suit(c), 1], ...range(7).filter(b => s.t[b].length).map(b => [a, b, n]), ...(a < 7 && n === s.t[a].length ? [] : range(7).filter(b => !s.t[b].length).map(b => [a, b, n]))].find(m => (m[1] < 8 || n === 1) && legal(p, s, m)); };
     const no = (c, t) => { G.hint = null; G.draw(); note(t); nope(c); };
-    const kb = ZOG.piles(G, {
+    const kb = ZOG.piles(G, { cols: 7,
       piles: () => {
         const s = G.s, L = layout(s), w = L.filter(q => q[4] === 7).pop(), col = a => { const A = L.filter(q => q[4] === a), n = A.length, C = s.t[a].slice(s.d[a]).reverse(); return { id: a, first: !a, max: n - s.d[a], say: `Column ${a + 1}: ${n ? C.map(say).join(', then ') : 'empty'}${s.d[a] ? `, and ${s.d[a]} face down` : ''}.`, box: k => n ? [a * X, A[n - Math.min(k, n)][2], 1, A[n - 1][2] - A[n - Math.min(k, n)][2] + CH] : [a * X, TOP, 1, CH] }; };
         return [{ id: 12, max: 0, go: turn, say: s.st.length ? `The deck, with ${many(s.st.length, 'card')}.` : s.w.length ? 'The deck is empty. Turn it over to go through it again.' : 'The deck is empty.', box: () => [0, 0, 1, CH] }, ...(w ? [{ id: 7, max: 1, say: `Turned over: ${say(top(s.w))}.`, box: () => [w[1], 0, 1, CH] }] : []), ...range(4).map(u => ({ id: 8 + u, max: s.f[u] ? 1 : 0, say: `Laid to rest, ${SUITS[u]}: ${s.f[u] ? `up to ${say(u * 13 + s.f[u] - 1)}` : 'none yet'}.`, box: () => [(3 + u) * X, 0, 1, CH] })), ...range(7).map(col)];

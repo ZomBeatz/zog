@@ -773,7 +773,7 @@ async function play(g, lv, d, n) {
   const more = passable() && !!g.redeal; $('swap').hidden = !more; $('undo').parentNode.classList.toggle('four', more); $('undo').parentNode.classList.toggle('one', (fixed || act && !g.fast) && !g.again); $('undo').parentNode.classList.toggle('two', g.again ? act : !!g.fast || !!g.noBack && !fixed);
   $('again').hidden = !g.again; $('again').textContent = g.again || ''; // plays something back: view.again has on() and go()
   $('fast').hidden = !g.fast; G.fast = g.fast ? +db.opt[g.id + '.fast'] * (db.opt[g.id + '.fast'] === true ? 2 : 1) || 1 : 1; $('fast').textContent = SPEEDS[G.fast];
-  $('note').textContent = ''; G.tall = shape(); const run = far(g, p, G.s); brought = run ? run.k : 0; $('pocket').dataset.t = ''; G.view = g.view(G); fit(); draw();
+  $('note').textContent = ''; G.tall = shape(); const run = far(g, p, G.s); brought = run ? run.k : 0; $('pocket').dataset.t = ''; G.view = g.view(G); fit(); draw(); if (ZOG.mouse()) { G.el.tabIndex = -1; G.el.focus({ preventScroll: true }); } /* so Tab goes on to the buttons under the board, and not to the one that leaves */
 }
 /** How tall the space for the board is, next to its width. Card tables use it to fill the screen, so they're laid out again when the phone turns. */
 const shape = () => $('stage').clientHeight / $('stage').clientWidth;
@@ -1005,6 +1005,8 @@ let held = false; // the key that's being heard is only being kept down
 /** What a rules page says about keys, for people on a computer. */
 const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>M</b> turns the sounds on or off', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
 /** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. up(name) hears one being let go. With view.two, letting go of W A S D leaves the arrows alone. */
+/** Enter does what Space does in an action game that has no use of its own for it, and either of them starts a game that's waiting for a tap. */
+const started = k => (k === 'Enter' || k === ' ') && !!G.g.arcade && (k === 'Enter' && typed(' ') || !!G.go && !G.go.going && G.go.begin());
 const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k, held) || cursorKey(k); };
 /* Grid games without keys of their own get a square picked with the arrow keys. view.cursor() says where the grid sits, in board units: cols, rows, its corner x and y,
    the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it. view.alt(x, y) is the other thing to do there, with Shift and Enter or with the letter in view.altKey.
@@ -1014,7 +1016,9 @@ const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k);
    Enter or Space taps its middle, or calls the spot's own go(). With view.nums, number keys go to a spot and use it right away. say is what a screen reader hears about it, and round draws a ring. */
 function spotKey(k, L) {
   const v = G.view, mid = q => [q.x + q.w / 2, q.y + q.h / 2], d = DIRS[k], low = k.toLowerCase(), was = K && K.G === G && K.id !== undefined ? K : null, at = was ? L.findIndex(q => q.id === was.id) : -1, n = L.length, front = Math.max(0, L.findIndex(q => q.first)); let to = -1;
-  if (d) { if (!was) to = front; else { const [x, y] = at < 0 ? [was.x, was.y] : mid(L[at]); let best = 1e9; L.forEach((q, i) => { if (i === at) return; const [a, b] = mid(q), on = (a - x) * d[0] + (b - y) * d[1], off = Math.abs((a - x) * d[1]) + Math.abs((b - y) * d[0]), c = on + off * 2.2; if (on > .05 && on > off * .35 && c < best) { best = c; to = i; } }); if (to < 0) to = at < 0 ? near(L, was) : at; } }
+  const here = at < 0 ? undefined : L[at].col, high = q => q.col === undefined ? mid(q) : [q.x + q.w / 2, q.y + Math.min(q.h, 1.4) / 2]; // columns of cards, however long, stand side by side
+  if (d && d[0] && here !== undefined) { to = L.findIndex(q => q.col === here + d[0]); if (to < 0) to = at; }
+  else if (d) { if (!was) to = front; else { const [x, y] = at < 0 ? [was.x, was.y] : high(L[at]); let best = 1e9; L.forEach((q, i) => { if (i === at || here !== undefined && q.col !== undefined) return; const [a, b] = high(q), on = (a - x) * d[0] + (b - y) * d[1], off = Math.abs((a - x) * d[1]) + Math.abs((b - y) * d[0]), c = on + off * 2.2; if (on > .05 && on > off * .35 && c < best) { best = c; to = i; } }); if (to < 0) to = at < 0 ? near(L, was) : at; } }
   else if (k === 'Tab' || low === 'e') to = at < 0 ? was ? near(L, was) : front : (at + 1) % n; else if (low === 'q') to = at < 0 ? n - 1 : (at + n - 1) % n;
   else if (v.nums && k >= '1' && k <= '9') { if (k > n) return false; to = k - 1; } else if (k !== 'Enter' && k !== ' ' || at < 0) return false; else if (held) return true;
   const q = L[to < 0 ? at : to], [x, y] = mid(q); if (to >= 0) { K = { G, id: q.id, x, y }; if (q.say) $('heard').textContent = q.say; } if (to < 0 || v.nums && k >= '1' && k <= '9') { if (q.go) q.go(); else if (v.tap) v.tap(x, y); }
@@ -1055,7 +1059,7 @@ document.onkeydown = e => {
   if (!G || G.rest) return; held = e.repeat; ZOG.shift = e.shiftKey; const k = e.key, like = LIKE[k.toLowerCase()], on = document.activeElement, button = on && on !== document.body && on.closest('button,a,summary');
   if (button && (k === 'Enter' || k === ' ' || k === 'Tab') || k === 'Tab' && e.shiftKey) return; // Tab goes from button to button as always. Only on the board itself a game can use it to pick the next piece, and Shift and Tab gets out of there
   if (!G.won && e.shiftKey && G.view.alt && (k === 'Enter' || k === ' ') && cursorKey('alt')) return e.preventDefault();
-  if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
+  if (!G.won && (typed(k) || like && typed(like) || !e.repeat && started(k)) || !e.repeat && freeKey(k)) e.preventDefault();
 };
 document.addEventListener('keyup', e => { const like = G && G.view && G.view.two ? '' : LIKE[(e.key || '').toLowerCase()]; /* two = one player on the arrows and one on W A S D */ if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); if (G && !G.won && G.view.up) G.view.up(e.key); }); // a game can also hear when a key is let go
 addEventListener('blur', () => { if (pressed.size) { pressed.clear(); steer(); } });

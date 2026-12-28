@@ -147,7 +147,7 @@ ZOG.add({
     /** Where a tapped card goes: packed away first, then anywhere it fits, an empty column, and last a loose spot. */
     const choose = (a, k) => { const s = G.s, L = [[a, HOME, 1]]; L.push(...range(8).filter(b => s.t[b].length).sort((x, y) => tail(p, s, y) - tail(p, s, x)).map(b => [a, b, k])); if (a >= CELL || k < s.t[a].length) L.push(...range(8).filter(b => !s.t[b].length).map(b => [a, b, k])); if (a < CELL && k === 1) L.push(...s.c.map((_, i) => [a, CELL + i, 1])); return L.find(m => (m[1] !== HOME || k === 1) && legal(p, s, m)); };
     pad.firstChild.onclick = () => G.commit(s => { for (let go = true; go;) { go = false; for (const a of [...range(8), ...range(p.cells).map(i => CELL + i)]) if (legal(p, s, [a, HOME, 1])) { apply(p, s, [a, HOME, 1]); go = true; } } });
-    const kb = ZOG.piles(G, {
+    const kb = ZOG.piles(G, { cols: 8,
       piles: () => {
         const s = G.s, L = layout(s), col = a => { const A = L.filter(q => q[3] === a), n = A.length, C = s.t[a].slice().reverse(); return { id: a, first: !a, max: n ? tail(p, s, a) : 0, say: `Column ${a + 1}: ${n ? C.map(say).join(', then ') : 'empty'}.`, box: k => n ? [x0(a), A[n - Math.min(k, n)][2], 1, A[n - 1][2] - A[n - Math.min(k, n)][2] + CH] : [x0(a), TOP, 1, CH] }; };
         return [...range(p.cells).map(i => ({ id: CELL + i, max: s.c[i] >= 0 ? 1 : 0, say: s.c[i] >= 0 ? `Loose spot ${i + 1}: ${say(s.c[i])}.` : `Loose spot ${i + 1}: free.`, box: () => [x0(i), 0, 1, CH] })), { id: HOME, max: 0, say: `Packed away: ${s.f.map((n, u) => `${n} ${SUITS[u]}`).join(', ')}.`, box: () => [homeX(0), 0, homeX(3) + 1 - homeX(0), CH] }, ...range(8).map(col)];

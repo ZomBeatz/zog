@@ -265,7 +265,7 @@ ZOG.add({
       if (s.c.some(C => !C.length) && (from === WASTE || s.c[from].length > R.length)) return say(`${called(c)} has no spot yet. You can ${keyed ? 'move it to' : 'tap'} an empty pile${keyed ? '' : ' for it'}.`, keyed ? -1 : from); say(`${called(c)} has nowhere to go yet.`); wiggle(R);
     };
     const heard = (s, i) => { const C = s.c[i]; return C.length ? `Pile ${i + 1}: ${and(C.slice(s.d[i]).reverse().map(called))}${s.d[i] ? `, and ${s.d[i]} face down` : ''}` : `Pile ${i + 1} is empty`; };
-    const cardKeys = ZOG.piles(G, {
+    const cardKeys = ZOG.piles(G, { cols: PILES,
       piles: () => { const s = G.s, holding = cardKeys.held, at = c => was.get(c) || [0, 0]; return [
         { id: DECK, max: 0, box: () => [KX, 0, CW, CH], say: `The deck, ${many(s.k.length, 'card')} left`, go: turnCard }, { id: WASTE, max: s.w.length ? 1 : 0, box: () => { const [x, y] = s.w.length ? [WX, WY + (Math.min(3, s.w.length) - 1) * FAN] : [WX, WY]; return [x, y, CW, CH]; }, say: s.w.length ? `Turned over: ${called(top(s.w))}` : 'No card is turned over' },
         ...s.r.map((t, j) => ({ id: SHELF + j, max: 0, box: () => [DX(j), DY(j), DW, DH], say: `Drawer ${j + 1}: ${t < 0 ? 'empty' : p.names[t]}`, ...(holding ? {} : { go: () => say(inside(s, t)) }) })),

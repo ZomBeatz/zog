@@ -4,12 +4,15 @@ var ZOG = (function () {
   const games = [];
   function rng(seed) {
     let a = seed >>> 0;
-    return function () {
+    const next = () => {
       a = (a + 0x6D2B79F5) | 0;
       let t = Math.imul(a ^ (a >>> 15), 1 | a);
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
+    next.at = () => Math.imul(a - seed, 0xDC58AA5D) >>> 0; // how many numbers it has given so far. The big number undoes the one above
+    next.to = k => { a = (seed + Math.imul(k, 0x6D2B79F5)) | 0; }; // go to that point right away
+    return next;
   }
   const int = (r, n) => Math.floor(r() * n);
   const pick = (r, a) => a[int(r, a.length)];
@@ -27,9 +30,13 @@ var ZOG = (function () {
     return h;
   }
   const turn = () => typeof MessageChannel === 'undefined' ? new Promise(f => setTimeout(f, 0)) : new Promise(f => { const m = new MessageChannel(); m.port1.onmessage = () => { m.port1.close(); f(); }; m.port2.postMessage(0); }); // a timer would wait a little longer each time
+  /** Where the search for a slow board ends: [how many random numbers to pass over, what the game itself wants to know]. The list is in ahead.js, and tools/ahead.js makes it. The days of the trials have a list of their own, day:where. */
+  function ahead(key, num) { const A = ZOG.ahead, trial = num >= 1e6, L = A && A[key + (trial ? '@' : '')]; if (!L || num < 1) return null; const day = num - 1e6 + ':', q = trial ? (L.split(' ').find(q => q.startsWith(day)) || '').slice(day.length) : L.split(' ', num)[num - 1]; return q ? q.split('.').map(n => parseInt(n, 36)) : null; }
   /** The same game, level and number give the same board on every device. later() says whether something more urgent is being made. */
   async function generate(g, level, num, later, skip, own) { // skip = how many random deals were passed over, own = what the player picked for these boards (see own in zog.js)
     const r = rng(seedFor(g, level, num) + (skip || 0) * 104729);
+    const known = skip || own ? null : ahead(g.id + '/' + level, num); // a slow board, of which it's known where the search ends. It comes out the same, only sooner
+    if (known) { r.to(known[0]); r.hop = known.slice(1); }
     let t = Date.now();
     // Hand control back regularly so the screen never freezes.
     const nap = ms => new Promise(f => setTimeout(f, ms));
@@ -83,7 +90,7 @@ var ZOG = (function () {
       glides(s) = [[thing, 'x', 'y'], ...] is everything that moves a little every tick, for screens that show more, or fewer, than sixty pictures a second. Call mark() before every tick and show(paint, clock) at the end, and they're drawn in between two ticks. A thing can carry a tag, [thing, 'x', { tag }], and isn't drawn in between when its tag changes. o.n = how many ticks have gone by since the last picture, for things that ease along. */
   function live(G, step, paused, glides) {
     const node = G.el.firstChild, o = { going: false, n: 0, begin() { if (o.going || G.won || !G.alive()) return false; last = 0; return o.going = true; } }, gaps = []; let last = 0, first = true, even = true, was = null;
-    const steady = gap => { gaps.push(gap); if (gaps.length > 25) gaps.shift(); if (gaps.length < 8) return gap; const m = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1], off = h => Math.abs(m * h / 1000 - 1), near = RATES.reduce((a, b) => off(b) < off(a) ? b : a), hz = off(near) < .04 ? near : 0, one = hz ? 1000 / hz : m, n = Math.round(gap / one); even = hz > 0 && 60 % hz === 0; return n > 0 && n < 7 && Math.abs(gap - n * one) < one * .3 ? n * one : gap; };
+    G.go = o; const steady = gap => { gaps.push(gap); if (gaps.length > 25) gaps.shift(); if (gaps.length < 8) return gap; const m = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1], off = h => Math.abs(m * h / 1000 - 1), near = RATES.reduce((a, b) => off(b) < off(a) ? b : a), hz = off(near) < .04 ? near : 0, one = hz ? 1000 / hz : m, n = Math.round(gap / one); even = hz > 0 && 60 % hz === 0; return n > 0 && n < 7 && Math.abs(gap - n * one) < one * .3 ? n * one : gap; };
     o.mark = () => { if (glides && !even) was = new Map(glides(G.s).map(e => [e[0], e.map(k => typeof k === 'object' ? k.tag : e[0][k])])); };
     o.show = (paint, clock) => {
       if (even || !was) return paint(); const u = Math.max(0, Math.min(1, clock * 60)), back = [];
@@ -133,8 +140,8 @@ var ZOG = (function () {
   }
   /** Card tables without a mouse: arrows go from pile to pile, Enter picks cards up and puts them down, and up and down take more or fewer of them.
      piles() lists { id, max, box(k), say, go }: how many cards can be picked up there, the frame [x, y, w, h] around the last k of them, and go() for a pile that does something else, like a deck.
-     put(a, b, k) moves them or says why it can't, best(a, k) does what a tap does, and name(a, k) says which cards they are. The game's status has to show G.say. */
-  function piles(G, { piles, put, best, name }) {
+     cols = how many piles are columns that stand side by side, with ids from 0. put(a, b, k) moves them or says why it can't, best(a, k) does what a tap does, and name(a, k) says which cards they are. The game's status has to show G.say. */
+  function piles(G, { piles, put, best, name, cols }) {
     let has = null, many = {}, n = 0; const heard = t => { document.getElementById('heard').textContent = t; }, fresh = () => { if (n !== G.hist.length) { n = G.hist.length; has = null; many = {}; } if (!G.say || !G.keys()) has = null; }, size = q => has ? has.a === q.id ? has.k : 1 : Math.max(1, Math.min(q.max, many[q.id] || q.max));
     const hold = () => { G.say = `You're holding ${name(has.a, has.k)}. Go to another pile and press Enter, or press Enter again for the best place.`; G.draw(); };
     const use = q => {
@@ -144,7 +151,7 @@ var ZOG = (function () {
     return {
       /** The cards that are picked up, as { a: which pile, k: how many }. */
       get held() { fresh(); return has; },
-      spots() { fresh(); return piles().map(q => { const [x, y, w, h] = q.box(size(q)); return { id: q.id, x, y, w, h, say: q.say, first: q.first, go: () => use(q) }; }); },
+      spots() { fresh(); return piles().map(q => { const [x, y, w, h] = q.box(size(q)); return { id: q.id, x, y, w, h, say: q.say, first: q.first, col: q.id < cols ? q.id : undefined, go: () => use(q) }; }); },
       key(k) {
         fresh(); if (k === 'Backspace' && has) { G.say = ''; G.draw(); return true; } const up = /^(ArrowUp|w)$/i.test(k); if (!up && !/^(ArrowDown|s)$/i.test(k) || !G.keys()) return false;
         const q = piles().find(q => q.id === G.at()); if (!q || q.go || q.max < 2 || has && has.a !== q.id) return false; const to = size(q) + (up ? 1 : -1); if (to < 1 || to > q.max) return false;
@@ -379,6 +386,6 @@ var ZOG = (function () {
       d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go('learn', i + 1); }); box.append(d);
     }
   });
-  return { columns, piles, lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { columns, piles, lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate, seedFor };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

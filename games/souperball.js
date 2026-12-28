@@ -271,10 +271,10 @@ const TIPS = ['Swipe across a string of sausages to snip it. Every bit of food r
 /** Board number num of a level. The kitchens of the tour are always the same, and every other one is set up here and now. */
 async function make(r, lv, breathe, num) {
   if (lv === TOUR_) { const n = near(num, 1, TOUR.length) - 1; return { ...open(TOUR[n]), box: Math.floor(n / 10), tip: n % 10 ? '' : TIPS[n / 10] }; }
-  const q = LV[lv], bag = ZOG.shuffle(r, q.L); let kept = null; for (let i = 0; i < 1200; i++) {
-    await breathe(); const [n, foods, use, wait] = bag[Math.floor(i / 20) % bag.length], p = grow(r, { pots: n, foods, use, open: wait }); if (!p || !check(p, q.need)) continue; const plain = !p.links.some((c, k) => !p.plan.some(m => m[1] === k)); if (q.few) { if (plain) continue; p.most = p.plan.length; } await breathe();
-    const l = luck(p, r, 100); if (q.few && fewer(p, r)) continue; const off = l < q.luck[0] ? 1 + q.luck[0] - l : l > q.luck[1] ? 1 + l - q.luck[1] : 0; if (off > 400 || kept && off >= kept.off) { if (kept && i > 90) break; continue; } await breathe(); const b = garnish(p, r, 60); if (!b) continue; delete b.share; delete b.idle; b.box = int(r, PLACES.length); if (q.sort) { if (b.foods.some(f => b.foods.filter(g => g[2] === f[2]).length > 4)) continue; plants(b, r); } if (!off) return b; kept = { ...b, off }; if (i > 90) break;
-  } if (kept) delete kept.off; return kept;
+  const q = LV[lv], bag = ZOG.shuffle(r, q.L.slice()), hop = r.hop; r.hop = null; let kept = null, way = null; for (let i = hop ? hop[0] : 0; i < 1200; i++) {
+    if (hop) { if (kept || i > hop[0]) break; r.to(hop[1]); } const from = [i, r.at()]; await breathe(); const [n, foods, use, wait] = bag[Math.floor(i / 20) % bag.length], p = grow(r, { pots: n, foods, use, open: wait }); if (!p || !hop && !check(p, q.need)) continue; const plain = !p.links.some((c, k) => !p.plan.some(m => m[1] === k)); if (q.few) { if (plain) continue; p.most = p.plan.length; } await breathe();
+    const l = hop ? hop[2] : luck(p, r, 100); if (hop) r.to(hop[3]); else if (q.few && fewer(p, r)) continue; from.push(l, r.at()); const off = l < q.luck[0] ? 1 + q.luck[0] - l : l > q.luck[1] ? 1 + l - q.luck[1] : 0; if (off > 400 || kept && off >= kept.off) { if (kept && i > 90) break; continue; } await breathe(); const b = garnish(p, r, 60); if (!b) continue; delete b.share; delete b.idle; b.box = int(r, PLACES.length); if (q.sort) { if (b.foods.some(f => b.foods.filter(g => g[2] === f[2]).length > 4)) continue; plants(b, r); } way = from; if (!off) { r.way = way; return b; } kept = { ...b, off }; if (i > 90) break;
+  } if (kept) delete kept.off; r.way = way; return kept; // way = which try it was, so that ahead.js can go right to it
 }
 /** Can it be done with fewer snips? */
 const fewer = (p, r) => { for (let i = 0; i < 80; i++) if (monkey(p, r, start(p), p.most - 1)) return true; return false; };

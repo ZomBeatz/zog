@@ -64,20 +64,21 @@ const first = p => ({ q: p.from.slice(), bits: 0 });
 /** Does every special square matter? Without the button (or the knife) there'd have to be no way, or a longer one. */
 function needed(p, v, way) { for (let i = 0; i < p.t.length; i++) if (p.t[i] >= PAT && p.t[i] < BRIDGE) { const z = { ...p, t: p.t.slice() }; z.t[i] = TILE; const w = solve(z, first(z)); if (w && steps(w) <= steps(way)) return false; } return true; }
 /** Takes a board that works and changes it square by square, keeping whatever makes the way longer and gives more to choose from. */
-async function hone(r, p, v, breathe) {
-  const rate = q => { const way = solve(q, first(q)); if (!way) return null; const n = steps(way); return { way, n, z: n > v.most ? -1 : n + forks(q, first(q), way) * .8 - q.t.filter(t => t === CRACKER).length * .12 }; }; let now = rate(p); if (!now || now.z < 0) return null;
+async function hone(r, p, v, breathe, hop) { // hop = which changes were kept, one bit for each, when that's already known
+  const rate = q => { const way = solve(q, first(q)); if (!way) return null; const n = steps(way); return { way, n, z: n > v.most ? -1 : n + forks(q, first(q), way) * .8 - q.t.filter(t => t === CRACKER).length * .12 }; }; let now = hop ? { z: 0 } : rate(p); if (!now || now.z < 0) return null; const kept = [];
   for (let i = 0; i < v.tune; i++) {
     if (i % 6 === 5) await breathe(); const t = p.t.slice(), k = int(r, t.length), x = k % p.w, y = k / p.w | 0; if (x === p.from[0] && y === p.from[1] || p.cut && (x === p.cut[0] && y === p.cut[1] || x === p.cut2[0] && y === p.cut2[1])) continue;
     if (t[k] === GONE) { if (!DIRS.some(([a, b]) => at(p, x + a, y + b))) continue; t[k] = TILE; } else if (t[k] === TILE) t[k] = v.cracker && r() < v.cracker + .15 ? CRACKER : GONE; else if (t[k] === CRACKER) t[k] = r() < .5 ? TILE : GONE; else if (t[k] !== KNIFE) { const j = int(r, t.length); if (t[j] !== TILE && t[j] !== GONE || j === p.from[1] * p.w + p.from[0]) continue; if (t[j] === GONE && !DIRS.some(([a, b]) => at(p, j % p.w + a, (j / p.w | 0) + b))) continue; t[j] = t[k]; t[k] = TILE; } else continue;
-    const q = { ...p, t }, z = rate(q); if (z && z.z >= now.z && !(v.knife && !z.way.includes(4))) { p = q; now = z; }
+    const q = { ...p, t }, z = hop ? hop[i >> 5] >>> (i & 31) & 1 && now : rate(q); if (z && (hop || z.z >= now.z && !(v.knife && !z.way.includes(4)))) { p = q; now = z; kept[i >> 5] = (kept[i >> 5] | 1 << (i & 31)) >>> 0; }
   }
   // whatever can't be reached, or doesn't help, goes
   const seen = new Set(), was = new Set([code(p, first(p))]); let edge = [first(p)]; while (edge.length) { const next = []; for (const a of edge) { for (const [x, y] of cells(a.q)) seen.add(y * p.w + x); for (let d = 0; d < 5; d++) { const e = d < 4 ? go(p, a, d) : swap(a), c = e && code(p, e); if (e && !was.has(c)) { was.add(c); next.push(e); } } } edge = next; if (was.size > 6e4) break; }
-  p.t = p.t.map((t, i) => seen.has(i) || t >= BRIDGE ? t : GONE); now = rate(p); return now && now.n >= v.least && now.n <= v.most && needed(p, v, now.way) && (!v.knife || now.way.includes(4)) ? { p, ...now } : null;
+  p.t = p.t.map((t, i) => seen.has(i) || t >= BRIDGE ? t : GONE); now = rate(p); return now && now.n >= v.least && now.n <= v.most && (hop || needed(p, v, now.way) && (!v.knife || now.way.includes(4))) ? { p, ...now, kept: Array.from({ length: (v.tune + 31) >> 5 }, (_, i) => kept[i] || 0) } : null;
 }
 async function make(r, lv, breathe, num) {
   const L0 = LV[lv], v = L0.like ? LV[L0.like] : num > 0 && num < 1e6 ? { ...L0, ...early(lv, num) } : L0; // the daily trials don't count up, so they stay as they were
-  let best = null; for (let i = 0; i < 300 && !best; i++) { if (i % 4 === 3) await breathe(); const p = floor(r, v), way = p && solve(p, first(p)); if (!way || steps(way) < v.least * .4 || v.knife && !way.includes(4)) continue; const q = await hone(r, p, v, breathe); if (q && !(v.few && q.p.t.filter(t => t === CRACKER).length < v.few) && !(v.pay && !q.p.t.some(t => t >= PAT && t < KNIFE))) best = Object.assign(q.p, { par: q.n }); }
+  let hop = r.hop; r.hop = null; if (hop) r.to(hop[0]); // right to the try that worked, see ahead.js
+  let best = null; for (let i = 0; i < 300 && !best; i++) { if (i % 4 === 3) await breathe(); const from = r.at(), p = floor(r, v), way = p && (hop || solve(p, first(p))); if (!way || !hop && (steps(way) < v.least * .4 || v.knife && !way.includes(4))) continue; const q = await hone(r, p, v, breathe, hop && hop.slice(1)); hop = null; if (q) r.way = [from, ...q.kept]; if (q && !(v.few && q.p.t.filter(t => t === CRACKER).length < v.few) && !(v.pay && !q.p.t.some(t => t >= PAT && t < KNIFE))) best = Object.assign(q.p, { par: q.n }); }
   if (!best) return null; if (L0.like) best.most = best.par + L0.over; let x0 = 99, y0 = 99, x1 = 0, y1 = 0; best.t.forEach((t, i) => { if (t) { x0 = Math.min(x0, i % v.w); x1 = Math.max(x1, i % v.w); y0 = Math.min(y0, i / v.w | 0); y1 = Math.max(y1, i / v.w | 0); } }); // cut off empty edges
   const w = x1 - x0 + 1, h = y1 - y0 + 1, t = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) t.push(best.t[(y + y0) * v.w + x + x0]); const mv = q => q && [q[0] - x0, q[1] - y0, ...q.slice(2)]; return { w, h, t, from: mv(best.from), cut: mv(best.cut), cut2: mv(best.cut2), par: best.par, most: best.most };
 }

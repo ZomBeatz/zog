@@ -156,7 +156,7 @@ ZOG.add({
     /** What a screen reader says about a column, like "Column 3: the 5 of spades, then the 10 of spades, and 4 face down". */
     const words = a => { const s = G.s, A = s.t[a].slice(s.d[a]).reverse(); return `Column ${a + 1}: ${A.length ? A.map(c => say(p, c)).join(', then ') : 'empty'}${s.d[a] ? `, and ${s.d[a]} face down` : ''}.`; };
     const send = (a, k) => { const m = choose(a, k); if (m) G.commit(s => { apply(p, s, m); }); else nope(G.s.t[a].slice(-k), 'There\'s no place for that yet.'); };
-    const kb = ZOG.piles(G, {
+    const kb = ZOG.piles(G, { cols: 10,
       piles: () => { const L = layout(G.s); return [...range(10).map(a => { const A = L.filter(q => q[4] === a), n = A.length; return { id: a, max: n ? tail(p, G.s, a) : 0, say: words(a), box: k => n ? [x0(a), A[n - Math.min(k, n)][2], 1, A[n - 1][2] - A[n - Math.min(k, n)][2] + TALL] : [x0(a), .03, 1, TALL] }; }), ...(G.s.st.length ? [{ id: DEAL, max: 0, say: `The deck, with ${ZOG.many(G.s.st.length / 10, 'more deal')}.`, go: () => deal(), box: () => [deckX(0), LOW, 1, TALL] }] : [])]; },
       put(a, b, k) { if (legal(p, G.s, [a, b, k])) G.commit(s => { apply(p, s, [a, b, k]); }); else { const A = G.s.t[a], c = A[A.length - k], r = rank(c); nope(A.slice(-k), r === 12 ? 'A king only goes in an empty column.' : `${say(p, c).replace('the', 'The')} only goes on a ${['', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'jack', 'queen', 'king'][r + 1] || 'card'}.`); } },
       best: send, name: (a, k) => { const A = G.s.t[a], c = say(p, A[A.length - k]); return k > 1 ? `${k} cards, from ${c} down to ${say(p, top(A))}` : c; }

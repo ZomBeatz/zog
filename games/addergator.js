@@ -28,7 +28,7 @@ function way(N, want, all, signs = '+-*/') {
 }
 function make(r, level, breathe, num, own) {
   const L = { ...LV[level === 'daily' ? 'amedium' : level === 'easy' && num >= 1e6 && num < 1020850 ? 'old' : level] }; if (own) { L.ops = own; L.only = true; if (own === '+-' && LOW[level]) L.want = LOW[level]; } const signs = L.only ? L.ops : undefined, // the daily trials that were already set stay as they were
-     N = shuffle(r, [...shuffle(r, BIG).slice(0, L.big), ...range(L.n - L.big).map(() => 1 + int(r, L.small))]); if (N.filter(v => v === 1).length > 1 || range(L.small + 1).some(v => N.filter(q => q === v).length > 2)) return null;
+     N = shuffle(r, [...shuffle(r, BIG.slice()).slice(0, L.big), ...range(L.n - L.big).map(() => 1 + int(r, L.small))]); if (N.filter(v => v === 1).length > 1 || range(L.small + 1).some(v => N.filter(q => q === v).length > 2)) return null;
   const V = brew(N, Math.min(L.n - 1, 5), signs), full = (1 << L.n) - 1, few = new Set(), ok = v => v >= L.want[0] && v <= L.want[1] && !N.includes(v); for (let g = 1; g <= full; g++) if (ZOG.bits(g) < L.least) for (const v of V[g].keys()) few.add(v);
   const uses = L.all || L.least === L.n ? L.n : L.least; let pool = []; if (uses < L.n) { for (let g = 1; g <= full; g++) if (ZOG.bits(g) === uses) for (const v of V[g].keys()) if (ok(v) && !few.has(v)) pool.push(v); }
   else for (let i = 0; i < 4000 && pool.length < 40; i++) { let a = 1 + int(r, full - 1), b = full ^ a; const A = [...V[a].keys()], B = [...V[b].keys()]; if (!A.length || !B.length) continue; const v = mix(pick(r, A), pick(r, L.ops), pick(r, B)); if (v === v && ok(v) && !few.has(v)) pool.push(v); }

@@ -278,8 +278,8 @@ const ROWS = {easy: [[1,1],[2,1],[3,1],[1,3],[4,1],[2,2],[5,1],[1,4],[2,3]], med
 /** How nice a level looks and plays */
 function worth(p, q) { const P = []; follow(p, p.plan, null, P); let a = W, b = 0, c = H, d = 0; for (const [x, y] of P) { if (x < a) a = x; if (x > b) b = x; if (y < c) c = y; if (y > d) d = y; } return p.calm * .1 + tidy(p) * 1.6 + Math.min(b - a, 7) * .14 + Math.min(d - c, 9) * .06 + Math.min(1.2, far(p.berries[0], p.berries[1]) * .2 + far(p.berries[1], p.berries[2]) * .2) - P.length / 1200; }
 async function fresh(r, lv, breathe, num) {
-  const rows = ROWS[lv], [c, j] = rows[(num - 1) % rows.length], q = { ...PLAN[c](j), wide: 2, calm: CALM[c] }; let best = null, n = 0;
-  for (let i = 0; i < 60000 && n < (i > 2500 ? 1 : 3); i++) { if (i % 40 === 0) await breathe(); const p = grow(r, q); if (!p) continue; await breathe(); const L = finish(r, p, q); if (!L) continue; n++; const v = worth(L, q); if (!best || v > best[0]) best = [v, L]; }
+  const rows = ROWS[lv], [c, j] = rows[(num - 1) % rows.length], q = { ...PLAN[c](j), wide: 2, calm: CALM[c] }, hop = r.hop; r.hop = null; let best = null, n = 0; if (hop) r.to(hop[0]);
+  for (let i = 0; i < (hop ? 1 : 60000) && n < (i > 2500 ? 1 : 3); i++) { if (i % 40 === 0) await breathe(); const from = r.at(), p = grow(r, q); if (!p) continue; await breathe(); const L = finish(r, p, q); if (!L) continue; n++; const v = worth(L, q); if (!best || v > best[0]) best = [v, L, from]; } r.way = best && [best[2]]; // which try it was, so that ahead.js can go right to it
   if (!best) return null; const p = best[1]; delete p.calm; delete p.win; p.all = false; return { ...p, box: c > 10 ? (num * 3 + j) % 10 : c - 1 };
 }
 

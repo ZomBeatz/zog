@@ -16,7 +16,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Tenants:** ten-ants check out in pairs that match or make ten, as long as nobody stands between them
 - **Sumflower:** a crossword of sums, where every row and column has to add up to the number on its sunflower, with a new garden every day
 - **Biggerbite:** fill the grid so that every gator opens wide for the bigger number
-- **Foldilocks:** cut a sheet of card into shapes that each fold up into a box, with a bear in every one and no scraps left over. There are eleven shapes that fold: find them all, or print them
+- **Foldilocks:** cut a sheet of card into shapes that each fold up into a box, with a bear in every one and no scraps left over. There are eleven shapes that fold: find them all, or print them. On the moving belt the squares keep coming, with a small memo of the shapes beside it, and seven short lessons show how folding works
 - **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute. It remembers the ones you find tricky
 - **Tumbledye:** roll a wooden block until all six sides are dyed. Pick the block up to look underneath
 - **Marshwalk:** join the huts with boardwalks
@@ -65,9 +65,9 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Hippocopter:** a hippo who dreams of flying. Down the muddy hill, off the ramp, and a little farther every day, with gear bought for melon slices
 - **Flingdom:** a sandcastle by the sea, and every crab on the beach wants to live there. Pick them up, fling them away, and build a better castle every night
 - **Slothquake:** the temple is falling down, and for once in its life a sloth has to hurry. Tilt your phone to change lanes, and swipe to turn, jump and slide on the way to a quiet hammock
-- **Shatterpillar:** a caterpillar rides a little cart through the biggest greenhouse in the world, tossing apples through the stained glass in its way. Hit the glass fruit for more apples, bring stacks of jars down from the bottom, and ring the bells that open the gates. Seven houses, an endless ride, one just for fun, and rides with only so many apples
+- **Shatterpillar:** a caterpillar rides a little cart through the biggest greenhouse in the world, tossing apples through the stained glass in its way. The caterpillar eats the glass fruit you hit, and grows until it's a butterfly whose wings blow everything out of the way. Bring stacks of jars down from the bottom, and ring the bells that open the gates. Seven houses, an endless ride, one just for fun, and rides with only so many apples
 - **Cabbage:** a taxi in a town where everybody is a vegetable, and everybody is late. Pick them up, drive like mad, and stop on the spot, or take the highway and change lanes through the traffic
-- **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or at yourself, and soak it first
+- **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or drink them yourself. A calm one leaves a pop tab, and tabs buy an umbrella, a towel or a good listen. Soak it first
 
 **Ten games like the ones the ads pretend to be:**
 
