@@ -85,13 +85,15 @@ function board(g, lv, num = numOf(g, lv)) {
   const skip = (rec(g).skip || {})[lv] || 0, m = [k, skip, own].join('+');
   return making[m] = making[m] || ZOG.generate(g, lv, num, () => rush && rush !== k, skip, own).then(p => { delete making[m]; if (((rec(g).skip || {})[lv] || 0) === skip && suits(g, lv, p)) { rec(g).boards[lv] = p; save(); } return p; });
 }
-async function warm(g) { for (const lv of shown(g)) if (!g.levels[lv].own || ZOG.list()) await board(g, lv); }
+async function warm(g) { for (const lv of shown(g)) { const own = g.levels[lv].own; if (!own || (own === 'kin' ? ZOG.kin() : ZOG.list())) await board(g, lv); } }
 
 /* ---------- Coins and hints. A hint costs coins, and finishing something without hints earns them. In the daily trials there's one hint per game, and coins can't buy another. ---------- */
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, PURSE = 30, SPOTLESS = 10;
 const coins = () => db.coins >= 0 ? Math.floor(db.coins) : PURSE, told = () => coins().toLocaleString('en-US'), sack = () => `<span class="sack">${told()}${COIN}</span>`;
 /** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. */
 const pays = (g, lv) => { const n = g.levels[lv].name; return g.levels[lv].track || /duo$|^d\d$/.test(lv) ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
+/** A game's own way to pay a coin, like Alphabroth's jar of extra words. */
+ZOG.pay = n => { db.coins = coins() + n; save(); };
 /** Put coins in the purse, and say so. */
 const earn = n => { if (!n) return ''; db.coins = coins() + n; return ` <span class="sack paid" role="img" aria-label="${ZOG.many(n, 'coin')} earned">+${n}${COIN}</span>`; };
 /** What's written down about the hints on a board: [its number, how many, the last one, where that was]. It's kept apart from the half-played board, so starting over doesn't wipe it. */
@@ -468,8 +470,8 @@ $('post').onclick = async () => {
 };
 $('tell').onclick = () => go({ mail: 1 }); addEventListener('online', () => deliver()); setTimeout(deliver, 4000);
 
-/* ---------- Your own word list: a teacher types this week's words, and Skyspell and Vaultword make puzzles from them. A link carries the whole list, so nothing is kept on a server. ---------- */
-const LISTED = ['skyspell', 'vaultword'], LONGEST = 15, MOST = 60;
+/* ---------- Your own word list: a teacher types this week's words, and Skyspell, Vaultword and Alphabroth make puzzles from them. Wordkin has lists of its own: groups of words that belong together. A link carries the whole list, so nothing is kept on a server. ---------- */
+const LISTED = ['skyspell', 'vaultword', 'alphabroth'], LONGEST = 15, MOST = 60;
 /** The list in use: { n: its name, w: [[word, meaning], ...], x: 1 when words may run in every direction }. */
 ZOG.list = () => Array.isArray(db.lists) && db.lists[0] || null;
 ZOG.listKey = () => { const L = ZOG.list(); return L ? 'w' + (sum(JSON.stringify([L.w, L.x || 0])) >>> 0).toString(36) : ''; };
@@ -486,26 +488,41 @@ function readList(text) {
     }
   } return { w, out };
 }
+/** Wordkin's groups: { n: the name, f: [[what they have in common, word, word, ...], ...] }. */
+ZOG.kin = () => Array.isArray(db.kin) && db.kin[0] || null;
+ZOG.kinKey = () => { const L = ZOG.kin(); return L ? 'k' + (sum(JSON.stringify(L.f)) >>> 0).toString(36) : ''; };
+/** Reads groups as they were typed: a name, a colon, and the words. Gives the groups that can be used, and what's wrong with the others. */
+function readKin(text) {
+  const f = [], out = [];
+  for (const line of String(text).split(/\n/)) {
+    if (!line.trim()) continue; const cut = line.search(/[:=]/), name = tame(cut < 0 ? '' : line.slice(0, cut), 28), had = new Set(); if (!name) { out.push(`${tame(line, 24)} (needs a name and a colon)`); continue; }
+    const words = line.slice(cut + 1).split(/[,;\t]/).map(t => tame(t, 14).toUpperCase()).filter(t => t && !had.has(t) && had.add(t) && !ZOG.words.rude(t.toLowerCase().replace(/[^a-z]/g, ''))); if (words.length < 4) out.push(`${name} (needs four words)`); else if (f.length < 24) f.push([name, ...words.slice(0, 16)]);
+  } return { f, out };
+}
+const kinText = L => L.f.map(([n, ...w]) => `${n}: ${w.join(', ').toLowerCase()}`).join('\n');
+function useKin(L) { db.kin = [L, ...(db.kin || []).filter(q => !(L.n && q.n === L.n) && JSON.stringify(q.f) !== JSON.stringify(L.f))].slice(0, 8); const R = rec(ZOG.get('wordkin')); delete R.num.own; delete R.boards.own; delete R.games.own; save(); }
 const listText = L => L.w.map(([t, m]) => m ? `${t}: ${m}` : t).join('\n');
 function useList(L) { const same = q => L.n && q.n === L.n || JSON.stringify(q.w) === JSON.stringify(L.w); db.lists = [L, ...(db.lists || []).filter(q => !same(q))].slice(0, 8); for (const id of LISTED) { const R = rec(ZOG.get(id)); delete R.num.own; delete R.boards.own; delete R.games.own; } save(); }
 const url64 = b => { let t = ''; for (const c of b) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 async function listLink(L, school) {
-  const raw = new TextEncoder().encode(JSON.stringify([L.n, L.x || 0, L.w.map(([t, m]) => m ? [t, m] : t)])), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw, home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/';
-  return `${home}${school ? '?school' : ''}#WORDS${small === raw ? 0 : 1}.${url64(small)}`;
+  const raw = new TextEncoder().encode(JSON.stringify(L.f ? [L.n, L.f] : [L.n, L.x || 0, L.w.map(([t, m]) => m ? [t, m] : t)])), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw, home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/';
+  return `${home}${school ? '?school' : ''}#${L.f ? 'KIN' : 'WORDS'}${small === raw ? 0 : 1}.${url64(small)}`;
 }
-const LISTLINK = /#WORDS([01])\.([\w-]+)/;
+const LISTLINK = /#(WORDS|KIN)([01])\.([\w-]+)/;
 /** The list in a link, or null when it's broken. Everything in it is checked as if it had been typed. */
 async function openLink(t) {
   try {
-    const [, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), [n, x, W] = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small));
+    const [, what, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), [n, x, W] = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small)); if (what === 'KIN') { const { f } = readKin(x.map(([a, ...w]) => `${a}: ${w.join(',')}`).join('\n')); return f.length > 3 ? { n: tame(n, 40), f } : null; }
     const { w } = readList(W.map(q => Array.isArray(q) ? `${q[0]}: ${q[1]}` : q).join('\n')); return w.length ? { n: tame(n, 40), w, ...(x ? { x: 1 } : {}) } : null;
   } catch (e) { return null; }
 }
+const PLACES = { list: ['Your word list', 'Spelling, week 12', 'The words, one on each line', 'lagoon\nanchor\nurchin: a spiny sea animal', 'After a word you can put a colon and what it means. ZOG knows about 3,500 words by itself.'], kin: ['Your families', 'Science, unit 3', 'The families, one on each line', 'Planets: Mars, Venus, Saturn, Neptune\nMetals: iron, copper, tin, gold', 'First what they have in common, then a colon and at least four words. You need four families or more. With more than that, every puzzle picks a different four.'] };
 function listPage(id) {
+  const kin = id === 'wordkin', P = PLACES[kin ? 'kin' : 'list']; $('list').querySelector('h2').textContent = P[0]; $('listname').placeholder = P[1]; $('listtext').placeholder = P[3]; $('listtext').previousSibling.textContent = P[2]; $('listhow').textContent = P[4]; if (kin) return kinPage();
   const L = ZOG.list(), now = $('listnow'), can = L && L.w.some(([t]) => t.length < 11); $('listsaid').textContent = ''; $('listedit').open = !L; $('listname').value = L ? L.n : ''; $('listtext').value = L ? listText(L) : '';
-  const games = [['skyspell', 'Find them in Skyspell', !!L], ['vaultword', 'Crack them in Vaultword', can]].sort((a, b) => (b[0] === id) - (a[0] === id));
-  now.innerHTML = L ? `<h1>${L.n || 'Your words'}</h1><p>${ZOG.many(L.w.length, 'word')}. Every puzzle is made from this list.</p>${games.map(([k, t, ok], i) => `<button class="${i ? 'key' : 'go'}" data-g="${k}" ${ok ? '' : 'disabled'}>${t}</button>`).join('')}${can ? '' : '<p>Vaultword takes words of up to 10 letters.</p>'}<label><input type="checkbox" id="listx" ${L.x ? 'checked' : ''}>Harder word search: words run in every direction</label>
-    <h2>Share it</h2><p>The link holds the whole list. Whoever opens it gets these words, with no account and nothing to install.</p><label><input type="checkbox" id="listschool">Open it in school mode</label><button class="key" id="listlink">Copy the link</button><p id="listlinked" role="status"></p>` : '<p>Type in this week\'s spelling or science words. Skyspell hides them in a word search, and Vaultword locks them in the safe. You can share the list as a link too.</p>';
+  const games = [['skyspell', 'Find them in Skyspell', !!L], ['vaultword', 'Crack them in Vaultword', can], ['alphabroth', 'Serve them in Alphabroth', can]].sort((a, b) => (b[0] === id) - (a[0] === id));
+  now.innerHTML = L ? `<h1>${L.n || 'Your words'}</h1><p>${ZOG.many(L.w.length, 'word')}. Every puzzle is made from this list.</p>${games.map(([k, t, ok], i) => `<button class="${i ? 'key' : 'go'}" data-g="${k}" ${ok ? '' : 'disabled'}>${t}</button>`).join('')}${can ? '' : '<p>Vaultword and Alphabroth take words of up to 10 letters.</p>'}<label><input type="checkbox" id="listx" ${L.x ? 'checked' : ''}>Harder word search: words run in every direction</label>
+    <h2>Share it</h2><p>The link holds the whole list. Whoever opens it gets these words, with no account and nothing to install.</p><label><input type="checkbox" id="listschool">Open it in school mode</label><button class="key" id="listlink">Copy the link</button><p id="listlinked" role="status"></p>` : '<p>Type in this week\'s spelling or science words. Skyspell hides them in a word search, Vaultword locks them in the safe, and Alphabroth stirs them into the soup. You can share the list as a link too.</p>';
   if (L) {
     now.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { history.pushState({ id: b.dataset.g }, ''); go({ id: b.dataset.g, lv: 'own' }); }; }); $('listx').onchange = e => { if (e.target.checked) L.x = 1; else delete L.x; save(); };
     $('listlink').onclick = async () => { const t = await listLink(L, $('listschool').checked), ok = await copied(t); $('listlinked').textContent = ok ? 'Copied! Paste it in a message or on your class page.' : t; };
@@ -516,8 +533,19 @@ function listPage(id) {
     const was = ZOG.list(); useList(link || { n: tame($('listname').value, 40), w, ...(was && was.x ? { x: 1 } : {}) }); listPage(id); $('listedit').open = !!said; $('listsaid').textContent = said ? `Saved ${ZOG.many(w.length, 'word')}.${said}` : ''; if (!said) scrollTo(0, 0);
   };
 }
+/** The same page for Wordkin's families. */
+function kinPage() {
+  const L = ZOG.kin(), now = $('listnow'); $('listsaid').textContent = ''; $('listedit').open = !L; $('listname').value = L ? L.n : ''; $('listtext').value = L ? kinText(L) : '';
+  now.innerHTML = L ? `<h1>${L.n || 'Your families'}</h1><p>${L.f.map(q => q[0]).join(', ')}.</p><button class="go" id="kinplay">Play</button><h2>Share it</h2><p>The link holds everything. Whoever opens it gets these families, with no account and nothing to install.</p><label><input type="checkbox" id="listschool">Open it in school mode</label><button class="key" id="listlink">Copy the link</button><p id="listlinked" role="status"></p>` : '<p>Type in groups of words that belong together, and Wordkin mixes them up for somebody else to sort out. You can share them as a link too.</p>';
+  if (L) { $('kinplay').onclick = () => { history.pushState({ id: 'wordkin' }, ''); go({ id: 'wordkin', lv: 'own' }); }; $('listlink').onclick = async () => { const t = await listLink(L, $('listschool').checked), ok = await copied(t); $('listlinked').textContent = ok ? 'Copied! Paste it in a message or on your class page.' : t; }; }
+  const old = (db.kin || []).slice(1); $('listold').innerHTML = old.length ? `<h2>Earlier ones</h2>${old.map((q, i) => `<button class="text" data-i="${i + 1}">${q.n || q.f.slice(0, 3).map(w => w[0]).join(', ')}</button>`).join('')}` : ''; $('listold').querySelectorAll('button').forEach(b => { b.onclick = () => { useKin(db.kin[+b.dataset.i]); kinPage(); scrollTo(0, 0); }; });
+  $('listsave').onclick = async () => {
+    const t = $('listtext').value, link = LISTLINK.test(t) && await openLink(t), { f, out } = link && link.f ? { f: link.f, out: [] } : readKin(t), said = out.length ? ` Left out: ${out.slice(0, 5).join(', ')}.` : ''; if (f.length < 4) { $('listsaid').textContent = `That's ${ZOG.many(f.length, 'family')} so far, and it takes at least four.${said}`; return; }
+    useKin(link && link.f ? link : { n: tame($('listname').value, 40), f }); kinPage(); $('listedit').open = !!said; $('listsaid').textContent = said ? `Saved ${ZOG.many(f.length, 'family')}.${said}` : ''; if (!said) scrollTo(0, 0);
+  };
+}
 /** A list that came along in the link. */
-async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L) { useList(L); go({ list: 1 }); } else { const n = $('toast'); n.textContent = 'That word list link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
+async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L) { if (L.f) useKin(L); else useList(L); go({ list: 1, ...(L.f ? { id: 'wordkin' } : {}) }); } else { const n = $('toast'); n.textContent = 'That word list link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
 addEventListener('hashchange', takeList);
 
 /* ---------- On paper: a clean page with just the puzzle ---------- */
@@ -682,7 +710,7 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
+  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · ${L.own === 'kin' ? 'Your families' : 'Your words'}` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, pair: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
