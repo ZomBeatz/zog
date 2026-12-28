@@ -1,7 +1,7 @@
 /* Honkout: get the ice cream van out of a jammed beach car park. Cars only roll forward and back. */
 {
 const { int, range, HUES, guide, brag } = ZOG;
-const N = 6, ROW = 2, LV = { easy: { cars: [6, 8], best: [4, 9] }, medium: { cars: [8, 11], best: [9, 14] }, hard: { cars: [10, 12], best: [15, 21] }, expert: { cars: [11, 13], best: [22, 70] } };
+const N = 6, ROW = 2, LV = { easy: { cars: [6, 8], best: [4, 9] }, medium: { cars: [8, 11], best: [10, 14] }, hard: { cars: [10, 12], best: [15, 21] }, expert: { cars: [11, 13], best: [22, 70] } };
 /* A car is [upright, lane, length]. Its place along the lane is what changes. Car 0 is the van, lying in ROW and leaving on the right. */
 const grid = (C, o) => { const g = new Int8Array(N * N).fill(-1); C.forEach(([v, l, n], i) => { for (let k = 0; k < n; k++) g[v ? (o[i] + k) * N + l : l * N + o[i] + k] = i; }); return g; };
 /** How far car i can roll back and forward from here. */

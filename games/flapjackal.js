@@ -100,7 +100,8 @@ ZOG.add({
   keys: 'Space flaps.',
   rules: ['Tap the sky or the <b>Fly</b> button to flap your ears. Every tap gives you a hop, and in between you fall.', 'Fly through the gaps between the stacks. Touch a stack or the ground and that\'s it. The top of the sky is safe.', 'In the harder levels some stacks slide up and down.', '<b>Kettles</b> blow steam that carries you up, without a single flap.', 'In the levels with a set number of flaps, let yourself drop as far as you dare before the next one, and let the steam help.', 'Fell? Tap the sky or the button to try the same flight again.'],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, best: v.endless ? n => n ? `best: ${many(n, 'stack')}` : '' : undefined }])), make, start, won, lost, view, rev: 1,
-  clock: (p, s) => p.endless ? String(s.i) : `${s.i}/${p.L.length}`, extra: (p, s) => p.endless ? `You got past ${many(s.i, 'stack')}.` : p.most ? `Breakfast! ${s.n < p.most ? `And ${many(p.most - s.n, 'flap')} to spare.` : 'With your very last flap!'}` : `Breakfast! ${many(p.L.length, 'stack')} in ${many(s.n, 'flap')}.`,
+  clock: () => '', // the sky shows it already
+  extra: (p, s) => p.endless ? `You got past ${many(s.i, 'stack')}.` : p.most ? `Breakfast! ${s.n < p.most ? `And ${many(p.most - s.n, 'flap')} to spare.` : 'With your very last flap!'}` : `Breakfast! ${many(p.L.length, 'stack')} in ${many(s.n, 'flap')}.`,
   status: (p, s) => s.over ? 'Splat! Right into the syrup.' : s.done ? 'Breakfast is served!' : !s.t ? 'Tap to flap.' : p.most ? `${many(Math.max(0, p.most - s.n), 'flap')} left.` : p.endless ? 'Keep flapping!' : `${many(p.L.length - s.i, 'stack')} to go.`
 });
 ZOG.get('flapjackal').parts = { LV, make, tick, flap, stacks, middle, hits, glide, fewest, start, won, lost, pace, H, FLOOR, ME, WIDE, FLAP, FALL };

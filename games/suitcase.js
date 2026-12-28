@@ -89,9 +89,10 @@ const PIP = [
 ], DARK = ['#24407a', '#b3243f'];
 const pip = (k, u, col, x, y, z) => { k.save(); k.translate(x, y); k.scale(z, z); k.fillStyle = col; k.fill(ZOG.path(PIP[u])); k.restore(); };
 const box = (k, x, y, w, h, r, col, line, t) => { k.beginPath(); k.roundRect(x, y, w, h, r); if (col) { k.fillStyle = col; k.fill(); } if (line) { k.strokeStyle = line; k.lineWidth = t; k.stroke(); } };
-const CARD = [0, 0, 1, 1.4], letter = (k, t, x, y, z, col, most) => { k.save(); k.translate(x, y); k.scale(z / 100, z / 100); k.font = '800 100px Roboto,system-ui,sans-serif'; k.fillStyle = col; k.fillText(t, 0, 0, most * 100 / z); k.restore(); };
-const face = (c, id, x, y, z = 1) => { const u = suitOf(id), r = rank(id), col = DARK[warm(u)]; ZOG.sprite(c, `scf${u}-${r}`, CARD, x, y, z, k => {
-  box(k, .015, .015, .97, 1.37, .1, '#fff8e8', '#4a2a14', .03); letter(k, RANKS[r], .08, .385, .4, col, .46); pip(k, u, col, .76, .245, .37);
+const letter = (k, t, x, y, z, col, most) => { k.save(); k.translate(x, y); k.scale(z / 100, z / 100); k.font = '800 100px Roboto,system-ui,sans-serif'; k.fillStyle = col; k.fillText(t, 0, 0, most * 100 / z); k.restore(); };
+/** A card, h high. With room to spare on the table the cards are taller, and the numbers in their corners bigger. */
+const face = (c, id, x, y, h) => { const u = suitOf(id), r = rank(id), col = DARK[warm(u)], big = h > 1.5; ZOG.sprite(c, `scf${u}-${r}-${h}`, [0, 0, 1, h], x, y, 1, k => {
+  box(k, .015, .015, .97, h - .03, .1, '#fff8e8', '#4a2a14', .03); if (big) { letter(k, RANKS[r], .07, .45, .5, col, .46); pip(k, u, col, .775, .275, .4); } else { letter(k, RANKS[r], .08, .385, .4, col, .46); pip(k, u, col, .76, .245, .37); } k.translate(0, (h - 1.4) * 1.34);
   if (r > 9) { box(k, .17, .5, .66, .76, .07, col); k.fillStyle = '#fff8e8'; k.beginPath(); if (r === 10) { k.roundRect(.37, .72, .26, .26, .05); k.rect(.33, .92, .34, .06); k.roundRect(.27, .99, .46, .1, .03); k.fill(); k.fillStyle = col; k.fillRect(.37, .86, .26, .045); k.fillStyle = '#fff8e8'; k.fillRect(.27, 1.12, .46, .035); } else if (r === 11) { k.ellipse(.5, .93, .27, .1, 0, 0, 7); k.fill(); k.beginPath(); k.arc(.5, .84, .15, Math.PI, 0); k.lineTo(.65, .93); k.lineTo(.35, .93); k.fill(); k.fillStyle = col; k.fillRect(.35, .85, .3, .045); k.beginPath(); k.arc(.66, .84, .055, 0, 7); k.fill(); } else { k.moveTo(.25, 1.08); k.lineTo(.22, .72); k.lineTo(.37, .86); k.lineTo(.5, .63); k.lineTo(.63, .86); k.lineTo(.78, .72); k.lineTo(.75, 1.08); k.closePath(); k.fill(); k.fillStyle = col; k.fillRect(.27, .98, .46, .04); } } else pip(k, u, col, .5, .88, .74); }); };
 
 ZOG.add({
@@ -99,36 +100,36 @@ ZOG.add({
   goal: 'FreeCell for the road. Every card is face up. Pack each suit away, from ace to king.',
   theme: { bg: '#4a2a1a', rise: '#6b4028', line: '#a3703f', text: '#fdf0dc', dim: '#e2c19c', hot: '#ffc24a', ink: '#3a2010' },
   art: `<rect width="120" height="90" fill="#1f7f86"/><path d="M45 28v-7q0-5 5-5h20q5 0 5 5v7" fill="none" stroke="#6b3a1c" stroke-width="5"/><rect x="12" y="26" width="96" height="70" rx="9" fill="#c98a45"/><path d="M12 42h96v4H12z" fill="#8f5527"/><path d="M26 26h9v64h-9zM85 26h9v64h-9z" fill="#8f5527"/><path d="M24 38h13v12H24zM83 38h13v12H83z" fill="#ffd98a"/><g transform="rotate(-8 54 58)"><rect x="41" y="41" width="22" height="31" rx="3" fill="#fff8e8"/><path transform="translate(52 57) scale(18)" d="${PIP[1]}" fill="#d0541b"/></g><circle cx="73" cy="58" r="8.5" fill="#fff8e8"/><path transform="translate(73 58) scale(13)" d="${PIP[0]}" fill="#24407a"/>`,
-  rules: ['Every card is face up. Stack them downward in alternating colors: blue on red, red on blue.', 'The loose spots in the top left hold <b>one card each</b>. The more spots are free, the more cards you can move at once.', 'Pack each suit away in the top right, from ace up to king.', 'Tap a card to send it to the best spot, or drag it where you want it. Every deal can be won.'],
+  rules: ['Every card is face up. Stack them downward in alternating colors: blue on red, red on blue. <b>Suns and balloons are red, anchors and palms are blue.</b>', 'The loose spots in the top left hold <b>one card each</b>. The more spots are free, the more cards you can move at once.', 'Pack each suit away in the top right, from ace up to king.', 'Tap a card to send it to the best spot, or drag it where you want it. Every deal can be won.'],
   options: [{ key: 'auto', label: 'Pack away cards you can\'t need any more', def: true }],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off }])), make, start, won: done,
-  status: (p, s, G) => G && G.say || (n => n ? `${n} of 52 cards packed.` : 'Tap a card to move it, or drag it.')(s.f.reduce((a, b) => a + b)),
+  status: (p, s, G) => G && G.say || (n => n ? `${n} of 52 cards packed.` : G && G.hist.length ? 'Tap a card to move it, or drag it.' : 'Suns and balloons are red, anchors and palms are blue. Stack red on blue, and blue on red.')(s.f.reduce((a, b) => a + b)),
   hint(p, s) {
     const m = next(p, s); if (!m) return { text: 'I can\'t find a way to win from here. Undo a few moves and try another way.', lost: true }; const [a, b, n] = m;
     const c = a >= CELL ? s.c[a - CELL] : s.t[a][s.t[a].length - n]; return { m, label: 'Move it', act: s => { apply(p, s, m); }, text: b === HOME ? `Pack away ${say(c)}.` : b >= CELL ? `Put ${say(c)} on a loose spot.` : s.t[b].length ? `Move ${say(c)} onto ${say(top(s.t[b]))}.` : `Move ${say(c)} to the empty column.` };
   },
   room: true,
   view(G) {
-    const { p, pad } = G, X = 1.07, W = 8 * X + .05, H = ZOG.filled(G, W, 8.4, 14.4, 10.9), SPREAD = Math.max(.47, Math.min(.6, H * .044)), TOP = 1.72, x0 = i => .06 + i * X, now = () => performance.now();
+    const { p, pad } = G, X = (G.tall || 1) > 1.25 ? 1.045 : 1.07, W = 8 * X + .05, H = ZOG.filled(G, W, 8.4, 14.4, 10.9), CH = H < 11.4 ? 1.4 : +Math.min(1.64, 1.4 + (H - 10.9) * .16).toFixed(2), SPREAD = Math.max(.47, Math.min(.84, H * (H < 11.4 ? .044 : .064))), TOP = CH + .32, x0 = i => (X < 1.05 ? .045 : .06) + i * X, now = () => performance.now();
     let held = null, spots = new Map(), glide = [], raf = 0, last = '', shaky = null; pad.innerHTML = '<button class="key on">Pack the rest</button>'; pad.style.display = 'none';
     const homeX = i => x0(4 + i), auto = s => { if (G.opt('auto')) tidy(p, s); };
     /** Where every card sits: [card, x, y, place, how many cards from here down]. */
     const layout = s => {
       const out = []; s.c.forEach((c, i) => { if (c >= 0) out.push([c, x0(i), 0, CELL + i, 1]); });
       s.f.forEach((v, u) => { for (let r = 0; r < v; r++) out.push([u * 13 + r, homeX(u), 0, HOME + u, 0]); });
-      s.t.forEach((A, a) => { const gap = Math.min(SPREAD, (H - TOP - 1.45) / Math.max(1, A.length - 1)); A.forEach((c, i) => out.push([c, x0(a), TOP + i * gap, a, A.length - i])); }); return out;
+      s.t.forEach((A, a) => { const gap = Math.min(SPREAD, (H - TOP - CH - .05) / Math.max(1, A.length - 1)); A.forEach((c, i) => out.push([c, x0(a), TOP + i * gap, a, A.length - i])); }); return out;
     };
-    const back = ZOG.layer(W, H, c => { const slot = (x, y, u) => { box(c, x + .02, y + .02, .96, 1.36, .1, '#3a1f12', '#8a5a34', .035); c.setLineDash([.09, .07]); box(c, x + .1, y + .1, .8, 1.2, .06, null, '#6b4028', .025); c.setLineDash([]); if (u !== undefined) pip(c, u, '#7d5030', x + .5, y + .7, .62); }; for (let i = 0; i < 8; i++) slot(x0(i), TOP); for (let i = 0; i < p.cells; i++) slot(x0(i), 0); for (let u = 0; u < 4; u++) slot(homeX(u), 0, u); });
+    const back = ZOG.layer(W, H, c => { const slot = (x, y, u) => { box(c, x + .02, y + .02, .96, CH - .04, .1, '#3a1f12', '#8a5a34', .035); c.setLineDash([.09, .07]); box(c, x + .1, y + .1, .8, CH - .2, .06, null, '#6b4028', .025); c.setLineDash([]); if (u !== undefined) pip(c, u, '#7d5030', x + .5, y + CH / 2, .62); }; for (let i = 0; i < 8; i++) slot(x0(i), TOP); for (let i = 0; i < p.cells; i++) slot(x0(i), 0); for (let u = 0; u < 4; u++) slot(homeX(u), 0, u); });
     const ring = (c, x, y, h, col) => box(c, x - .02, y - .02, 1.04, h + .04, .12, null, col, .1);
     const paint = ZOG.sketch(G, W, H, c => {
-      const s = G.s, t = now(), L = layout(s), late = []; c.clearRect(0, 0, W, H); back(c); const put = (q, x, y) => face(c, q[0], x, y);
+      const s = G.s, t = now(), L = layout(s), late = []; c.clearRect(0, 0, W, H); back(c); const put = (q, x, y) => face(c, q[0], x, y, CH);
       for (const q of L) { const g = glide.length && glide.find(g => g.c === q[0]), h = held && held.cards.includes(q[0]); if (h) { late.push([q, q[1] + held.dx, q[2] + held.dy]); continue; } if (g && t < g.t + g.ms) { const u = Math.max(0, (t - g.t) / g.ms), e = 1 - (1 - u) ** 3; late.push([q, g.x + (q[1] - g.x) * e, g.y + (q[2] - g.y) * e]); continue; } const j = shaky && shaky.cards.includes(q[0]) ? Math.sin((t - shaky.t) / 22) * .06 : 0; put(q, q[1] + j, q[2]); }
-      const m = G.hint && G.hint.m; if (m) { const [a, b, k] = m, from = L.filter(q => q[3] === a), one = from[from.length - (a < CELL ? k : 1)]; ring(c, one[1], one[2], from[from.length - 1][2] - one[2] + 1.4, '#ffc24a'); const e = L.filter(q => q[3] === b).pop(); if (b === HOME) ring(c, homeX(suitOf(one[0])), 0, 1.4, '#fff'); else if (b >= CELL) ring(c, x0(b - CELL), 0, 1.4, '#fff'); else ring(c, x0(b), e ? e[2] : TOP, 1.4, '#fff'); }
+      const m = G.hint && G.hint.m; if (m) { const [a, b, k] = m, from = L.filter(q => q[3] === a), one = from[from.length - (a < CELL ? k : 1)]; ring(c, one[1], one[2], from[from.length - 1][2] - one[2] + CH, '#ffc24a'); const e = L.filter(q => q[3] === b).pop(); if (b === HOME) ring(c, homeX(suitOf(one[0])), 0, CH, '#fff'); else if (b >= CELL) ring(c, x0(b - CELL), 0, CH, '#fff'); else ring(c, x0(b), e ? e[2] : TOP, CH, '#fff'); }
       for (const [q, x, y] of late) put(q, x, y);
     });
     G.el.firstChild.style.borderRadius = 0; const run = () => { cancelAnimationFrame(raf); const step = () => { const t = now(); glide = glide.filter(g => t < g.t + g.ms); if (shaky && t > shaky.t + 260) shaky = null; paint(); if (G.alive() && (glide.length || shaky)) raf = requestAnimationFrame(step); }; step(); };
     const note = t => { G.say = t; const el = document.getElementById('note'); if (el && !el.querySelector('button')) el.textContent = t; }, nope = (cards, t) => { if (!ZOG.still()) shaky = { cards, t: now() }; G.hint = null; if (t) { G.draw(); G.say = t; note(t); } run(); };
-    const hit = (x, y) => { let r = null; for (const q of layout(G.s)) if (x >= q[1] && x <= q[1] + 1 && y >= q[2] && y <= q[2] + 1.4) r = q; return r; };
+    const hit = (x, y) => { let r = null; for (const q of layout(G.s)) if (x >= q[1] && x <= q[1] + 1 && y >= q[2] && y <= q[2] + CH) r = q; return r; };
     const cardsAt = q => q[3] < CELL ? G.s.t[q[3]].slice(-q[4]) : [q[0]], go = m => G.commit(s => { apply(p, s, m); auto(s); });
     /** Where a tapped card goes: packed away first, then anywhere it fits, an empty column, and last a loose spot. */
     const choose = (a, k) => { const s = G.s, L = [[a, HOME, 1]]; L.push(...range(8).filter(b => s.t[b].length).sort((x, y) => tail(p, s, y) - tail(p, s, x)).map(b => [a, b, k])); if (a >= CELL || k < s.t[a].length) L.push(...range(8).filter(b => !s.t[b].length).map(b => [a, b, k])); if (a < CELL && k === 1) L.push(...s.c.map((_, i) => [a, CELL + i, 1])); return L.find(m => (m[1] !== HOME || k === 1) && legal(p, s, m)); };

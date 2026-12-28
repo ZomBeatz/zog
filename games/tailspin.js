@@ -7,15 +7,15 @@ const { shuffle, range, int, pick, many } = ZOG;
    wits = how often somebody without a plan gets everyone home in time.
    Some cheeses aren't cubes: n is then a list of [wide, high, deep] to pick from. signs = arrows painted on the cheese that turn whoever steps on them, naps = how many mice are asleep until enough others are home, look = which kind of cheese. */
 const LV = {
-  easy: { name: 'Easy', info: 'a small cheese, and the cat is out', n: 3, long: [2, 5], turn: .35, knot: 0, mice: 13, share: [.5, .7] },
-  medium: { name: 'Medium', info: 'longer tails, and 5 bumps wake the cat', n: 4, long: [2, 8], turn: .4, bumps: 5, knot: 1, mice: 18, share: [.36, .48] },
-  hard: { name: 'Hard', info: 'a big cheese, and 3 bumps wake the cat', n: 5, long: [2, 11], turn: .45, bumps: 3, knot: 3, mice: 25, share: [0, .3] },
-  expert: { name: 'Expert', info: 'they run around one corner before they jump', n: 5, long: [2, 9], turn: .5, round: 1, bumps: 3, knot: 3, room: .4, mice: 19, share: [0, .24] },
-  master: { name: 'Master', info: 'the biggest cheese, and a single bump wakes the cat', n: 6, long: [2, 10], turn: .5, round: 1, bumps: 1, knot: 3, room: .5, mice: 26, share: [0, .22] },
-  legend: { name: 'Legend', info: 'a huge brick, arrows, sleepyheads, and a single bump wakes the cat', n: [[6, 5, 7], [7, 5, 6], [5, 7, 6]], long: [2, 10], turn: .5, round: 1, bumps: 1, knot: 3, room: .5, signs: 12, naps: 5, mice: 26, share: [0, .2], look: 4 },
-  shape1: { name: 'Medium', info: 'a slab or a tower, and 5 bumps wake the cat', head: 'Slabs, towers and bricks', n: [[5, 2, 5], [3, 5, 3], [5, 3, 3]], long: [2, 8], turn: .4, bumps: 5, knot: 1, mice: 15, share: [.34, .5], look: 1 },
-  shape2: { name: 'Hard', info: 'bigger ones, and 3 bumps wake the cat', n: [[6, 3, 6], [4, 7, 4], [7, 4, 4]], long: [2, 10], turn: .45, bumps: 3, knot: 3, mice: 24, share: [0, .3], look: 1 },
-  shape3: { name: 'Expert', info: 'they run around one corner before they jump', n: [[7, 3, 6], [4, 7, 5], [7, 4, 5]], long: [2, 9], turn: .5, round: 1, bumps: 2, knot: 3, room: .4, mice: 21, share: [0, .23], look: 1 },
+  easy: { name: 'Easy', info: 'A small cheese, and the cat is out', n: 3, long: [2, 5], turn: .35, knot: 0, mice: 13, share: [.5, .7] },
+  medium: { name: 'Medium', info: 'Longer tails, and 5 bumps wake the cat', n: 4, long: [2, 8], turn: .4, bumps: 5, knot: 1, mice: 18, share: [.36, .48] },
+  hard: { name: 'Hard', info: 'A big cheese, and 3 bumps wake the cat', n: 5, long: [2, 11], turn: .45, bumps: 3, knot: 3, mice: 25, share: [0, .3] },
+  expert: { name: 'Expert', info: 'They run around one corner before they jump', n: 5, long: [2, 9], turn: .5, round: 1, bumps: 3, knot: 3, room: .4, mice: 19, share: [0, .24] },
+  master: { name: 'Master', info: 'The biggest cheese, and a single bump wakes the cat', n: 6, long: [2, 10], turn: .5, round: 1, bumps: 1, knot: 3, room: .5, mice: 26, share: [0, .22] },
+  legend: { name: 'Legend', info: 'A huge brick, arrows, sleepyheads, and a single bump wakes the cat', n: [[6, 5, 7], [7, 5, 6], [5, 7, 6]], long: [2, 10], turn: .5, round: 1, bumps: 1, knot: 3, room: .5, signs: 12, naps: 5, mice: 26, share: [0, .2], look: 4 },
+  shape1: { name: 'Medium', info: 'A slab or a tower, and 5 bumps wake the cat', head: 'Slabs, towers and bricks', n: [[5, 2, 5], [3, 5, 3], [5, 3, 3]], long: [2, 8], turn: .4, bumps: 5, knot: 1, mice: 15, share: [.34, .5], look: 1 },
+  shape2: { name: 'Hard', info: 'Bigger ones, and 3 bumps wake the cat', n: [[6, 3, 6], [4, 7, 4], [7, 4, 4]], long: [2, 10], turn: .45, bumps: 3, knot: 3, mice: 24, share: [0, .3], look: 1 },
+  shape3: { name: 'Expert', info: 'They run around one corner before they jump', n: [[7, 3, 6], [4, 7, 5], [7, 4, 5]], long: [2, 9], turn: .5, round: 1, bumps: 2, knot: 3, room: .4, mice: 21, share: [0, .23], look: 1 },
   arrow1: { name: 'Medium', info: '7 arrows, and 5 bumps wake the cat', head: 'Arrows turn the mice', n: 4, long: [2, 7], turn: .4, bumps: 5, knot: 1, signs: 7, mice: 15, share: [.3, .48], look: 2 },
   arrow2: { name: 'Hard', info: '13 arrows, and 3 bumps wake the cat', n: 5, long: [2, 9], turn: .45, bumps: 3, knot: 3, signs: 13, mice: 21, share: [0, .3], look: 2 },
   arrow3: { name: 'Expert', info: '12 arrows, and they run around one corner too', n: 5, long: [2, 8], turn: .5, round: 1, bumps: 2, knot: 3, room: .4, signs: 12, mice: 17, share: [0, .24], look: 2 },
@@ -23,9 +23,9 @@ const LV = {
   nap2: { name: 'Hard', info: '7 sleepyheads, and 3 bumps wake the cat', n: 5, long: [2, 10], turn: .45, bumps: 3, knot: 3, naps: 7, mice: 25, share: [0, .22], look: 3 },
   nap3: { name: 'Expert', info: '8 sleepyheads, and they run around one corner', n: 5, long: [2, 9], turn: .5, round: 1, bumps: 2, knot: 3, room: .4, naps: 8, mice: 19, share: [0, .18], look: 3 },
   sneak1: { name: 'Medium', info: '2 moves to spare', head: 'Sneaky mice stay where they bump', n: 3, long: [2, 5], turn: .4, sneak: true, fill: .8, knot: 1, pulls: 4, need: 1, give: 2, wits: [.3, .85] },
-  sneak2: { name: 'Hard', info: 'a bigger cheese, 1 move to spare', n: 4, long: [3, 8], turn: .4, sneak: true, fill: .7, knot: 1, pulls: 6, need: 2, give: 1, wits: [.04, .35] },
-  sneak3: { name: 'Expert', info: 'not one move to spare', n: 4, long: [2, 7], turn: .4, sneak: true, fill: .75, knot: 1, pulls: 9, need: 3, give: 0, wits: [0, .06] },
-  sneak4: { name: 'Master', info: 'arrows as well, and not one move to spare', n: 4, long: [2, 7], turn: .4, sneak: true, fill: .6, knot: 1, pulls: 9, signs: 6, need: 3, give: 0, wits: [0, .04], look: 2 }
+  sneak2: { name: 'Hard', info: 'A bigger cheese, 1 move to spare', n: 4, long: [3, 8], turn: .4, sneak: true, fill: .7, knot: 1, pulls: 6, need: 2, give: 1, wits: [.04, .35] },
+  sneak3: { name: 'Expert', info: 'Not one move to spare', n: 4, long: [2, 7], turn: .4, sneak: true, fill: .75, knot: 1, pulls: 9, need: 3, give: 0, wits: [0, .06] },
+  sneak4: { name: 'Master', info: 'Arrows as well, and not one move to spare', n: 4, long: [2, 7], turn: .4, sneak: true, fill: .6, knot: 1, pulls: 9, signs: 6, need: 3, give: 0, wits: [0, .04], look: 2 }
 };
 /* ---------- The cheese ---------- */
 /* Six sides. Each has a way right (u), a way down (v) and a way out (w). Down on the screen is +y and toward you is +z. Squares are counted side by side, and on each side from left to right and then down. Ways to run: 0 right, 1 down, 2 left, 3 up. */
@@ -174,7 +174,7 @@ const turnBy = (R, axis, a) => { const [x, y, z] = axis, c = Math.cos(a), s = Ma
 const at3 = (R, v) => R.map(q => dot3(q, v)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Rows at right angles again after a lot of turning. */
 const tidy = R => { const n = v => times(v, 1 / Math.sqrt(dot3(v, v))), a = n(R[0]), b = n(plus(R[1], times(a, -dot3(a, R[1])))); return [a, b, cross(a, b)]; };
-const FRONT = () => turnBy(turnBy([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 1, 0], -.62), [1, 0, 0], -.5), STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LIFT = .06, SHINE = 'rgba(255,255,255,.35)';
+const FRONT = () => turnBy(turnBy([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 1, 0], -.74), [1, 0, 0], -.6), STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LIFT = .06, SHINE = 'rgba(255,255,255,.35)';
 /** The part of mouse track q between two points along it (0 is the middle of its first square), cut up by side: { f, pts, end } in squares. Past the last square it goes straight on into the air. tall = how far things stick out, so that the pieces meet at the corners. */
 function strips(n, q, from, to, tall) {
   const Q = shape(n), last = q.t.length - 1, side = c => Q.side[c], mid = c => [Q.X[c] + .5, Q.Y[c] + .5], out = []; let cur = null;
