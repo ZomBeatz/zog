@@ -938,7 +938,7 @@ const steer = () => { if (G && !G.won && G.view.steer) { let x = 0, y = 0; for (
 let held = false; // the key that's being heard is only being kept down
 /** What a rules page says about keys, for people on a computer. */
 const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>M</b> turns the sounds on or off', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
-/** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
+/** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. up(name) hears one being let go. With view.two, letting go of W A S D leaves the arrows alone. */
 const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k, held) || cursorKey(k); };
 /* Grid games without keys of their own get a square picked with the arrow keys. view.cursor() says where the grid sits, in board units: cols, rows, its corner x and y,
    the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it. view.alt(x, y) is the other thing to do there, with Shift and Enter or with the letter in view.altKey.
@@ -991,7 +991,7 @@ document.onkeydown = e => {
   if (!G.won && e.shiftKey && G.view.alt && (k === 'Enter' || k === ' ') && cursorKey('alt')) return e.preventDefault();
   if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();
 };
-document.addEventListener('keyup', e => { const like = LIKE[(e.key || '').toLowerCase()]; if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); if (G && !G.won && G.view.up) G.view.up(e.key); }); // a game can also hear when a key is let go
+document.addEventListener('keyup', e => { const like = G && G.view && G.view.two ? '' : LIKE[(e.key || '').toLowerCase()]; /* two = one player on the arrows and one on W A S D */ if (like && e.isTrusted) dispatchEvent(new KeyboardEvent('keyup', { key: like })); if (pressed.delete(like || e.key)) steer(); if (G && !G.won && G.view.up) G.view.up(e.key); }); // a game can also hear when a key is let go
 addEventListener('blur', () => { if (pressed.size) { pressed.clear(); steer(); } });
 /* A button that was clicked would otherwise be pressed again by the space bar. */
 document.addEventListener('click', e => { const b = e.detail && e.target.closest('button'); if (b) b.blur(); });

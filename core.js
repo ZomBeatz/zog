@@ -126,6 +126,11 @@ var ZOG = (function () {
   })();
   /** Animate one element, unless the player asked for less motion. */
   const move = (el, frames, ms, more) => el && el.animate && !still() ? el.animate(frames, Object.assign({ duration: ms, easing: 'ease-in-out' }, more)) : null;
+  /** A small chart for after a game: a column for each [name, number], with the number on top, and a line for the goal if there is one. */
+  function columns(L, title, goal, unit = '') {
+    const top = Math.max(goal || 0, 1, ...L.map(q => q[1])), tall = v => Math.round(62 * v / top);
+    return `<div class="cols" role="img" aria-label="${title}: ${L.map(q => `${q[0]}, ${q[1]}`).join('; ')}"><p>${title}</p><div>${goal ? `<s style="bottom:${tall(goal) + 18}px"><span>${goal}${unit}</span></s>` : ''}${L.map(([n, v]) => `<i><b>${v}</b><u style="height:${tall(v)}px"></u><em>${n}</em></i>`).join('')}</div></div>`;
+  }
   /** Hints for games where you can get stuck. solve(p, s) lists moves that win from s, or gives null; play(p, s, move) makes one. Ways already found are remembered. */
   function guide(solve, play, start) {
     const memo = new WeakMap(), put = (s, q) => { for (const k of Object.keys(s)) delete s[k]; Object.assign(s, JSON.parse(JSON.stringify(q))); };
@@ -350,6 +355,6 @@ var ZOG = (function () {
       d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go('learn', i + 1); }); box.append(d);
     }
   });
-  return { lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
+  return { columns, lessons, tilt, sudoku, latin, mouse, settle, crosses, clear, resume, girth, fitted, sprite, dot, layer, road, crowd, flow, pool, sketch, stamp, svg, oval, caption, path, brag, HUES, MARKS, mark, still, move, guide, many, dayLevel, daily, live, filled, veil, shake, shops, reward, starsOf, noise() {}, hear() {}, sounds() {}, quiet: () => false, games, add, get: id => games.find(g => g.id === id), rng, int, pick, shuffle, range, bits, generate };
 })();
 if (typeof module !== 'undefined') module.exports = ZOG;

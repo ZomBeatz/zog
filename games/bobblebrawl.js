@@ -5,23 +5,24 @@ const { int, pick, shuffle, range, sketch, stamp, svg, oval, caption, live, laye
 const W = 10, D = 11.7, TOP = 1.4, SEC = 60, R = .36, FULL = 200, DOWN = 130, SAFE = 90, CELL = .5, NX = 20, NY = 23;
 /* every = ticks between shots, hit = harm done, v = squares a second, far = reach, near = how close the others like to get, n = pieces at once, wide = how much it scatters. */
 const TOOLS = {
-  band: { name: 'Rubber band', every: 27, hit: 26, v: 10, far: 6.5, near: 3, n: 1, wide: .03 },
-  staple: { name: 'Stapler', every: 9, hit: 10, v: 11, far: 4.4, near: 2, n: 1, wide: .1 },
-  popper: { name: 'Party popper', every: 50, hit: 12, v: 9.5, far: 3.1, near: 1.2, n: 7, wide: .36 },
-  tape: { name: 'Tape roll', every: 36, hit: 30, v: 7.5, far: 11, near: 3, n: 1, wide: .03, hops: 3 },
-  plane: { name: 'Paper plane', every: 52, hit: 36, v: 5, far: 9, near: 3.5, n: 1, wide: .1, seek: .055 },
-  rubber: { name: 'Eraser catapult', every: 62, hit: 55, v: 5.5, far: 6, near: 3, n: 1, wide: .02, lob: 1.15 },
-  punch: { name: 'Hole punch', every: 46, hit: 15, v: 11, far: 5.6, near: 2.5, n: 1, wide: .05, burst: 3 },
-  spray: { name: 'Air duster', every: 5, hit: 5.5, v: 8, far: 2.7, near: 1.4, n: 1, wide: .16, push: .05 },
-  pencil: { name: 'Pencil launcher', every: 82, hit: 76, v: 17, far: 13, near: 4.5, n: 1, wide: .01 },
-  gold: { name: 'Golden plunger', every: 34, hit: 130, v: 0, far: 1.2, near: 0, n: 1, wide: 0 }
+  band: { name: 'Rubber band', say: 'A plain shot that reaches a good way.', every: 27, hit: 26, v: 10, far: 6.5, near: 3, n: 1, wide: .03 },
+  staple: { name: 'Stapler', say: 'Fast little shots, one after the other.', every: 9, hit: 10, v: 11, far: 4.4, near: 2, n: 1, wide: .1 },
+  popper: { name: 'Party popper', say: 'Seven bits at once. Best up close.', every: 50, hit: 12, v: 9.5, far: 3.1, near: 1.2, n: 7, wide: .36 },
+  tape: { name: 'Tape roll', say: 'Bounces off walls and things.', every: 36, hit: 30, v: 7.5, far: 11, near: 3, n: 1, wide: .03, hops: 3 },
+  plane: { name: 'Paper plane', say: 'Curves after the one you threw it at.', every: 52, hit: 36, v: 5, far: 9, near: 3.5, n: 1, wide: .1, seek: .055 },
+  rubber: { name: 'Eraser catapult', say: 'Flies over things and lands with a bang.', every: 62, hit: 55, v: 5.5, far: 6, near: 3, n: 1, wide: .02, lob: 1.15 },
+  punch: { name: 'Hole punch', say: 'Three quick shots in a row.', every: 46, hit: 15, v: 11, far: 5.6, near: 2.5, n: 1, wide: .05, burst: 3 },
+  spray: { name: 'Air duster', say: 'Pushes people back. Get close.', every: 5, hit: 5.5, v: 8, far: 2.7, near: 1.4, n: 1, wide: .16, push: .05 },
+  pencil: { name: 'Pencil launcher', say: 'Slow to load, but it hits hard.', every: 82, hit: 76, v: 17, far: 13, near: 4.5, n: 1, wide: .01 },
+  gold: { name: 'Golden plunger', say: 'One knockover wins. Get right up close.', every: 34, hit: 130, v: 0, far: 1.2, near: 0, n: 1, wide: 0 }
 };
 /* foes = how many others, err = how badly they aim, react = ticks before they shoot at someone they've spotted, lead = how well they aim ahead, pace = how fast they move, fire = how fast they shoot. */
 const LV = {
   easy: { name: 'Easy', info: '3 rivals, 6 tools', foes: 3, kit: ['band', 'staple', 'popper', 'tape', 'rubber', 'gold'], err: .5, react: 40, lead: 0, pace: .76, fire: .6, things: 5 },
   medium: { name: 'Medium', info: '4 rivals, 7 tools', foes: 4, kit: ['band', 'staple', 'popper', 'tape', 'plane', 'rubber', 'gold'], err: .42, react: 30, lead: .1, pace: .82, fire: .66, things: 6 },
   hard: { name: 'Hard', info: '4 rivals with better aim, 9 tools', foes: 4, kit: ['staple', 'band', 'popper', 'tape', 'plane', 'rubber', 'punch', 'spray', 'gold'], err: .34, react: 24, lead: .3, pace: .88, fire: .74, things: 7 },
-  expert: { name: 'Expert', info: '5 quick rivals, 10 tools', foes: 5, kit: ['staple', 'band', 'popper', 'tape', 'plane', 'rubber', 'punch', 'spray', 'pencil', 'gold'], err: .27, react: 18, lead: .5, pace: .92, fire: .8, things: 7 }
+  expert: { name: 'Expert', info: '5 quick rivals, 10 tools', foes: 5, kit: ['staple', 'band', 'popper', 'tape', 'plane', 'rubber', 'punch', 'spray', 'pencil', 'gold'], err: .27, react: 18, lead: .5, pace: .92, fire: .8, things: 7 },
+  duo: { name: 'Two players', info: 'One keyboard: arrow keys against W A S D', foes: 3, kit: ['band', 'staple', 'popper', 'tape', 'plane', 'rubber', 'gold'], err: .5, react: 40, lead: 0, pace: .76, fire: .6, things: 5, duo: true, get off() { return !ZOG.mouse(); } }
 };
 const FOES = ['The cowboy', 'The chef', 'The astronaut', 'The queen', 'The wizard'], PACE = 2.9;
 const THINGS = { book: [2.4, 1.6], keys: [3.2, 1.2], mug: [1.1, 1.1], notes: [1.2, 1.2], phone: [1.1, 2], clips: [1.5, 1] };
@@ -64,7 +65,7 @@ const up = a => a.out <= 0, tool = (L, a) => TOOLS[L.kit[Math.min(a.k, L.kit.len
 function spot(p, s, i, far) { const a = s.A[i]; let best = -1, bd = 1e9; s.A.forEach((b, j) => { if (j === i || !up(b) || b.safe) return; const d = len(b.x - a.x, b.y - a.y); if (d < bd && d <= far && clear(p, a.x, a.y, b.x, b.y)) { bd = d; best = j; } }); return best; }
 function harm(p, s, j, by, n, k) {
   const L = LV[p.L], b = s.A[j], a = s.A[by]; if (!up(b) || b.safe || s.end >= 0) return; b.hp -= n; b.hurt = s.t; s.fx.push({ k: 'hit', x: b.x, y: b.y, t: s.t });
-  if (b.hp > 0) return; b.out = DOWN; b.mx = b.my = 0; b.n++; s.fx.push({ k: 'down', x: b.x, y: b.y, t: s.t });
+  if (b.hp > 0) return; a.got = (a.got || 0) + 1; b.out = DOWN; b.mx = b.my = 0; b.n++; s.fx.push({ k: 'down', x: b.x, y: b.y, t: s.t });
   if (k === 'gold') { s.end = by; return; } if (a.k < L.kit.length - 1) { a.k++; a.cd = 24; a.up = s.t; a.left = 0; }
 }
 function shoot(p, s, i, j, err, lead, slow) {
@@ -94,11 +95,11 @@ function think(p, s, i, Z) {
   const m = len(X, Y); a.mx = m > .05 ? X / m : 0; a.my = m > .05 ? Y / m : 0;
 }
 function tick(p, s, me) {
-  const L = LV[p.L]; if (s.end >= 0) return; s.t++; s.fx = s.fx.filter(f => s.t - f.t < 40);
+  const L = LV[p.L]; if (s.end >= 0) return; s.t++; { let k = -1, one = -1; s.A.forEach((a, i) => { if (a.k > k) { k = a.k; one = i; } else if (a.k === k) one = -1; }); if (one >= 0) s.A[one].led = (s.A[one].led || 0) + 1; } s.fx = s.fx.filter(f => s.t - f.t < 40);
   s.A.forEach((a, i) => {
     if (a.out > 0) { if (--a.out <= 0) { let best = 0, bd = -1; p.at.forEach((q, n) => { const d = Math.min(...s.A.filter((b, j) => j !== i && up(b)).map(b => len(b.x - q[0], b.y - q[1])), 99) + rnd(s); if (d > bd) { bd = d; best = n; } }); a.x = p.at[best][0]; a.y = p.at[best][1]; a.hp = FULL; a.safe = SAFE; a.cd = 20; a.see = 0; } return; }
-    const Z = i ? L : me || { err: .04, react: 0, lead: .8, pace: 1, fire: 1 }, T = tool(L, a); if (a.safe) a.safe--; if (a.cd > 0) a.cd--; if (a.hp < FULL && s.t - a.hurt > 210) a.hp = Math.min(FULL, a.hp + .5);
-    if ((i || me) && (s.t + i * 5) % 14 === 0) think(p, s, i, Z); walk(p, a, PACE * Z.pace * (T.near || T.v ? 1 : 1.22)); if (len(a.mx, a.my) > .1 && a.cd > 8) { a.fx = a.mx; a.fy = a.my; }
+    const own = !i || L.duo && i === 1, Z = !own ? L : me || { err: .04, react: 0, lead: .8, pace: 1, fire: 1 }, T = tool(L, a); if (a.safe) a.safe--; if (a.cd > 0) a.cd--; if (a.hp < FULL && s.t - a.hurt > 210) a.hp = Math.min(FULL, a.hp + .5);
+    if ((!own || me) && (s.t + i * 5) % 14 === 0) think(p, s, i, Z); walk(p, a, PACE * Z.pace * (T.near || T.v ? 1 : 1.22)); if (len(a.mx, a.my) > .1 && a.cd > 8) { a.fx = a.mx; a.fy = a.my; }
     const j = spot(p, s, i, T.far); a.see = j < 0 ? 0 : a.see + 1; if (j >= 0 && a.see > Z.react && a.cd <= 0 && a.safe < 30) shoot(p, s, i, j, Z.err, Z.lead, 1 / Z.fire);
     if (s.snack && len(s.snack.x - a.x, s.snack.y - a.y) < .7) { a.hp = Math.min(FULL, a.hp + 110); s.fx.push({ k: 'yum', x: a.x, y: a.y, t: s.t }); s.snack = null; }
   });
@@ -116,7 +117,10 @@ function tick(p, s, me) {
   });
   if (!s.snack && s.t % 660 === 0) for (let n = 0; n < 30 && !s.snack; n++) { const x = .8 + rnd(s) * (W - 1.6), y = .8 + rnd(s) * (D - 1.6); if (!hits(p.T, x, y, .5)) s.snack = { x, y }; }
 }
-const won = (p, s) => s.end === 0, lost = (p, s) => s.end > 0 ? `${FOES[s.end - 1]} got there first with the golden plunger.` : '';
+const duo = p => !!LV[p.L].duo, called = (p, i) => duo(p) ? ['Arrow keys', 'W A S D'][i] || FOES[i - 1] : i ? FOES[i - 1] : 'You';
+/** Who knocked over how many, and who led for how long. */
+const tally = (p, s) => `<table class="tally"><tr><th></th><th>Knocked over</th><th>In the lead</th></tr>${s.A.map((a, i) => [a, i]).sort((x, y) => (y[1] === s.end) - (x[1] === s.end) || y[0].k - x[0].k || (y[0].got || 0) - (x[0].got || 0)).map(([a, i]) => `<tr><td>${called(p, i)}</td><td>${a.got || 0}</td><td>${Math.round((a.led || 0) / SEC)} s</td></tr>`).join('')}</table>`;
+const won = (p, s) => s.end === 0 || duo(p) && s.end === 1, lost = (p, s) => s.end > 0 && !won(p, s) ? `${FOES[s.end - 1]} got there first with the golden plunger.` : '';
 
 /* ---------- Pictures. Heads are 1 across the middle, tools point right. ---------- */
 const FACE = (skin, more) => [['#2a1712', oval(0, 0, 1.06)], [skin, oval(0, 0, .98)], ...more, ['#2a1712', oval(-.34, .12, .12, .17)], ['#2a1712', oval(.34, .12, .12, .17)], ['#ffffff', oval(-.3, .06, .045)], ['#ffffff', oval(.38, .06, .045)]], GRIN = ['#2a1712', 'M-.34 .44Q0 .56 .34 .44Q.26 .82 0 .82Q-.26 .82-.34 .44z'], SMILE = ['#2a1712', 'M-.3 .5Q0 .76 .3 .5L.34 .57Q0 .9-.34 .57z'];
@@ -162,12 +166,13 @@ ZOG.add({
   keys: 'Arrow keys or WASD move.',
   rules: ['Drag anywhere to move. You aim and throw by yourself whenever someone is in the open and close enough.', 'Everyone starts with the same tool. Each time you knock someone over, you get the next one in the row at the top.', 'Every tool works differently. Some need you up close, some bounce, and the eraser flies over things.', 'Hide behind the things on the desk. If nobody hits you for a while you get better by yourself, and a donut helps right away.', 'If you fall over you\'re back on your feet in a moment, and you keep your tool.', 'The last tool is the golden plunger. It only works up close, and the first to knock someone over with it wins.'],
   levels: LV, make, start, won, lost,
-  status(p, s) { const L = LV[p.L], a = s.A[0], T = tool(L, a), best = Math.max(...s.A.slice(1).map(b => b.k)), who = s.A.findIndex((b, i) => i && b.k === best); if (a.out > 0) return 'Down you go! Back up in a moment.'; if (!s.t) return 'Drag to move. You throw by yourself when someone is in the open.'; return a.k === L.kit.length - 1 ? 'The golden plunger! Get right up close to someone.' : `${T.name}, tool ${a.k + 1} of ${L.kit.length}. ${best > a.k ? `${FOES[who - 1]} is ahead.` : best === a.k ? `${FOES[who - 1]} is level with you.` : 'You\'re in the lead!'}`; },
+  status(p, s) { const L = LV[p.L], a = s.A[0], T = tool(L, a), best = Math.max(...s.A.slice(1).map(b => b.k)), who = s.A.findIndex((b, i) => i && b.k === best); if (a.out > 0) return 'Down you go! Back up in a moment.'; if (!s.t) return duo(p) ? 'Arrow keys against W A S D. You both throw by yourselves when someone is in the open.' : `${ZOG.mouse() ? 'Drag, or use the arrow keys,' : 'Drag'} to move. You throw by yourself when someone is in the open.`; if (s.t - (a.up || 0) < 260) return `${T.name}: ${T.say}`; return a.k === L.kit.length - 1 ? 'The golden plunger! Get right up close to someone.' : `${T.name}, tool ${a.k + 1} of ${L.kit.length}. ${best > a.k ? `${FOES[who - 1]} is ahead.` : best === a.k ? `${FOES[who - 1]} is level with you.` : 'You\'re in the lead!'}`; },
   clock: (p, s) => `${Math.min(s.A[0].k + 1, LV[p.L].kit.length)}/${LV[p.L].kit.length}`,
-  rate: (p, s) => [s.A[0].n ? s.A[0].n < 2 ? 2 : 1 : 3, 'Stay on your feet the whole time for all three stars.'],
-  extra: (p, s) => s.A[0].n ? `You're the boss of this desk, and you only fell over ${s.A[0].n === 1 ? 'once' : s.A[0].n + ' times'}.` : 'You\'re the boss of this desk, and you never fell over!',
+  aside: tally,
+  rate: (p, s) => duo(p) ? 0 : [s.A[0].n ? s.A[0].n < 2 ? 2 : 1 : 3, 'Stay on your feet the whole time for all three stars.'],
+  extra: (p, s) => duo(p) ? `${s.end ? 'W A S D wins' : 'The arrow keys win'} the desk!` : s.A[0].n ? `You're the boss of this desk, and you only fell over ${s.A[0].n === 1 ? 'once' : s.A[0].n + ' times'}.` : 'You\'re the boss of this desk, and you never fell over!',
   view(G) {
-    const { p } = G, L = LV[p.L], H = TOP + D, N = L.kit.length, slot = i => .75 + (W - 1.5) * i / (N - 1); let said = '', clock = 0, from = null, at = null, seen = null;
+    const { p } = G, L = LV[p.L], H = TOP + D, N = L.kit.length, slot = i => .75 + (W - 1.5) * i / (N - 1); let said = '', clock = 0, tip = 0, held = [0, 0, 0, 0], from = null, at = null, seen = null;
     const desk = layer(W, H, c => {
       c.fillStyle = '#d99a66'; c.fillRect(0, TOP, W, D); c.fillStyle = 'rgba(150,85,40,.2)'; for (let y = 0; y < D; y += 1.95) c.fillRect(0, TOP + y, W, .06); c.strokeStyle = 'rgba(150,85,40,.17)'; c.lineWidth = .05; c.beginPath(); for (let i = 0; i < 16; i++) { const x = i * 3.7 % 10, y = TOP + .5 + i * .72; c.moveTo(x, y); c.quadraticCurveTo(x + .9, y + .16, x + 1.9, y); } c.stroke();
       const g = c.createRadialGradient(5, TOP + D / 2, 1, 5, TOP + D / 2, 7.6); g.addColorStop(0, 'rgba(255,240,190,.42)'); g.addColorStop(.6, 'rgba(255,220,150,.08)'); g.addColorStop(1, 'rgba(60,15,30,.34)'); c.fillStyle = g; c.fillRect(0, TOP, W, D);
@@ -182,7 +187,7 @@ ZOG.add({
       const order = s.A.map((a, i) => i).sort((a, b) => s.A[a].y - s.A[b].y), T0 = tool(L, s.A[0]);
       for (const i of order) {
         const a = s.A[i], me = !i; if (a.out > 0) { if (a.out > DOWN - 55) { const f = Math.min(1, (DOWN - a.out) / 12), g = a.out < DOWN - 40 ? (a.out - DOWN + 55) / 15 : 1; c.globalAlpha = g; dot(c, 'rgba(60,25,10,.3)', a.x, a.y + .2, .4); stamp(c, BODIES[i], a.x, a.y, .34, false, f * 1.4); stamp(c, HEADS[i], a.x + f * .3, a.y + f * .1, .38, false, f * 1.9); for (let q = 0; q < 3; q++) { const u = s.t * .12 + q * 2.1; stamp(c, STAR, a.x + .3 + Math.cos(u) * .5, a.y - .35 + Math.sin(u) * .16, .7); } c.globalAlpha = 1; } continue; }
-        if (a.safe && Math.floor(s.t / 5) % 2) c.globalAlpha = .45; c.fillStyle = 'rgba(60,25,10,.28)'; c.beginPath(); c.ellipse(a.x, a.y + .3, .36, .15, 0, 0, 7); c.fill(); if (me) { ring(c, a.x, a.y + .28, .46, '#fff', .13); ring(c, a.x, a.y + .28, .46, '#2f8f3a', .07); }
+        if (a.safe && Math.floor(s.t / 5) % 2) c.globalAlpha = .45; c.fillStyle = 'rgba(60,25,10,.28)'; c.beginPath(); c.ellipse(a.x, a.y + .3, .36, .15, 0, 0, 7); c.fill(); if (me || L.duo && i === 1) { ring(c, a.x, a.y + .28, .46, '#fff', .13); ring(c, a.x, a.y + .28, .46, me ? '#2f8f3a' : '#2b62c9', .07); }
         const k = L.kit[a.k], behind = a.fy < -.2, turn = Math.atan2(a.fy, a.fx), flip = a.fx < 0, kick = a.cd > 0 && s.t > 45 && k !== 'spray' ? Math.max(0, a.cd / TOOLS[k].every - .7) * .35 : 0, hold = () => stamp(c, ART[k], a.x + a.fx * (.46 - kick), a.y + .12 + a.fy * (.4 - kick), k === 'gold' ? .78 : .62, flip, flip ? turn - Math.PI : turn);
         if (behind) hold(); guy(c, s, i, a.x, a.y - .14, .37); if (!behind) hold(); if (k === 'gold' && s.t % 24 < 12) stamp(c, STAR, a.x + Math.sin(s.t) * .4, a.y - .4, 1); c.globalAlpha = 1;
         if (a.hp < FULL) { c.fillStyle = 'rgba(42,23,18,.65)'; c.fillRect(a.x - .4, a.y - .82, .8, .14); c.fillStyle = me ? '#7ee06a' : '#ff6a55'; c.fillRect(a.x - .37, a.y - .79, .74 * Math.max(0, a.hp / FULL), .08); }
@@ -190,19 +195,21 @@ ZOG.add({
       }
       for (const q of s.S) { const turn = Math.atan2(q.vy, q.vx), spin = s.t * .3; if (q.k === 'band') { c.save(); c.translate(q.x, q.y); c.rotate(turn); c.strokeStyle = '#e8453c'; c.lineWidth = .07; c.beginPath(); c.ellipse(0, 0, .2, .09, 0, 0, 7); c.stroke(); c.restore(); } else if (q.k === 'staple') { c.save(); c.translate(q.x, q.y); c.rotate(turn); c.fillStyle = '#4b5570'; c.fillRect(-.12, -.055, .24, .11); c.fillStyle = '#eef2f7'; c.fillRect(-.1, -.035, .2, .07); c.restore(); } else if (q.k === 'popper') { const u = Math.round((q.vx + q.vy) * 7) % 6; dot(c, LIT[(u + 6) % 6], q.x, q.y, .085); } else if (q.k === 'tape') stamp(c, ART.tape, q.x, q.y, .42, false, spin); else if (q.k === 'plane') stamp(c, ART.plane, q.x, q.y, .5, false, turn); else if (q.k === 'punch') { dot(c, '#47527a', q.x, q.y, .12); dot(c, '#fff', q.x, q.y, .095); } else if (q.k === 'spray') { c.globalAlpha = .4; dot(c, '#ffffff', q.x, q.y, .13 + (20 - q.t) * .008); c.globalAlpha = 1; } else if (q.k === 'pencil') stamp(c, ART.pencil, q.x, q.y, .6, false, turn); else { const f = 1 - q.t / q.all, up = f * (1 - f) * 4; dot(c, 'rgba(60,25,10,.28)', q.x, q.y, .16); stamp(c, ART.rubber, q.x, q.y - up * 1.5, .5 + up * .25, false, spin); } }
       for (const f of s.fx) { const a = (s.t - f.t) / 40; c.globalAlpha = 1 - a; if (f.k === 'hit') { if (a < .4) for (let q = 0; q < 4; q++) { const u = q * 1.6 + f.t; dot(c, '#fff3b0', f.x + Math.cos(u) * (.2 + a), f.y - .1 + Math.sin(u) * (.2 + a), .07); } } else if (f.k === 'boom') { ring(c, f.x, f.y, TOOLS.rubber.lob * Math.min(1, .4 + a * 1.4), '#ff8fbd', .16 * (1 - a)); for (let q = 0; q < 9; q++) dot(c, q % 2 ? '#ffc4dc' : '#ff8fbd', f.x + Math.cos(q * .7) * a * 1.5, f.y + Math.sin(q * .7) * a * 1.5, .12); } else if (f.k === 'swing') { c.save(); c.translate(f.x, f.y); c.rotate(Math.atan2(f.dy, f.dx)); c.strokeStyle = '#ffe27a'; c.lineWidth = .2 * (1 - a); c.beginPath(); c.arc(0, 0, 1, -.9, .9); c.stroke(); c.restore(); } else if (f.k === 'yum') caption(c, 'Yum!', f.x, f.y - .7 - a, .55, '#ffe27a'); else if (f.k === 'tick' && a < .3) dot(c, '#fff', f.x, f.y, .07); } c.globalAlpha = 1;
-      const me = s.A[0]; if (me.up && s.t - me.up < 70) { const a = (s.t - me.up) / 70; c.globalAlpha = a > .7 ? (1 - a) / .3 : 1; caption(c, T0.name + '!', Math.max(3, Math.min(W - 3, me.x)), Math.max(.8, me.y - 1.2 - a * .3), .72, '#ffe27a'); c.globalAlpha = 1; }
+      for (const me of L.duo ? [s.A[0], s.A[1]] : [s.A[0]]) if (me.up && s.t - me.up < (tip ? 190 : 70)) { const a = (s.t - me.up) / (tip ? 190 : 70), T0 = tool(L, me); c.globalAlpha = a > .7 ? (1 - a) / .3 : 1; if (tip && me === s.A[0]) caption(c, T0.say, W / 2, Math.max(1.6, me.y - .5 - a * .3) + (me.y < 3 ? 2 : -.05), .5, '#fff'); caption(c, T0.name + '!', Math.max(3, Math.min(W - 3, me.x)), Math.max(.8, me.y - 1.2 - a * .3), .72, '#ffe27a'); c.globalAlpha = 1; }
       if (from && at) { const x = from[0], y = from[1] - TOP; ring(c, x, y, .95, 'rgba(255,255,255,.5)', .08); const m = Math.min(.95, len(at[0] - from[0], at[1] - from[1])), q = len(at[0] - from[0], at[1] - from[1]) || 1; c.globalAlpha = .6; dot(c, '#ffffff', x + (at[0] - from[0]) / q * m, y + (at[1] - from[1]) / q * m, .4); c.globalAlpha = 1; }
       c.restore(); const here = {}; for (let i = 0; i < N; i++) { const on = s.A[0].k === i; if (on) { dot(c, '#ffe27a', slot(i), .96, .41); } if (!on && i > s.A[0].k) c.globalAlpha = .55; stamp(c, ART[L.kit[i]], slot(i), .96, .5); c.globalAlpha = 1; }
       s.A.forEach((a, i) => { (here[a.k] = here[a.k] || []).push(i); }); for (const k in here) here[k].slice().reverse().forEach((i, n, all) => stamp(c, HEADS[i], slot(+k) + (n - (all.length - 1) / 2) * Math.min(.3, .9 / all.length), .33, i ? .16 : .2));
       if (!go.going && !G.won && s.end < 0) { c.fillStyle = 'rgba(67,21,12,.87)'; c.fillRect(0, 5.9, W, 2); caption(c, s.t ? 'Paused. Drag to go on' : 'Drag to start', W / 2, 6.9, .85, '#fff', null); }
     });
-    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); tick(p, s); if (s.end >= 0) { from = at = null; paint(); return G.check(); } } const n = [s.A.map(a => a.k), s.A[0].out > 0, s.t > 60].join(); if (n !== said) { said = n; G.live(); } go.show(paint, clock); }
+    function step(dt) { clock += dt; const s = G.s; while (clock > 1 / SEC) { clock -= 1 / SEC; go.mark(); tick(p, s); if (s.A[0].up === s.t) tip = ZOG.first('bob.' + L.kit[s.A[0].k]); if (s.end >= 0) { from = at = null; paint(); return G.check(); } } const n = [s.A.map(a => a.k), s.A[0].out > 0, s.t > 60, s.t - (s.A[0].up || 0) < 260].join(); if (n !== said) { said = n; G.live(); } go.show(paint, clock); }
     const go = live(G, step, () => { from = at = null; paint(); }, s => [...s.A, ...s.S].map(o => [o, 'x', 'y'])), steer = (x, y) => { const a = G.s.A[0], q = len(x, y); if (q < .12) { a.mx = a.my = 0; return; } const m = Math.min(1, q / .55); a.mx = x / q * m; a.my = y / q * m; };
+    const walkTwo = () => { const b = G.s.A[1], x = held[3] - held[1], y = held[2] - held[0], q = len(x, y) || 1; b.mx = x / q; b.my = y / q; };
     return {
       w: W, h: H, step, draw() { if (G.s !== seen) { seen = G.s; from = at = null; G.s.A[0].mx = G.s.A[0].my = 0; } paint(); },
       drag(x, y, x0, y0, first) { go.begin(); if (first || !from) from = first ? [x0, y0] : [x, y]; at = [x, y]; const X = x - from[0], Y = y - from[1], q = len(X, Y); if (q > 1.25) from = [x - X / q * 1.25, y - Y / q * 1.25]; steer(X, Y); return true; }, // the circle follows a thumb that wanders off
       drop() { from = at = null; steer(0, 0); }, tap() { go.begin(); },
-      steer(x, y) { if (x || y) go.begin(); steer(x, y); }, key(k) { if (k !== ' ') return false; go.begin(); return true; }
+      two: !!L.duo, steer(x, y) { if (x || y) go.begin(); steer(x, y); },
+      key(k) { const j = L.duo ? 'wasd'.indexOf(k.toLowerCase()) : -1; if (j >= 0) { go.begin(); held[j] = 1; walkTwo(); return true; } if (k !== ' ') return false; go.begin(); return true; }, up(k) { const j = L.duo && k ? 'wasd'.indexOf(k.toLowerCase()) : -1; if (j >= 0) { held[j] = 0; walkTwo(); } }
     };
   }
 });

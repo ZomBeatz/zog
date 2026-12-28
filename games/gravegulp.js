@@ -240,13 +240,15 @@ function tick(p, s, dt, ux, uy) {
   return out;
 }
 const null_r = () => .5;
+/** A look back at what went down the hole: how much, what most of all, and the biggest thing. */
+function recap(p, s) { const L = Object.entries(s.ate || {}).map(([k, n]) => [+k, n]).sort((a, b) => b[1] - a[1]); if (!L.length) return ''; const all = L.reduce((n, q) => n + q[1], 0), top = L.reduce((a, b) => SIZE[b[0]] > SIZE[a[0]] ? b : a), [k, n] = L[0], a = label(top[0]); return `<p>You swallowed ${all === 1 ? 'one thing' : all + ' things'}${n > 1 && L.length > 1 ? `, most of all ${label(k, n)} (${n})` : ''}. The biggest was ${/^[aeiou]/i.test(a) ? 'an' : 'a'} ${a}.</p>`; }
 const rivalsOut = s => s.holes.length > 1 && s.holes.slice(1).every(h => h.out), eaten = s => s.gone.reduce((a, b) => a + b, 0);
 /** Is the goal reached early? Being biggest is only settled when time runs out, or when the town is picked clean. */
 const done = (p, s) => p.goal === 'order' ? p.list.every((e, q) => s.got[q] >= e[1]) : p.goal === 'sweep' ? s.n >= p.need : p.goal === 'big' ? eaten(s) >= p.things.length * .95 : rivalsOut(s);
 const over = (p, s) => s.t >= limit(p, s) || done(p, s);
 const order = (p, s) => s.holes.map((h, i) => [h.out && i && !h.back ? -1 : h.m, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(e => e[1]);
 const won = (p, s) => over(p, s) && (p.goal === 'big' ? order(p, s)[0] === 0 : done(p, s));
-const feet = (p, h) => Math.round(radius(p, h) * 6);
+const feet = (p, h) => Math.round(radius(p, h) * 6), metric = () => ZOG.opt('gravegulp', 'metric'), long = (n, short) => metric() ? `${(n * .3048).toFixed(1)} ${short ? 'm' : 'meters'}` : `${n} ${short ? 'ft' : 'feet'}`; // sizes count in feet, and may be shown in meters
 
 async function make(r, level, breathe, num) {
   const T = level === TOUR, L = T ? tour(num) : LV[level], town = T ? L.land : int(r, 6), p = build(r, L, town), goal = L.goal || 'big';
@@ -297,7 +299,7 @@ ZOG.add({
   goal: 'Steer a hungry hole around town and swallow everything smaller than you. Win stages of the Tour to earn buttons, upgrades and outfits.',
   theme: { bg: '#2f6e3d', rise: '#377b44', line: '#62a866', text: '#f6ffec', dim: '#dff4d7', hot: '#ffd23f', ink: '#23301a' },
   art: `<rect width="120" height="90" fill="#8cc4ec"/><path d="M0 40H120V60H0z" fill="#86b85a"/><path d="M0 58H120V90H0z" fill="#a09a8f"/><g transform="translate(24 50) scale(9)">${svg(THINGS.house.art)}</g><g transform="translate(98 46) scale(11)">${svg(THINGS.tree.art)}</g><ellipse cx="62" cy="64" rx="35" ry="20" fill="#b4e04a"/><ellipse cx="62" cy="65" rx="31" ry="17" fill="#1b0f25"/><circle cx="52" cy="66" r="4.5" fill="#fff"/><circle cx="72" cy="66" r="4.5" fill="#fff"/><circle cx="53" cy="65" r="2" fill="#1b0f25"/><circle cx="73" cy="65" r="2" fill="#1b0f25"/><g transform="rotate(24 64 40) translate(64 48) scale(13)">${svg(THINGS.melon.art)}</g><g transform="rotate(-20 84 40) translate(88 47) scale(13)">${svg(THINGS.gnome.art)}</g>`,
-  keys: 'Arrow keys or WASD steer, and space lunges.',
+  keys: 'Arrow keys or WASD steer, and space lunges.', options: [{ key: 'metric', label: 'Sizes in meters', def: false }],
   rules: ["Drag anywhere on the town to steer. Let go to stop.", "You can swallow anything smaller than your hole, and everything you swallow makes you grow. Start with the small stuff and work up to houses and towers.",
     "<b>Lunge</b><br>Tap Lunge, or tap the town, for a sudden dash. It takes 5 seconds to come back.",
     "<b>Rivals</b><br>Swallow holes smaller than yours, and keep away from any with a red ring. If one gets you, you dig back out a little smaller. You grow faster while you're behind, so you can always catch up. Doug just grazes, Barry hunts, Phil steals food near you, and Zip is fast.",
@@ -311,18 +313,19 @@ ZOG.add({
   land: townName, coin: BUTTON, coins: 'buttons', shops: ZOG.shops({ kit: KIT, wear: WEAR, coin: BUTTON, face }),
   clock: (p, s) => clockText(limit(p, s) - s.t),
   lost: (p, s) => over(p, s) && !won(p, s) && (p.goal === 'order' ? `Time's up. You still needed ${list(p.list.map(([k, c], q) => [k, c - s.got[q]]).filter(e => e[1] > 0).map(([k, c]) => `${c} ${label(k, c)}`))}.` : p.goal === 'sweep' ? `Time's up. You swallowed ${s.n} of ${p.need}.` : p.goal === 'boss' ? "Time's up, and the Crater is still hungry. Grow first, then go for it." : p.goal === 'hunt' ? `Time's up. ${list(s.holes.map((h, i) => i && !h.out ? WHO[p.who[i]].name : '').filter(Boolean))} got away.` : `${WHO[p.who[order(p, s)[0]]].name} grew bigger. You came ${ORD[order(p, s).indexOf(0)]}.`),
-  extra: (p, s) => p.stage ? `${p.goal === 'big' ? `${feet(p, s.holes[0])} feet across, goal ${p.par}.` : `Done in ${clockText(s.t)}, goal ${clockText(p.par)}.`} ${s.fell ? often(s.fell) : 'Never swallowed.'}` : `Biggest hole in town, ${feet(p, s.holes[0])} feet across!`,
+  extra: (p, s) => p.stage ? `${p.goal === 'big' ? `${long(feet(p, s.holes[0]))} across, goal ${long(p.par)}.` : `Done in ${clockText(s.t)}, goal ${clockText(p.par)}.`} ${s.fell ? often(s.fell) : 'Never swallowed.'}` : `Biggest hole in town, ${long(feet(p, s.holes[0]))} across!`,
   status(p, s) {
     const me = s.holes[0]; if (me.out) return 'Swallowed! Digging back out…'; if (p.tip && s.t < 7) return p.tip;
-    if (s.t < (p.tip ? 12 : 5)) return p.stage && !s.t ? `${p.goal === 'order' ? 'Swallow the whole list.' : goalText(p)} Star goals: ${p.goal === 'big' ? p.par + ' feet' : clockText(p.par)}, and never swallowed.` : goalText(p);
+    if (s.t < (p.tip ? 12 : 5)) return p.stage && !s.t ? `${p.goal === 'order' ? 'Swallow the whole list.' : goalText(p)} Star goals: ${p.goal === 'big' ? long(p.par) : clockText(p.par)}, and never swallowed.` : goalText(p);
     const now = JARS.filter((_, i) => s.fx[i] > s.t).map(j => j[0]); if (now.length) return { Magnet: 'Magnet! Food flies in from further away.', Mega: 'Mega! Swallow the big stuff while it lasts.', Zoom: 'Zoom! You move much faster.', Chill: 'Chill! Every rival is frozen.', Lid: 'Lid on. Nobody can swallow you.' }[now[now.length - 1]];
-    if (p.goal === 'boss') { const you = radius(p, me), it = radius(p, s.holes[1]); return you > it * 1.1 ? 'You outgrew the Crater. Go and swallow it!' : `You're ${feet(p, me)} feet across. The Crater is ${feet(p, s.holes[1])}.`; }
-    return p.goal === 'big' ? `You're ${ORD[order(p, s).indexOf(0)]} of ${s.holes.length}, ${feet(p, me)} feet across.` : `${goalText(p)} You're ${feet(p, me)} feet across.`;
+    if (p.goal === 'boss') { const you = radius(p, me), it = radius(p, s.holes[1]); return you > it * 1.1 ? 'You outgrew the Crater. Go and swallow it!' : `You're ${long(feet(p, me))} across. The Crater is ${long(feet(p, s.holes[1]))}.`; }
+    return p.goal === 'big' ? `You're ${ORD[order(p, s).indexOf(0)]} of ${s.holes.length}, ${long(feet(p, me))} across.` : `${goalText(p)} You're ${long(feet(p, me))} across.`;
   },
+  aside: (p, s) => recap(p, s),
   view(G) {
     const { p, el } = G, VW = 10, VH = 14, FONT = 'Roboto,system-ui,sans-serif', still = matchMedia('(prefers-reduced-motion:reduce)').matches, T = TOWNS[p.town], pitch = p.step, road = T.road, name = i => WHO[p.who[i]].name, rim = i => WHO[p.who[i]].rim;
     el.innerHTML = '<canvas></canvas>'; const cv = el.firstChild, c = cv.getContext('2d');
-    let steer = [0, 0], base = null, going = false, last = 0, said = 0, falls = [], pops = [], dust = [], span = 0, blink = 0, cam = null, quit = false, shown = -1, shake = 0;
+    let steer = [0, 0], base = null, going = false, last = 0, said = 0, falls = [], pops = [], dust = [], span = 0, blink = 0, cam = null, quit = false, shown = -1, shake = 0, reach = -1, fresh = {};
     const inRow = p.things.map((_, j) => j).filter(j => !RUNS[p.things[j][0]]).sort((a, b) => p.things[a][2] - p.things[b][2]); // back to front, never changes
     const stamp = (art, half, up, px) => ({ art, half, up, px, w: half * 2, h: up + .3 });
     /** Draw a set of stamps onto one shared sheet, so the phone can paint hundreds of them in one go. */
@@ -367,6 +370,8 @@ ZOG.add({
       }
       p.blocks.forEach((b, i) => { const x = road + i % p.n * pitch, y = road + Math.floor(i / p.n) * pitch; if (x > X + span || y > Y + tall || x + BLOCK < X || y + BLOCK < Y) return; c.fillStyle = T.curb; c.fillRect(x - .25, y - .25, BLOCK + .5, BLOCK + .5); c.fillStyle = T.blocks[b][0]; c.fillRect(x, y, BLOCK, BLOCK); });
       s.holes.map((o, i) => [o, i]).filter(e => !e[0].out).sort((a, b) => a[0].m - b[0].m).forEach(([o, i]) => hole(o, i, R, s));
+      // What you've just grown big enough to swallow glows for a while
+      if (Object.keys(fresh).length) { const z = still ? .5 : .5 + .5 * Math.sin(blink * 7); for (const t of p.things) { if (!(fresh[t[0]] > blink)) continue; const j = p.things.indexOf(t), q = s.run[j]; if (s.gone[j]) continue; const x = q ? q[0] : t[1], y = q ? q[1] : t[2]; if (x < X - 2 || x > X + span + 2 || y < Y - 2 || y > Y + tall + 2) continue; const u = SIZE[t[0]] * 1.15 + .12; c.globalAlpha = Math.min(1, fresh[t[0]] - blink) * (.45 + .4 * z); c.fillStyle = '#ffe27a'; c.beginPath(); c.ellipse(x, y - .02, u, u * .62, 0, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = .06; c.stroke(); } c.globalAlpha = 1; }
       // Things and critters, back to front
       const seen = (x, y) => x > X - 4 && x < X + span + 4 && y > Y - 1 && y < Y + tall + 9, walk = Object.entries(s.run).filter(([, q]) => seen(q[0], q[1])).sort((a, b) => a[1][1] - b[1][1]); let n = 0;
       const crowd = y => { while (n < walk.length && walk[n][1][1] <= y) { const [j, q] = walk[n++], S = pic(p.things[j][0]), moving = Math.abs(q[2]) + Math.abs(q[3]), hop = still ? 0 : Math.abs(Math.sin(blink * (4 + moving * 3) + +j)) * .07 * Math.min(2, moving); c.save(); c.translate(q[0], q[1] - hop); if (q[2] < 0) c.scale(-1, 1); put(S, -S.half, -S.up, S.w, S.h); c.restore(); } };
@@ -394,7 +399,7 @@ ZOG.add({
         if (p.goal === 'hunt' || p.goal === 'boss') s.holes.forEach((o, i) => { if (i && !o.out) arrow(o.x, o.y, radius(p, o) > R * 1.1 ? '#ff2e4a' : rim(i)); });
         if (p.goal === 'order') { let d0 = 1e9, best = null; p.things.forEach((t, j) => { if (s.gone[j] || !wanted(p, s, t[0]) || SIZE[t[0]] > R * .92) return; const [x, y] = place(p, s, j), d = Math.hypot(x - me.x, y - me.y); if (d < d0) { d0 = d; best = [x, y, t[0]]; } }); if (best) arrow(best[0], best[1], '#b4e04a', pic(best[2])); }
       }
-      const list = s.holes.length > 1 ? order(p, s) : [0], z = Math.min(4.6, tall * .4 / (list.length * 1.3)), text = i => { const o = s.holes[i], off = o.out && i; return [name(i), off ? o.back ? 'digging out' : 'gone' : feet(p, o) + ' ft', off]; }; // who's how big, in a box of its own so the town doesn't show through
+      const list = s.holes.length > 1 ? order(p, s) : [0], z = Math.min(4.6, tall * .4 / (list.length * 1.3)), text = i => { const o = s.holes[i], off = o.out && i; return [name(i), off ? o.back ? 'digging out' : 'gone' : long(feet(p, o), true), off]; }; // who's how big, in a box of its own so the town doesn't show through
       { c.font = `700 ${z}px ${FONT}`; const A = c.measureText('Barry').width + z * 1.7, one = list.length < 2, w1 = one ? c.measureText(text(0)[1]).width + z : Math.max(...list.map(i => { const [a, b] = text(i); return Math.max(A, c.measureText(a).width + z * 1.9) + c.measureText(b).width; })) + z * .8; c.fillStyle = 'rgba(35,18,47,.82)'; c.beginPath(); c.roundRect(2, 2, w1, list.length * z * 1.3 + z * .5, 2); c.fill(); c.textAlign = 'left';
         list.forEach((i, n) => { const [a, b, off] = text(i), y = 2 + z * 1.25 + n * z * 1.3; c.globalAlpha = off ? .6 : 1; c.fillStyle = rim(i); if (!one) { c.fillText(n + 1, 2 + z * .5, y); c.fillText(a, 2 + z * 1.4, y); } c.fillText(b, one ? 2 + z * .5 : 2 + Math.max(A, c.measureText(a).width + z * 1.9), y); }); c.globalAlpha = 1; }
       if (p.goal === 'order') p.list.forEach(([q, need], n) => { const left = Math.max(0, need - s.got[n]), S = pic(q), y = 7 + n * 9.5, z = Math.min(8 / S.h, 8 / S.w); c.fillStyle = 'rgba(35,18,47,.7)'; c.beginPath(); if (c.roundRect) c.roundRect(77, y - 4.7, 21, 9, 2.5); else c.rect(77, y - 4.7, 21, 9); c.fill(); put(S, 82.5 - S.w * z / 2, y - S.h * z / 2, S.w * z, S.h * z); words(left ? '× ' + left : 'Done', 96, y + 1.5, left ? 4.6 : 3.8, left ? '#fff' : '#b4e04a', 'right'); });
@@ -415,11 +420,12 @@ ZOG.add({
     function step(dt) {
       const s = G.s;
       for (const [what, a, b, x, y] of tick(p, s, dt, steer[0], steer[1])) {
-        if (what === 'eat') { const q = p.things[a][0]; if (!still && falls.length < 60) falls.push({ k: q, x, y, by: b, age: 0, turn: (a % 2 ? 1 : -1) * 1.2 }); if (!b && SIZE[q] >= 1.3) { pop(`Gulped a${/^[aeiou]/i.test(label(q)) ? 'n' : ''} ${label(q)}!`); shake = Math.min(1, SIZE[q] / 3); } else if (!b && RUNS[q]) pop(`Caught a ${label(q)}!`, '#b4e04a'); }
+        if (what === 'eat') { const q = p.things[a][0]; if (!b) { s.ate = s.ate || {}; s.ate[q] = (s.ate[q] || 0) + 1; } if (!still && falls.length < 60) falls.push({ k: q, x, y, by: b, age: 0, turn: (a % 2 ? 1 : -1) * 1.2 }); if (!b && SIZE[q] >= 1.3) { pop(`Gulped a${/^[aeiou]/i.test(label(q)) ? 'n' : ''} ${label(q)}!`); shake = Math.min(1, SIZE[q] / 3); } else if (!b && RUNS[q]) pop(`Caught a ${label(q)}!`, '#b4e04a'); }
         else if (what === 'gulp') { if (!b) { pop(`Swallowed ${name(a).replace('The', 'the')}!`, rim(a)); shake = .8; } else if (!a) { steer = [0, 0]; base = null; pop(`${name(b)} got you!`, '#ff8a9a'); shake = 1; } }
         else if (what === 'jar') { pop(JARS[a][0] + '!', JARS[a][1]); if (!still) dust.push({ x: b, y: x, r: .9, col: JARS[a][1], age: 0 }); }
       }
       G.secs = Math.floor(s.t); button();
+      { const R = gape(p, s, 0) * (.92 + .02 * s.kit[2]), mega = s.fx[1] > s.t; if (reach < 0 || R < reach * .8) reach = R; else if (R > reach && !s.holes[0].out && !mega) { const L = [...new Set(p.things.map(t => t[0]))].filter(k => SIZE[k] > reach && SIZE[k] <= R && p.things.some((t, j) => t[0] === k && !s.gone[j])); reach = R; if (L.length) { const k = L.sort((a, b) => SIZE[b] - SIZE[a])[0]; L.forEach(k => { fresh[k] = blink + 5; }); if (SIZE[k] > .3) pop(`Now you fit ${label(k, 2)}!`, '#ffe27a'); } } }
       if (over(p, s)) { going = false; G.check(); if (G.won) G.pad.innerHTML = ''; } else if (s.t - said > .4 || s.t < said) { said = s.t; G.live(); }
     }
     (function loop(now) {
