@@ -13,9 +13,12 @@ const LV = {
   aim1: { name: 'Medium', info: '8 slaps, up to 25 off each', head: 'Slap at just the right speed', aim: 8, off: 200, need: 12, swing: .05 },
   aim2: { name: 'Hard', info: '10 slaps, up to 20 off each', aim: 10, off: 200, need: 12, swing: .05 },
   aim3: { name: 'Expert', info: '12 slaps, up to 15 off each', aim: 12, off: 180, need: 12, swing: .12 },
-  [FAST]: { name: 'Fastest slap', info: '5 slaps, only the best one counts', head: 'For the record', slaps: 5, need: 20, swing: .06, best: (n, R) => R.top ? `best: ${R.top} mph` : '' },
-  [ENDLESS]: { name: 'Endless', info: 'Every slap keeps the sun up', need: 35, swing: .3, sun: 40, hits: 3, shy: 45, best: n => n ? `best: ${many(n, 'treat')}` : '' }
+  [FAST]: { name: 'Fastest slap', info: '5 slaps, only the best one counts', head: 'For the record', slaps: 5, need: 20, swing: .06, best: (n, R) => R.top ? `best: ${fast(R.top)}` : '' },
+  [ENDLESS]: { name: 'Endless', info: 'Every slap keeps the sun up', need: 35, swing: .3, sun: 40, hits: 3, shy: 45, best: n => n ? `best: ${many(n, 'treat')}` : '' },
+  duo: { name: 'Two players', info: 'Take turns. Same sunset, and the most treats wins', head: 'With a friend', turns: true, need: 35, swing: .3, sun: 45, hits: 3, shy: 45, tag: '' }
 };
+/* Speeds are kept in miles per hour, and shown the way the player likes. */
+const kmh = () => !!(ZOG.opt && ZOG.opt('llamaslam', 'kmh')), num = v => Math.round(v * (kmh() ? 1.609 : 1)), fast = v => `${num(v)} ${kmh() ? 'km/h' : 'mph'}`;
 const near = (x, a, b) => Math.max(a, Math.min(b, x)), sway = [2.5, 7.5];
 /** One visit: where it hangs, and what it brought along. */
 function visit(r, V, i) {
@@ -27,7 +30,7 @@ const climb = i => ({ need: 35 + Math.min(30, i * 1.5), hits: 3, shy: Math.max(2
 function make(r, level) {
   const V = LV[level], seed = int(r, 1e9), base = { lv: level, need: V.need, swing: V.swing, roam: V.roam || 0, hp: V.hp || 3, seed };
   if (V.aim) { const n = V.aim, marks = shuffle(r, Array.from({ length: n }, (_, i) => Math.round((40 + 105 * (i + r() * .9) / n) / 5) * 5)); return { ...base, aim: marks, max: V.off }; }
-  if (V.slaps) return { ...base, slaps: V.slaps }; if (level === ENDLESS) return { ...base, endless: 1, sun: V.sun * SEC, shy: V.shy };
+  if (V.slaps) return { ...base, slaps: V.slaps }; if (level === ENDLESS || V.turns) return { ...base, endless: 1, ...(V.turns ? { race: 1 } : {}), sun: V.sun * SEC, shy: V.shy };
   return { ...base, treats: V.treats, sun: V.sun * SEC, shy: V.shy || 0, grab: V.grab || 0, nests: V.odds ? 1 : 0, visits: Array.from({ length: 40 }, (_, i) => visit(r, V, i)) };
 }
 const VISITS = new Map();
@@ -40,7 +43,7 @@ const rand = s => { s.r = Math.imul(s.r, 1664525) + 1013904223 | 0; return (s.r 
 /** The llama swings down for visit i. */
 function come(p, s, i) { const [v] = act(p, i); s.i = i; s.x = s.xt = v.x; s.len = -4.6; s.to = v.len; s.th = 0; s.om = 0; s.hat = v.hat; s.pot = POT; s.dir = rand(s) < .5 ? 1 : -1; s.pan = v.pan ? s.dir : 0; s.turn = 0; s.hits = 0; s.up = 0; s.wait = 0; s.fear = 0; s.new = 0; }
 function start(p) {
-  const s = { t: 0, r: p.seed | 0, sun: p.sun || 0, hp: p.hp, got: 0, left: p.treats || 0, h: { x: 1.7, y: 8.2, vx: 0, vy: 0, on: 0, ax: 1.7, ay: 8.2, fx: 0, fy: 0, go: 0 }, stun: 0, safe: 0, slaps: 0, top: 0, last: 0, combo: 0, off: 0, fly: [], fx: [], end: 0 };
+  const s = { t: 0, r: p.seed | 0, sun: p.sun || 0, hp: p.hp, got: 0, left: p.treats || 0, h: { x: 1.7, y: 8.2, vx: 0, vy: 0, on: 0, ax: 1.7, ay: 8.2, fx: 0, fy: 0, go: 0 }, stun: 0, safe: 0, slaps: 0, top: 0, last: 0, combo: 0, off: 0, fly: [], fx: [], end: 0, log: [] };
   come(p, s, 0); s.len = s.to; s.om = p.swing; return s;
 }
 /** Where it can be hit, as circles: [x, y, size, ...], the belly first and then its head and legs. In a bubble, the bubble is all there is to hit. */
@@ -49,7 +52,7 @@ const fx = (s, k, x, y, m) => { if (k !== 'slap') s.fx = s.fx.filter(e => e.k !=
 const done = (p, s) => p.aim ? s.slaps >= p.aim.length || s.off > p.max : p.slaps ? s.slaps >= p.slaps : p.endless ? s.sun <= 0 || s.hp <= 0 : !s.left && !s.fly.length || s.sun <= 0 || s.hp <= 0;
 const over = (p, s) => done(p, s) && s.end > (p.aim || p.slaps ? 95 : 45);
 const won = (p, s) => over(p, s) && (p.aim ? s.off <= p.max : p.slaps || p.endless ? true : !s.left);
-const lost = (p, s) => over(p, s) && !won(p, s) && (p.aim ? `You were ${s.off} off, and ${p.max} is the most it can be. That was ${many(s.slaps, 'slap')}.` : s.hp <= 0 ? `The hornets broke up the party. There were still ${many(s.left, 'treat')} in there.` : `The sun went down and the party is over. There were still ${many(s.left, 'treat')} in there.`);
+const lost = (p, s) => over(p, s) && !won(p, s) && (p.aim ? `You were ${num(s.off)} off, and ${num(p.max)} is the most it can be. That was ${many(s.slaps, 'slap')}.` : s.hp <= 0 ? `The hornets broke up the party. There were still ${many(s.left, 'treat')} in there.` : `The sun went down and the party is over. There were still ${many(s.left, 'treat')} in there.`);
 /** Put the hand down at a spot, ready to swing. */
 function grab(s, x, y) { const h = s.h; h.x = h.ax = x; h.y = h.ay = y; h.vx = h.vy = 0; h.on = 1; h.out = 0; h.go = h.fx = h.fy = 0; }
 /** The hand met the llama. mph = how fast, dx and dy = which way. */
@@ -60,9 +63,9 @@ function slap(p, s, mph, dx, dy, x, y) {
   const dizzy = Math.abs(s.om) > 4.2 || s.safe > 0, from = -Math.sign(dx || 1);
   if (s.pan && !dizzy && s.pan === from) { s.om += kick * .9; s.h.vx *= -.5; s.h.vy *= -.3; s.stun = 58; s.combo = 0; fx(s, 'clang', x, y, mph); return; }
   if (s.hat === 'pot') { s.pot -= mph; s.om += kick * mph * .02; s.safe = 16; if (s.pot <= 0) { s.hat = ''; s.new = 1; s.wait = 0; fx(s, 'potoff', x, y, mph); } else fx(s, 'clonk', x, y, mph); return; }
-  s.slaps++; s.top = Math.max(s.top, mph); s.om = near(s.om * .3 + kick * mph * .05, -24, 24); s.safe = 26; s.hits++; s.wait = 0; s.combo = s.since < 125 ? s.combo + 1 : 1; s.since = 0;
+  s.slaps++; if (s.log) s.log.push(mph); s.top = Math.max(s.top, mph); s.om = near(s.om * .3 + kick * mph * .05, -24, 24); s.safe = 26; s.hits++; s.wait = 0; s.combo = s.since < 125 ? s.combo + 1 : 1; s.since = 0;
   let n = 0; if (p.aim) { s.off += Math.min(WORST, Math.abs(mph - p.aim[s.slaps - 1])); } else if (!p.slaps) {
-    n = Math.min(5, 1 + Math.floor((mph - V.need) / 50) + (s.combo > 1 ? 1 : 0)); if (!p.endless) { n = Math.min(n, s.left); s.left -= n; } else s.sun = Math.min(p.sun, s.sun + n * Math.max(45, 105 - s.i * 2.5));
+    n = Math.min(5, 1 + Math.floor((mph - V.need) / 50) + (s.combo > 1 ? 1 : 0)); if (!p.endless) { n = Math.min(n, s.left); s.left -= n; } else if (!p.race) s.sun = Math.min(p.sun, s.sun + n * Math.max(45, 105 - s.i * 2.5));
     for (let i = 0; i < n; i++) s.fly.push({ k: int(() => rand(s), 10), x, y, vx: near(dx * 4 + (rand(s) - .5) * 5, -5, 5) / SEC, vy: -(3 + rand(s) * 4) / SEC, to: .9 + rand(s) * 8.2, a: 0 });
   }
   fx(s, 'slap', x, y, [mph, n, s.combo, p.aim ? p.aim[s.slaps - 1] : 0]); s.halt = Math.round(3 + Math.min(200, mph) / 30);
@@ -167,21 +170,27 @@ const roundbox = (c, col, x, y, w, h, r = 0) => { c.fillStyle = col; c.beginPath
 
 const CARD = `<rect width="120" height="90" fill="#a9e4ee"/><circle cx="101" cy="22" r="11" fill="#ffd84a"/><path d="M0 66Q28 50 58 62T120 58V90H0z" fill="#7cc47c"/><path d="M0 78Q60 68 120 78V90H0z" fill="#5aa34a"/><path d="M0 0H120V8Q90 14 60 9T0 11z" fill="#7a4f2e"/>${[4, 18, 33, 47, 63, 78, 92, 108].map((x, i) => `<path transform="translate(${x} ${2 + i % 3}) rotate(${70 + i * 17 % 50})" d="M0 0Q7-7 18 0 7 7 0 0z" fill="${LEAF[i % 3]}"/>`).join('')}<path d="M79 8Q77 26 79 47" stroke="${ROPE}" stroke-width="2.600" fill="none"/><g transform="translate(79 46) rotate(9) scale(-11.6 11.6)">${[0, 1, 2, 3, 4].map(i => `<path transform="translate(-1.200 .280) rotate(${-30 + i * 11})" d="M0-.090Q-.500-.300-.900-.050-.500-.050 0 .090z" fill="${PAPER[(i * 2 + 1) % 6]}"/>`).join('')}<g transform="translate(-.620 1.620)">${svg(FAR)}</g><g transform="translate(1.020 1.620)">${svg(FAR)}</g><g transform="translate(-.980 1.660)">${svg(NEAR)}</g><g transform="translate(.600 1.660)">${svg(NEAR)}</g>${svg(BODY)}<g transform="translate(1.300 -1.360) rotate(17)">${svg(EARS2)}</g>${svg(NECK)}${svg(MANE)}${svg(HEAD)}<g transform="translate(.980 -1.340) rotate(-7)">${svg(EARS)}</g><circle cx="1.180" cy="-1.050" r=".115" fill="${INK}"/><circle cx="1.620" cy="-1.070" r=".115" fill="${INK}"/><path d="M.86-1.500Q1.100-1.620 1.300-1.500M1.420-1.520Q1.560-1.620 1.760-1.500" stroke="${INK}" stroke-width=".06" fill="none" stroke-linecap="round"/><path d="M1.680-.820Q1.920-.720 2.200-.840 2.180-.500 1.900-.520 1.700-.560 1.680-.820z" fill="#7a2a22"/><path d="M1.840-.660Q1.960-.720 2.080-.660V-.300Q2.080-.160 1.960-.160T1.840-.300z" fill="#ff7f8f"/></g>${[[52, 80, 0, 20], [104, 82, 2, -14], [68, 84, 5, 0], [110, 66, 1, 40]].map(([x, y, k, a]) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(11)">${svg(CANDY[k])}</g>`).join('')}<path d="M2 88Q8 70 25 62" stroke="#fff2d8" stroke-width="7" fill="none"/><g transform="translate(24 47) rotate(24) scale(13)">${svg(HAND)}</g><path d="M8 30L20 34M4 42L15 43M12 20L23 26" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/>`;
 const facts = p => p.aim || p.slaps;
-const tell = (p, s) => { const n = p.aim ? s.slaps : 0; return p.aim ? n < p.aim.length ? `Slap ${n + 1} of ${p.aim.length}: hit it at ${p.aim[n]} mph. ${s.off} off so far, ${p.max} is the most.` : '' : ''; };
+/** Every slap of a game as a bar, the fastest one in red. In the levels with a number, a small line shows how fast each one should have been. */
+function chart(p, s) {
+  const all = s.log || [], A = all.slice(-40), from = all.length - A.length, n = A.length; if (n < 2) return ''; const goal = i => p.aim ? p.aim[from + i] : 0, most = Math.max(...A, ...A.map((_, i) => goal(i))), at = A.indexOf(Math.max(...A)), w = Math.min(22, 300 / n), b = Math.max(3, Math.min(12, w - 2)), h = v => +(v / most * 38).toFixed(1), x = i => +(i * w + (w - b) / 2).toFixed(1), W = Math.ceil(n * w), mean = all.reduce((a, v) => a + v, 0) / all.length, tx = x(at) + b / 2;
+  return `<svg class="chart" viewBox="0 0 ${Math.max(W, 90)} 56" width="${Math.max(W, 90)}" height="56" role="img" aria-label="Your slaps, one after the other: ${A.map(num).join(', ')} ${kmh() ? 'km/h' : 'mph'}">${A.map((v, i) => `<path d="M${x(i)} 54v${-Math.max(0, h(v) - 3)}q0-3 3-3h${(b - 6).toFixed(1)}q3 0 3 3v${Math.max(0, h(v) - 3)}z" fill="var(--${i === at ? 'hot' : 'dim'})" stroke-width="0"><title>Slap ${from + i + 1}: ${fast(v)}${goal(i) ? `, should be ${num(goal(i))}` : ''}</title></path>${goal(i) ? `<path d="M${x(i) - 2} ${54 - h(goal(i))}h${b + 4}" stroke="var(--text)" stroke-width="2"/>` : ''}`).join('')}<path d="M0 54.5H${W}" stroke="var(--line)"/><text x="${tx}" y="11" text-anchor="${tx < 14 ? 'start' : tx > Math.max(W, 90) - 14 ? 'end' : 'middle'}" fill="var(--text)" font-size="12" font-weight="700">${num(A[at])}</text></svg>${from ? `Your last ${n} of ${all.length} slaps` : many(n, 'slap')}, ${fast(mean)} on average.${p.aim ? ' The lines are the speeds they should have been.' : ''}`;
+}
+const tell = (p, s) => { const n = p.aim ? s.slaps : 0; return p.aim ? n < p.aim.length ? `Slap ${n + 1} of ${p.aim.length}: hit it at ${fast(p.aim[n])}. ${num(s.off)} off so far, ${num(p.max)} is the most.` : '' : ''; };
 
 ZOG.add({
   id: 'llamaslam', name: 'Llamaslam', kind: 'Swing and slap', arcade: true, noTime: true, unit: 'piñata',
   goal: 'This llama piñata came alive, and it won\'t give up its candy without a fight. Swing the big foam hand: the faster the slap, the more falls out.',
   theme: { bg: '#dff3c8', rise: '#c5e6a6', line: '#7fb45c', text: '#1f3a14', dim: '#41632f', hot: '#b8321f', ink: '#ffffff' }, art: CARD,
   keys: 'The left and right arrows slap.',
-  rules: ['Hold the foam hand and swing it at the llama. It sits on a springy arm, so pull back first and then whip it forward to go faster than your finger. Let go in the middle of a swing and it flies on.', 'The faster the slap, the more treats fall out. A second slap while the llama is still reeling shakes out even more.', 'Meeting it head-on counts too: if it swings toward your hand, that speed is added.', 'You have until the sun goes down. The number in the sun is how many seconds are left.', 'From Medium on, it gets nervous if you wave the hand around right next to it, and hides in the leaves. Swing from a distance!', '<b>Frying pan:</b> it stops slaps from that side. Lift your finger, put it down on the other side and swing before the pan gets there.', '<b>Pot on its head:</b> it takes one really fast slap or a few softer ones to knock it off.', `<b>Bubble:</b> pop it with a gentle push, ${BUBBLE} mph at most. Anything faster bounces off.`, '<b>Hornets:</b> touch their nest and it costs you a heart.', 'In the levels with a number on its belly, hit the llama at just that speed. How far off you were adds up.', 'On a keyboard, the arrow keys slap from either side. How fast depends on the bar at that moment.'],
-  tags: ['Exact'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, best: v.best, solo: undefined }])), make, start, won, lost,
-  clock: (p, s) => p.aim ? `${s.off} off` : p.slaps ? `${s.slaps}/${p.slaps}` : `${p.nests || p.endless ? '♥'.repeat(Math.max(0, s.hp)) + ' ' : ''}${Math.ceil(s.sun / SEC)}`,
-  rate: (p, s) => p.aim ? [s.off * 2 <= p.max ? 3 : s.off * 1.35 <= p.max ? 2 : 1, `Stay within ${Math.floor(p.max / 2)} for all three stars.`] : 0,
-  extra: (p, s) => p.slaps ? `Your fastest slap: ${s.top} mph. ${s.top >= 200 ? 'That one will be told in legends!' : s.top >= 150 ? 'The llama is still spinning.' : 'Pull back first, then whip it!'}` : p.aim ? `${s.off} off in ${many(s.slaps, 'slap')}, ${p.max} was the most. ${s.off * 2 < p.max ? 'What a feel for speed!' : ''}` : p.endless ? `${many(s.got, 'treat')} for everyone. Fastest slap: ${s.top} mph.` : `Candy for everyone! Fastest slap: ${s.top} mph.`,
+  rules: ['Hold the foam hand and swing it at the llama. It sits on a springy arm, so pull back first and then whip it forward to go faster than your finger. Let go in the middle of a swing and it flies on.', 'The faster the slap, the more treats fall out. A second slap while the llama is still reeling shakes out even more.', 'Meeting it head-on counts too: if it swings toward your hand, that speed is added.', 'You have until the sun goes down. The number in the sun is how many seconds are left.', 'From Medium on, it gets nervous if you wave the hand around right next to it, and hides in the leaves. Swing from a distance!', '<b>Frying pan:</b> it stops slaps from that side. Lift your finger, put it down on the other side and swing before the pan gets there.', '<b>Pot on its head:</b> it takes one really fast slap or a few softer ones to knock it off.', `<b>Bubble:</b> pop it with a gentle push, ${BUBBLE} mph (${Math.round(BUBBLE * 1.609)} km/h) at most. Anything faster bounces off.`, '<b>Hornets:</b> touch their nest and it costs you a heart.', 'In the levels with a number on its belly, hit the llama at just that speed. How far off you were adds up.', 'With <b>Two players</b>, you take turns with the same llama, and nothing keeps the sun up.', 'On a keyboard, the arrow keys slap from either side. How fast depends on the bar at that moment.'],
+  options: [{ key: 'kmh', label: 'Speeds in km/h', def: false }], points: (p, s) => s.got + s.fly.length, tell: n => many(n, 'treat'), aside: chart,
+  tags: ['Exact'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, best: v.best, tag: v.tag, turns: v.turns, noUndo: v.turns }])), make, start, won, lost,
+  clock: (p, s) => p.aim ? `${num(s.off)} off` : p.slaps ? `${s.slaps}/${p.slaps}` : `${p.nests || p.endless ? '♥'.repeat(Math.max(0, s.hp)) + ' ' : ''}${Math.ceil(s.sun / SEC)}`,
+  rate: (p, s) => p.aim ? [s.off * 2 <= p.max ? 3 : s.off * 1.35 <= p.max ? 2 : 1, `Stay within ${num(Math.floor(p.max / 2))} for all three stars.`] : 0,
+  extra: (p, s) => p.slaps ? `Your fastest slap: ${fast(s.top)}. ${s.top >= 200 ? 'That one will be told in legends!' : s.top >= 150 ? 'The llama is still spinning.' : 'Pull back first, then whip it!'}` : p.aim ? `${num(s.off)} off in ${many(s.slaps, 'slap')}, ${num(p.max)} was the most. ${s.off * 2 < p.max ? 'What a feel for speed!' : ''}` : p.endless ? `${many(s.got, 'treat')} for everyone. Fastest slap: ${fast(s.top)}.` : `Candy for everyone! Fastest slap: ${fast(s.top)}.`,
   status(p, s) {
-    if (!s.t) return p.aim ? `Swing the hand at the llama at the speed on its belly: ${p.aim[0]} mph.` : 'Hold the hand and swing it at the llama, fast!'; if (p.aim) return tell(p, s); if (p.slaps) return s.slaps ? `Fastest so far: ${s.top} mph. ${many(p.slaps - s.slaps, 'slap')} left.` : 'Pull back, then whip it!';
-    const [v] = act(p, s.i); return p.endless ? `${many(s.got, 'treat')} so far. Every slap keeps the sun up.` : !s.left ? 'That was the last one!' : s.hat === 'bubble' ? `Pop the bubble gently, ${BUBBLE} mph at most.` : s.hat === 'pot' ? 'Knock that pot off its head!' : v.pan ? `Get around the pan! ${many(s.left, 'treat')} to go.` : v.nest ? `Mind the hornets! ${many(s.left, 'treat')} to go.` : `${many(s.left, 'treat')} to go.`;
+    if (!s.t) return p.aim ? `Swing the hand at the llama at the speed on its belly: ${fast(p.aim[0])}.` : 'Hold the hand and swing it at the llama, fast!'; if (p.aim) return tell(p, s); if (p.slaps) return s.slaps ? `Fastest so far: ${fast(s.top)}. ${many(p.slaps - s.slaps, 'slap')} left.` : 'Pull back, then whip it!';
+    const [v] = act(p, s.i), togo = many(s.left + s.fly.length, 'treat'); return p.endless ? `${many(s.got, 'treat')} so far. ${p.race ? 'Get as many as you can before the sun is down!' : 'Every slap keeps the sun up.'}` : !s.left ? 'That was the last one!' : s.hat === 'bubble' ? `Pop the bubble gently, ${fast(BUBBLE)} at most.` : s.hat === 'pot' ? 'Knock that pot off its head!' : v.pan ? `Get around the pan! ${togo} to go.` : v.nest ? `Mind the hornets! ${togo} to go.` : `${togo} to go.`;
   },
   view(G) {
     const { p } = G; let said = '', clock = 0, aim = null, seen = null, ghosts = [], key = null, shown = 0, beat = 0;
@@ -196,7 +205,7 @@ ZOG.add({
       if (face !== 'ow' && face !== 'laugh' && face !== 'dizzy') { const dx = (s.h.x - s.x) * (turn < 0 ? -1 : 1) - 1.3, dy = s.h.y - (TOP + s.len - 1), d = Math.sqrt(dx * dx + dy * dy) || 1, z = face === 'scared' ? .07 : .115; for (const e of [1.1, 1.54]) dot(c, INK, e + dx / d * .1, -1.08 + dy / d * .11, z); }
       sprite(c, 'll' + face, [.6, -1.8, 1.9, 1.8], 0, 0, 1, FACE[face]);
       if (s.hat === 'pot') { const u = 1 - near(s.pot / POT, 0, 1); stamp(c, POTHAT, 1.3, -1.12 - u * .25, .72, false, u * .35 + .05); } if (s.pan && !hot && s.hat !== 'bubble') stamp(c, PAN, 2.2, .5, .95, false, 2.95); c.restore(); c.restore();
-      if (p.aim && s.slaps < p.aim.length) { roundbox(c, INK, -1, .32, 2, 1.12, .16); roundbox(c, '#fffdf4', -.92, .4, 1.84, .96, .12); caption(c, p.aim[s.slaps], 0, .89, .86, '#b8321f', null); }
+      if (p.aim && s.slaps < p.aim.length) { roundbox(c, INK, -1, .32, 2, 1.12, .16); roundbox(c, '#fffdf4', -.92, .4, 1.84, .96, .12); caption(c, num(p.aim[s.slaps]), 0, .89, num(p.aim[s.slaps]) > 199 ? .76 : .86, '#b8321f', null); }
       if (s.hat === 'bubble') sprite(c, 'llbub', [-2.7, -2.7, 5.4, 5.4], .2 * turn, .4, 1 + Math.sin(s.t * .07) * .015, b => { const g = b.createRadialGradient(-.6, -.7, .3, 0, 0, 2.6); g.addColorStop(0, 'rgba(255,255,255,.08)'); g.addColorStop(.8, 'rgba(190,240,255,.24)'); g.addColorStop(1, 'rgba(255,200,240,.6)'); b.fillStyle = g; b.beginPath(); b.arc(0, 0, 2.6, 0, 7); b.fill(); b.strokeStyle = 'rgba(255,255,255,.9)'; b.lineWidth = .07; b.stroke(); b.lineWidth = .17; b.beginPath(); b.arc(0, 0, 2.15, 3.5, 4.4); b.stroke(); });
       c.restore();
     }
@@ -217,25 +226,25 @@ ZOG.add({
       for (const f of s.fx) {
         const a = Math.min(1, f.a / 55), x = near(f.x, 2, 8), y = near(f.y, 2.4, 10.5); if (f.k === 'slap') {
           const [mph, n, combo, goal] = f.m, z = .8 + Math.min(1.2, mph / 130), q = f.a / 80; if (q < .22) { c.globalAlpha = 1 - q * 3.5; stamp(c, HOP, f.x, f.y, z * (1 + q * 3), false, 1); c.globalAlpha = 1; } for (let i = 0; i < 8 + mph / 12 && q < .5; i++) { const u = i * 2.4, m = z * (.8 + q * 5); c.globalAlpha = 1 - q * 2; c.save(); c.translate(f.x + Math.cos(u) * m, f.y + Math.sin(u) * m + q * q * 5); c.rotate(u + q * 9); c.fillStyle = PAPER[i % 6]; c.fillRect(-.14, -.08, .28, .16); c.restore(); }
-          const off = goal ? Math.abs(mph - goal) : 0; c.globalAlpha = Math.min(1, 3 - q * 3); const top = near(f.y - 1.6 - q * .8, 2.2, 9); caption(c, goal ? off ? `${off} off` : 'Spot on!' : WORDS.find(w => mph >= w[0])[1], x, top, goal ? .78 : .8 + Math.min(.5, mph / 400), goal && off > 25 ? '#ffb9a0' : GOLD); caption(c, `${mph} mph`, x, top + 1.1, 1.05, '#fff'); if (combo > 1 && n) caption(c, `${combo} in a row!`, x, top + 2, .56, '#d4f7b0'); c.globalAlpha = 1;
+          const off = goal ? Math.abs(mph - goal) : 0; c.globalAlpha = Math.min(1, 3 - q * 3); const top = near(f.y - 1.6 - q * .8, 2.2, 9); caption(c, goal ? off ? `${num(off)} off` : 'Spot on!' : WORDS.find(w => mph >= w[0])[1], x, top, goal ? .78 : .8 + Math.min(.5, mph / 400), goal && off > 25 ? '#ffb9a0' : GOLD); caption(c, fast(mph), x, top + 1.1, 1.05, '#fff'); if (combo > 1 && n) caption(c, `${combo} in a row!`, x, top + 2, .56, '#d4f7b0'); c.globalAlpha = 1;
         } else {
           const t = { tickle: 'Hee hee! Faster!', clang: 'Clang!', clonk: 'Clonk!', potoff: 'Off with the pot!', boing: 'Boing! Gently!', pop: 'Pop!', sting: 'Ouch! Hornets!', took: 'It ate one of yours!', fled: 'It got scared!' }[f.k]; c.globalAlpha = Math.min(1, 2.4 - a * 2.4); caption(c, t, W / 2 + near(x - W / 2, -1.2, 1.2), y - 1.2 - a * .7, .72, f.k === 'sting' || f.k === 'took' ? '#ffb9a0' : '#fff'); c.globalAlpha = 1;
           if (f.k === 'potoff') stamp(c, POTHAT, f.x + a * 5 * (f.x < 5 ? 1 : -1), f.y - a * 6 + a * a * 9, .9, false, a * 9);
         }
       }
       if (p.aim || p.slaps) { const n = p.slaps || p.aim.length, w = Math.min(.5, 8 / n); for (let i = 0; i < n; i++) dot(c, i < s.slaps ? '#b8321f' : 'rgba(255,255,255,.75)', W / 2 + (i - (n - 1) / 2) * w, H - .4, .15); } else caption(c, p.endless ? s.got : `${s.got} of ${s.got + s.left + s.fly.length}`, W / 2, H - .42, .62, '#fff', '#7a1f14');
-      if (s.top && !p.aim) caption(c, `Top ${s.top} mph`, .35, 2.15, .48, '#fff', '#1f3a14', 'left');
+      if (s.top && !p.aim) caption(c, `Top ${fast(s.top)}`, .35, 2.15, .48, '#fff', '#1f3a14', 'left');
       if (key) { roundbox(c, INK, 2.9, 9.5, 4.2, .5, .25); roundbox(c, GOLD, 2.98, 9.58, 4.04 * key.v, .34, .17); }
-      if (!go.going && !G.won) { c.fillStyle = 'rgba(31,58,20,.88)'; c.fillRect(0, 8.7, W, 2.2); caption(c, on ? 'Paused' : 'Swing the hand', W / 2, 9.4, .85, '#fff', null); caption(c, on ? 'Touch the board to go on' : facts(p) ? 'Pull back, then whip it' : 'Fast, right at the llama', W / 2, 10.25, .6, '#d9f2c4', null); } c.restore();
+      if (!go.going && !G.won) { c.fillStyle = 'rgba(31,58,20,.88)'; c.fillRect(0, 8.7, W, 2.2); caption(c, on ? 'Paused' : G.turn ? `${G.turn}, swing!` : 'Swing the hand', W / 2, 9.4, .85, '#fff', null); caption(c, on ? 'Touch the board to go on' : facts(p) ? 'Pull back, then whip it' : 'Fast, right at the llama', W / 2, 10.25, .6, '#d9f2c4', null); } c.restore();
     });
-    const keep = () => { const R = G.rec, s = G.s; if (!R) return; if (s.top > (R.top || 0)) R.top = s.top; if (p.endless) R.peak = Math.max(R.peak || 0, s.got); };
+    const keep = () => { const R = G.rec, s = G.s; if (!R || G.turn) return; if (s.top > (R.top || 0)) R.top = s.top; if (p.endless) R.peak = Math.max(R.peak || 0, s.got); };
     function step(dt) {
       clock += dt; const s = G.s, n = Math.floor(clock * SEC + 1e-6); let i = 0; if (s !== seen) { seen = s; s.h.on = 0; aim = null; ghosts = []; }
       while (i < n) {
         i++; clock -= 1 / SEC; go.mark(); beat++; if (key) { if (key.go) { key.go++; const u = key.go / 10; aim = [s.x + key.d * (-4.4 + 7 * u * u * (.35 + key.p * 1.05)), key.y]; if (key.go > 13) { key.go = 0; aim = null; s.h.on = 0; } } else key.v = Math.abs(((beat / 55) % 2) - 1); }
         const was = s.slaps; tick(p, s, aim && i < n ? [s.h.ax + (aim[0] - s.h.ax) / (n - i + 1), s.h.ay + (aim[1] - s.h.ay) / (n - i + 1)] : aim, wide()); if (s.slaps !== was || p.endless) keep(); if (won(p, s) || lost(p, s)) { keep(); aim = null; paint(); return G.check(); }
       }
-      shown += (s.dir - shown) * (1 - .7 ** go.n); const t = [s.left, s.hp, s.got, s.i, s.hat, s.slaps, s.t > 0, s.top, p.sun ? Math.ceil(s.sun / SEC) : 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
+      shown += (s.dir - shown) * (1 - .7 ** go.n); const t = [s.left, s.hp, s.got, s.i, s.hat, s.slaps, s.fly.length, s.t > 0, s.top, p.sun ? Math.ceil(s.sun / SEC) : 0].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
     }
     const go = live(G, step, () => { aim = null; G.s.h.on = 0; paint(); }, s => [[s, 'x', 'len', 'th', 'om', { tag: s.i }], [s.h, 'x', 'y', 'vx', 'vy', { tag: s.h.on }], ...s.fly.map(e => [e, 'x', 'y', 'a']), ...s.fx.map(e => [e, 'a'])]);
     return {

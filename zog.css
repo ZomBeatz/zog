@@ -70,7 +70,7 @@ h1{font:800 34px/1.1 Roboto,system-ui,sans-serif;letter-spacing:-.5px}
 #stage{flex:1;min-height:0;display:grid;place-items:center;position:relative}#kcur{position:absolute;box-sizing:border-box;border:3px solid #ffc62e;border-radius:4px;box-shadow:0 0 0 2px #17151f;pointer-events:none;z-index:2}#kcur[hidden]{display:none}
 #board{touch-action:none;position:relative}#board>svg{width:100%;height:100%;overflow:visible}
 #note{min-height:88px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:4px;color:var(--dim)}
-#note p{color:var(--text)}#note .row{display:flex;gap:18px}
+#note p{color:var(--text)}#note .row{display:flex;gap:18px}#note .aside{font-size:14px;line-height:1.35}#note .aside b{color:var(--text)}#note .chart{display:block;max-width:100%;margin-bottom:2px;overflow:visible}
 .go{background:var(--hot);color:var(--ink);font-weight:700;border-radius:8px;min-height:48px;padding:0 22px}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;flex:none}
 .tools button,.key{background:var(--rise);border-radius:8px;min-height:50px;font-weight:500}

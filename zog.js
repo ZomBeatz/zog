@@ -43,6 +43,7 @@ const numOf = (g, lv) => g.levels[lv].daily ? today() : rec(g).num[lv] || 1;
 /** Has this player ever opened this game? */
 const tried = g => { const R = rec(g); return !!R.met || [R.num, R.best, R.games].some(o => Object.keys(o).length); };
 const opt = (g, k) => { const v = db.opt[g.id + '.' + k]; if (v !== undefined) return v; const o = g.options.find(o => o.key === k); return db.school && o.school !== undefined ? o.school : o.def; };
+ZOG.opt = (id, k) => opt(ZOG.get(id), k); // for texts that a game makes without a board at hand
 /** A card over the page, to read something on. The way back closes it too. */
 function card(title, html) { const d = $('card'); d.innerHTML = `<h2 id="cardname">${title}</h2>${html}<button class="go">Close</button>`; d.onclick = e => { if (e.target === d || e.target.matches('.go')) d.close(); }; d.showModal(); d.scrollTop = 0; }
 const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.length - 1) : 0, look = g => g.looks ? g.looks[lookOf(g)].theme : g.theme; // some games come in several colors
@@ -50,7 +51,7 @@ const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.leng
 const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : g.levels[lv].stages || num === numOf(g, lv) ? lv : lv + '#';
 /** Levels you play for a best score go on as long as you can, so counting them means nothing. */
 const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; return last && n > last ? 'All done' : step_(g.levels[lv]) + ' ' + n; }, step_ = L => L.step || 'Stage';
-const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
+const lone = L => !!(L.solo || L.turns || L.best && !L.stages && !L.counted);
 /* Every game has one Play button, for the level you were on, with a small switch under it for its levels. Whatever has a heading of its own (head) waits behind "More ways to play", or what the game calls it (ways).
    Two sorts are a little different. pick: the switch is all there is. main: Play always goes to that level, and all the others wait. list: a game that is a list of different things, so it stays one. off: not on the menu.
    little: a small start for young players. It's first on the switch, but nobody begins there without picking it.
@@ -681,10 +682,10 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
+  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
-  G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
+  G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, turn: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
     opt: k => opt(g, k), look: lookOf(g) };
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
@@ -775,6 +776,16 @@ function finishDaily(good) {
   $('note').innerHTML = `${good ? `<div class="earned">${crown(got, 54)}<p>${CROWNS[got]}${got === 3 ? '!' : ' won.'} ${g.noTime ? '' : `Won in ${time(G.secs)}. `}${n > old ? days(n) + '!' : got < 3 && L.includes(null) ? 'Win another trial to upgrade it.' : ''}${bare ? ' And not a single hint!' : ''}${pay}</p></div>` : `<p>${g.lost(G.p, G.s)}</p>`}<div class="row"><button class="go" id="next">${again ? 'Try again' : 'Back to daily trials'}</button></div>`;
   $('next').onclick = () => { if (again) { nav++; play(g, lv, d); } else history.back(); };
 }
+/* Two players on one device, one after the other: the very same board twice, and the better score wins. A level with turns: true works that way, in games with points(p, s) and tell(points), which says them in words.
+   duel = { num: the round, a: what the first one got, w: rounds won }. Whoever went first goes second in the next round. */
+const duel = (g, lv) => { const R = rec(g), D = R.duel = R.duel || {}, num = numOf(g, lv); if (!D[lv]) D[lv] = { num, w: [0, 0] }; if (D[lv].num !== num) { D[lv].num = num; delete D[lv].a; } return D[lv]; };
+const turnOf = (g, lv) => { const q = duel(g, lv); return (q.num % 2 ? 0 : 1) ^ (q.a === undefined ? 0 : 1); };
+function finishTurn() {
+  const { g, lv, p, s } = G, R = rec(g), q = duel(g, lv), me = turnOf(g, lv), mine = g.points(p, s), who = i => `Player ${i + 1}`; let text = '', on = ''; ended = Date.now(); G.won = true; G.hint = G.say = null; delete R.games[G.slot]; just = { k: [g.id, lv, p.num].join(), p };
+  if (q.a === undefined) { q.a = mine; text = `${who(me)}: ${g.tell(mine)}. Now hand it over. ${who(1 - me)} gets exactly the same ${g.unit || 'game'}.`; on = `${who(1 - me)}, your turn`; ZOG.noise('win'); }
+  else { const a = q.a, best = mine === a ? -1 : mine > a ? me : 1 - me; delete q.a; if (best >= 0) q.w[best]++; R.num[lv] = p.num + 1; text = `${best < 0 ? `A tie! You both got ${g.tell(mine)}.` : `<b>${who(best)} wins</b>, ${g.tell(Math.max(a, mine))} to ${Math.min(a, mine)}!`} Rounds won: ${q.w[0]} for player 1, ${q.w[1]} for player 2.`; on = 'Another round'; ZOG.noise('best'); }
+  save(); G.el.classList.add('won'); draw(); const aside = g.aside && g.aside(p, s, true, R); $('note').innerHTML = `<p>${text}</p>${aside ? `<div class="aside">${aside}</div>` : ''}<div class="row"><button class="go" id="next">${on}</button></div>`; $('next').onclick = () => { nav++; play(g, lv); }; board(g, lv);
+}
 /** A finished stage: stars, pay, and on to the next. */
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
@@ -791,7 +802,7 @@ const AGAIN = '<button class="text" id="again">Again for 3 stars</button>', redo
 function onto(g, lv, n) { history.replaceState({ id: g.id, lv, n }, ''); nav++; play(g, lv, undefined, n); }
 function finish(good) {
   if (G.D) return finishDaily(good);
-  if (G.stage) return finishStage(good);
+  if (G.stage) return finishStage(good); if (G.turn) return finishTurn();
   const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (g.arcade || g.retry || G.slot === lv + '#');
   ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && !hints ? fresh1 ? earn(pays(g, lv)) : g.bonus && g.bonus(R, { lv, p, s }) ? earn(1) : '' : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs; tally(good); dropped = null;
@@ -801,8 +812,9 @@ function finish(good) {
   if (mark) { const S = R.got = R.got || {}, T = S[lv] = S[lv] || {}; T[num] = Math.max(T[num] || 0, mark[0]); }
   if (g.log) g.log(R, { lv, p, s, good, fresh: fresh1, hints, secs: G.secs, num }); if (g.levels[lv].daily && g.share) R.share = [num, share(g, p, s, good)];
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
-  G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
+  const aside = g.aside && g.aside(p, s, good, R); G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
   $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily && g.share) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
+  if (aside) $('note').querySelector('.row').insertAdjacentHTML('beforebegin', `<div class="aside">${aside}</div>`); // a quieter word under the result
   const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { if (more.show) return card(...more.show); more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
   if (g.levels[lv].track) { const over = num >= g.levels[lv].last; $('next').textContent = over ? 'All done' : 'Next lesson'; $('next').onclick = () => over ? history.back() : onto(g, lv, num + 1); warm(g); return; }
   $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (again ? num !== numOf(g, lv) : to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
@@ -844,7 +856,7 @@ let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
   if (K) { K = null; aim(); } // a finger or the mouse takes over from the arrow keys
-  if (G && G.won && (G.view.land || G.g.quick)) { if ((G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again. quick = games you start over all the time
+  if (G && G.won && (G.view.land || G.g.quick)) { if (!G.turn && (G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again. quick = games you start over all the time
   if (G && G.view.land) { // games where every moment counts hear about a finger as soon as it lands, and when it lifts
     if (e.button > 0) return; try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } return G.view.land(...where(e), e.pointerId);
   }
@@ -913,7 +925,7 @@ function aim() {
 }
 const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
 const freeKey = k => { // keys that work in every game
-  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > 600 && click('next');
+  const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > (G.turn ? 1600 : 600) && click('next');
   return low === 'h' ? click('hint') : low === 'u' ? click('undo') : low === 'r' ? click('clear') : low === 'm' ? (hush(true), true) : false;
 };
 document.onkeydown = e => {
