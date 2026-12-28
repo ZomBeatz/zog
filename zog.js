@@ -57,10 +57,10 @@ const shown = g => Object.keys(g.levels).filter(lv => !g.levels[lv].off || live(
 /** The kinds a game's switch offers. shows(level, opt) lets a setting choose between two sets of them. */
 const pickable = g => Object.keys(g.levels).filter(k => !g.levels[k].off && (!g.shows || g.shows(k, q => opt(g, q))));
 const picked = g => { const lv = db.opt[g.id + '.pick'], L = pickable(g), same = lv && g.levels[lv] && L.find(k => g.levels[k].name === g.levels[lv].name); return L.includes(lv) ? lv : same || L.find(k => live(g, k)) || L[0]; };
-/** The levels on the switch under Play: everything up to the next heading. */
-const upFront = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !g.levels[lv].daily), k = L.findIndex((lv, i) => i && g.levels[lv].head); return k < 0 ? L : L.slice(0, k); };
+/** The levels on the switch under Play: everything up to the next heading. The daily puzzle and the player's own word list have a row of their own. */
+const apart = L => !!(L.daily || L.own), upFront = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !apart(g.levels[lv])), k = L.findIndex((lv, i) => i && g.levels[lv].head); return k < 0 ? L : L.slice(0, k); };
 /** The level Play goes to: the one you chose or played last, or else the one you've done the most of. */
-const lastOn = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !g.levels[lv].daily), lv = db.opt[g.id + '.pick'], old = (db.last || []).find(q => q[0] === g.id), N = rec(g).num; return L.includes(lv) ? lv : old && L.includes(old[1]) ? old[1] : L.find(k => live(g, k)) || [...L.filter(k => !g.levels[k].little), ...L.filter(k => g.levels[k].little)].reduce((a, b) => (N[b] || 1) > (N[a] || 1) ? b : a); };
+const lastOn = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !apart(g.levels[lv])), lv = db.opt[g.id + '.pick'], old = (db.last || []).find(q => q[0] === g.id), N = rec(g).num; return L.includes(lv) ? lv : old && L.includes(old[1]) ? old[1] : L.find(k => live(g, k)) || [...L.filter(k => !g.levels[k].little), ...L.filter(k => g.levels[k].little)].reduce((a, b) => (N[b] || 1) > (N[a] || 1) ? b : a); };
 /** What a board is called: its level and number, or just its number. */
 const called = (g, lv, num) => g.pick && !g.levels[lv].off ? `${g.unit[0].toUpperCase() + g.unit.slice(1)}\u00a0${num}` : `${g.levels[lv].full}\u00a0${num}`;
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -71,16 +71,18 @@ for (const g of ZOG.games) if (g.adopt && (db.g[g.id] || g.from && db.g[g.from])
 let rush = null; // the board someone is waiting for, which everything else makes way for
 let just = null; // the last finished board
 const making = {}, fresh = (g, b) => !b || (b.rev || 0) === (g.rev || 0) && b.v !== 0; // v: 0 marks boards spoiled by a short-lived bug
+/** What the player picked that changes the boards themselves, like a theme or a list of words, in a few letters. A board made for another pick isn't used. */
+const ownOf = (g, lv) => g.own ? g.own(lv, k => opt(g, k)) : '', suits = (g, lv, b) => !b || (b.chose || '') === ownOf(g, lv);
 function board(g, lv, num = numOf(g, lv)) {
-  const k = [g.id, lv, num].join(); if (just && just.k === k && fresh(g, just.p)) return Promise.resolve(just.p); // the one that was only just finished
-  if (num !== numOf(g, lv)) return ZOG.generate(g, lv, num); // an earlier one, played again
+  const k = [g.id, lv, num].join(); if (just && just.k === k && fresh(g, just.p) && suits(g, lv, just.p)) return Promise.resolve(just.p); // the one that was only just finished
+  const own = ownOf(g, lv); if (num !== numOf(g, lv)) return ZOG.generate(g, lv, num, null, 0, own); // an earlier one, played again
   const b = rec(g).boards[lv];
-  if (b && b.num === num && fresh(g, b)) return Promise.resolve(b);
-  if (b && !fresh(g, b)) delete rec(g).games[lv]; // the game was retuned, so its old board goes
-  const skip = (rec(g).skip || {})[lv] || 0, m = k + '+' + skip;
-  return making[m] = making[m] || ZOG.generate(g, lv, num, () => rush && rush !== k, skip).then(p => { delete making[m]; if (((rec(g).skip || {})[lv] || 0) === skip) { rec(g).boards[lv] = p; save(); } return p; });
+  if (b && b.num === num && fresh(g, b) && suits(g, lv, b)) return Promise.resolve(b);
+  if (b && !(fresh(g, b) && suits(g, lv, b))) delete rec(g).games[lv]; // the game was retuned, so its old board goes
+  const skip = (rec(g).skip || {})[lv] || 0, m = [k, skip, own].join('+');
+  return making[m] = making[m] || ZOG.generate(g, lv, num, () => rush && rush !== k, skip, own).then(p => { delete making[m]; if (((rec(g).skip || {})[lv] || 0) === skip && suits(g, lv, p)) { rec(g).boards[lv] = p; save(); } return p; });
 }
-async function warm(g) { for (const lv of shown(g)) await board(g, lv); }
+async function warm(g) { for (const lv of shown(g)) if (!g.levels[lv].own || ZOG.list()) await board(g, lv); }
 
 /* ---------- Coins and hints. A hint costs coins, and finishing something without hints earns them. In the daily trials there's one hint per game, and coins can't buy another. ---------- */
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, PURSE = 30, SPOTLESS = 10;
@@ -188,9 +190,16 @@ function dailyPage() {
 /** Today's trials as a few lines of text to paste in a message. Only what was won and how fast: no names, nothing else about the player. */
 async function brag(D, P) {
   const L = D.log[D.day], got = solved(L), lines = [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, `${got ? CROWNS[got] : 'No crown yet'} (${got} of 3)`, ...P.map(({ g }, i) => { const v = L[i]; return v === null ? `\u2B1C ${g.name}` : v < 0 ? `\u274C ${g.name}` : `\u2705 ${g.name}${g.noTime ? '' : ' ' + time(v)}`; }), 'zog.zombeatzmedia.com'], text = lines.join('\n');
+  $('bragged').textContent = await copied(text) ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.';
+}
+/** A daily puzzle's result as text: how it went, but not the answer. */
+const share = (g, p, s, good) => [`ZOG ${g.name}, ${DATE(p.num, { month: 'long', day: 'numeric' })}`, g.share(p, s, good), 'zog.zombeatzmedia.com'].join('\n');
+const pass1 = async (b, text) => { b.textContent = await copied(text) ? 'Copied!' : 'It couldn\'t be copied'; };
+/** Put some text where it can be pasted. Says whether that worked. */
+async function copied(text) {
   let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { /* not allowed here, so copy it the old way */ }
   if (!ok) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { /* no way to copy */ } t.remove(); }
-  $('bragged').textContent = ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.';
+  return ok;
 }
 /** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', miss(day) = whether it was played and missed, tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
 function monthly(box, M, back = 0) {
@@ -254,7 +263,7 @@ async function unpack(code) {
 /* ---------- Moving between screens ---------- */
 let nav = 0, G = null, wantTab = null, hubY = {};
 history.scrollRestoration = 'manual';
-const PAGES = ['hub', 'daily', 'keep', 'mail', 'stats', 'menu', 'map', 'help', 'play'];
+const PAGES = ['hub', 'daily', 'keep', 'mail', 'stats', 'list', 'menu', 'map', 'help', 'play'];
 const ROOT = { bg: '#17151f', rise: '#25212f', line: '#3b3548', text: '#f1ede2', dim: '#aca4bd', hot: '#b4e04a', ink: '#17151f' };
 function theme(t) {
   for (const k in t) document.documentElement.style.setProperty('--' + k, t[k]);
@@ -267,13 +276,14 @@ const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
   if (!$('hub').hidden) hubY[kind] = scrollY; keepBoard();
   leave(); G = null; nav++; bright(false); $('wait').hidden = true;
-  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.mail ? 'mail' : st && st.stats ? 'stats' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
+  const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.mail ? 'mail' : st && st.stats ? 'stats' : st && st.list ? 'list' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
   ZOG.tilt.stop(); if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') { kind = st && st.kind || 'All'; hub(); }
   if (page === 'daily') dailyPage();
   if (page === 'stats') statsPage();
   if (page === 'mail') mailPage(st.about);
+  if (page === 'list') listPage(st.id);
   if (page === 'menu') menu(g);
   if (page === 'map' && st.past) past(g); else if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
   if (page === 'help') { $('oops').hidden = !!db.school; $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(g.arcade || !g.hint ? [] : [`A <b>hint</b> costs ${PRICE} coins, and finishing without hints earns coins. If you're truly stuck, the way back is free.`]), ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
@@ -283,7 +293,7 @@ function show(st) {
 window.onpopstate = e => show(e.state);
 document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick = () => history.back(); });
 
-const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; return !!old && fresh(g, rec(g).boards[lv]) && old.num === numOf(g, lv); };
+const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; return !!old && fresh(g, rec(g).boards[lv]) && suits(g, lv, rec(g).boards[lv]) && old.num === numOf(g, lv); };
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
@@ -454,6 +464,62 @@ $('post').onclick = async () => {
 };
 $('tell').onclick = () => go({ mail: 1 }); addEventListener('online', () => deliver()); setTimeout(deliver, 4000);
 
+/* ---------- Your own word list: a teacher types this week's words, and Skyspell and Vaultword make puzzles from them. A link carries the whole list, so nothing is kept on a server. ---------- */
+const LISTED = ['skyspell', 'vaultword'], LONGEST = 15, MOST = 60;
+/** The list in use: { n: its name, w: [[word, meaning], ...], x: 1 when words may run in every direction }. */
+ZOG.list = () => Array.isArray(db.lists) && db.lists[0] || null;
+ZOG.listKey = () => { const L = ZOG.list(); return L ? 'w' + (sum(JSON.stringify([L.w, L.x || 0])) >>> 0).toString(36) : ''; };
+const tame = (t, n) => String(t || '').replace(/[<>&"`]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+/** Reads a list as it was typed or pasted. Gives the words that can be used, and what was left out with the reason. */
+function readList(text) {
+  const w = [], out = [], had = new Set();
+  for (const line of String(text).split(/\n/)) {
+    const [, word, mean] = line.match(/^([^:=]*?)\s*(?::|=|\s[-\u2013]\s)\s*(.*)$/) || [, line, ''];
+    for (const one of mean ? [word] : word.split(/[,;\t]/)) {
+      const raw = tame(one, 40).replace(/^\d+[.)]\s*/, ''), t = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s'\u2019-]/g, ''); if (!raw) continue;
+      const no = !/^[a-z]+$/.test(t) ? 'only the letters A to Z' : t.length < 3 ? 'too short' : t.length > LONGEST ? 'too long' : ZOG.words.rude(t) ? 'not in ZOG' : had.has(t) ? 'twice' : w.length >= MOST ? `more than ${MOST} words` : '';
+      if (no) out.push(`${raw} (${no})`); else { had.add(t); w.push([t, tame(mean, 90)]); }
+    }
+  } return { w, out };
+}
+const listText = L => L.w.map(([t, m]) => m ? `${t}: ${m}` : t).join('\n');
+function useList(L) { const same = q => L.n && q.n === L.n || JSON.stringify(q.w) === JSON.stringify(L.w); db.lists = [L, ...(db.lists || []).filter(q => !same(q))].slice(0, 8); for (const id of LISTED) { const R = rec(ZOG.get(id)); delete R.num.own; delete R.boards.own; delete R.games.own; } save(); }
+const url64 = b => { let t = ''; for (const c of b) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function listLink(L, school) {
+  const raw = new TextEncoder().encode(JSON.stringify([L.n, L.x || 0, L.w.map(([t, m]) => m ? [t, m] : t)])), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw, home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/';
+  return `${home}${school ? '?school' : ''}#WORDS${small === raw ? 0 : 1}.${url64(small)}`;
+}
+const LISTLINK = /#WORDS([01])\.([\w-]+)/;
+/** The list in a link, or null when it's broken. Everything in it is checked as if it had been typed. */
+async function openLink(t) {
+  try {
+    const [, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), [n, x, W] = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small));
+    const { w } = readList(W.map(q => Array.isArray(q) ? `${q[0]}: ${q[1]}` : q).join('\n')); return w.length ? { n: tame(n, 40), w, ...(x ? { x: 1 } : {}) } : null;
+  } catch (e) { return null; }
+}
+function listPage(id) {
+  const L = ZOG.list(), now = $('listnow'), can = L && L.w.some(([t]) => t.length < 11); $('listsaid').textContent = ''; $('listedit').open = !L; $('listname').value = L ? L.n : ''; $('listtext').value = L ? listText(L) : '';
+  const games = [['skyspell', 'Find them in Skyspell', !!L], ['vaultword', 'Crack them in Vaultword', can]].sort((a, b) => (b[0] === id) - (a[0] === id));
+  now.innerHTML = L ? `<h1>${L.n || 'Your words'}</h1><p>${ZOG.many(L.w.length, 'word')}. Every puzzle is made from this list.</p>${games.map(([k, t, ok], i) => `<button class="${i ? 'key' : 'go'}" data-g="${k}" ${ok ? '' : 'disabled'}>${t}</button>`).join('')}${can ? '' : '<p>Vaultword takes words of up to 10 letters.</p>'}<label><input type="checkbox" id="listx" ${L.x ? 'checked' : ''}>Harder word search: words run in every direction</label>
+    <h2>Share it</h2><p>The link holds the whole list. Whoever opens it gets these words, with no account and nothing to install.</p><label><input type="checkbox" id="listschool">Open it in school mode</label><button class="key" id="listlink">Copy the link</button><p id="listlinked" role="status"></p>` : '<p>Type in this week\'s spelling or science words. Skyspell hides them in a word search, and Vaultword locks them in the safe. You can share the list as a link too.</p>';
+  if (L) {
+    now.querySelectorAll('[data-g]').forEach(b => { b.onclick = () => { history.pushState({ id: b.dataset.g }, ''); go({ id: b.dataset.g, lv: 'own' }); }; }); $('listx').onchange = e => { if (e.target.checked) L.x = 1; else delete L.x; save(); };
+    $('listlink').onclick = async () => { const t = await listLink(L, $('listschool').checked), ok = await copied(t); $('listlinked').textContent = ok ? 'Copied! Paste it in a message or on your class page.' : t; };
+  }
+  const old = (db.lists || []).slice(1); $('listold').innerHTML = old.length ? `<h2>Earlier lists</h2>${old.map((q, i) => `<button class="text" data-i="${i + 1}">${q.n || q.w.slice(0, 3).map(w => w[0]).join(', ')} (${q.w.length})</button>`).join('')}` : ''; $('listold').querySelectorAll('button').forEach(b => { b.onclick = () => { useList(db.lists[+b.dataset.i]); listPage(id); scrollTo(0, 0); }; });
+  $('listsave').onclick = async () => {
+    const t = $('listtext').value, link = LISTLINK.test(t) && await openLink(t), { w, out } = link ? { w: link.w, out: [] } : readList(t), said = out.length ? ` Left out: ${out.slice(0, 6).join(', ')}${out.length > 6 ? ` and ${out.length - 6} more` : ''}.` : ''; if (!w.length) { $('listsaid').textContent = `There are no words to use yet.${said}`; return; }
+    const was = ZOG.list(); useList(link || { n: tame($('listname').value, 40), w, ...(was && was.x ? { x: 1 } : {}) }); listPage(id); $('listedit').open = !!said; $('listsaid').textContent = said ? `Saved ${ZOG.many(w.length, 'word')}.${said}` : ''; if (!said) scrollTo(0, 0);
+  };
+}
+/** A list that came along in the link. */
+async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L) { useList(L); go({ list: 1 }); } else { const n = $('toast'); n.textContent = 'That word list link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
+addEventListener('hashchange', takeList);
+
+/* ---------- On paper: a clean page with just the puzzle ---------- */
+$('print').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/></svg>';
+$('print').onclick = () => { if (!G || !G.g.print) return; $('sheet').innerHTML = G.g.print(G.p, G); if (window.ZogApp) ZogApp.print(); else window.print(); };
+
 /* ---------- Sounds on or off, from the home screen or a game's own page ---------- */
 const HUSH = on => `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12.500 19V5l-5 4.500z" fill="currentColor"/>${on ? '<path d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/>' : '<path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>'}</svg>`;
 function hush(flip) { if (flip) { db.mute = !db.mute; save(); } ZOG.sounds(!db.mute, flip); document.querySelectorAll('.hush').forEach(b => { b.innerHTML = HUSH(!db.mute); b.setAttribute('aria-pressed', !db.mute); b.setAttribute('aria-label', 'Sounds'); b.onclick = () => { hush(true); setTimeout(() => ZOG.noise('chime'), 60); }; }); }
@@ -488,6 +554,10 @@ function settings(g, box, changed) {
   for (const o of g.options || []) {
     if (o.phone && ZOG.mouse()) continue; // nothing to tilt on a computer
     const l = document.createElement('label');
+    if (o.list) { // one of several
+      const q = document.createElement('select'), now = opt(g, o.key); q.innerHTML = o.list.map(([k, n]) => `<option value="${k}">${n}</option>`).join(''); q.value = now; l.className = 'which'; l.append(o.label, q);
+      q.onchange = () => { db.opt[g.id + '.' + o.key] = q.value; save(); if (changed) changed(); }; box.append(l); continue;
+    }
     l.innerHTML = '<input type="checkbox">'; l.append(o.label);
     l.firstChild.checked = opt(g, o.key);
     l.firstChild.onchange = e => { db.opt[g.id + '.' + o.key] = e.target.checked; save(); theme(look(g)); if (changed) changed(); };
@@ -502,9 +572,9 @@ function menu(g) {
   const later = () => { if (!rest) { rest = document.createElement('details'); rest.className = 'ways'; const L = all.filter(lv => lv !== first && !front.includes(lv) && live(g, lv)); rest.open = g.main ? !!L.length : !front.includes(first); rest.innerHTML = `<summary>${g.ways || 'More ways to play'}${L.length ? '<small>In progress</small>' : ''}</summary>`; } return rest; };
   const row = (lv, L, main) => {
     const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num]; // below 0 for a day that was played and missed
-    if (main) b.className = 'main'; b.innerHTML = `<b>${main ? 'Play' : L.name}</b><span>${L.daily ? L.info(num) : main && (g.main && L.stages || auto && (L.stages || !front.includes(lv))) ? `${L.full}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? did < 0 ? 'Missed' : 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? main ? '' : 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    if (main) b.className = 'main'; b.innerHTML = `<b>${main ? 'Play' : L.name}</b><span>${apart(L) ? L.info(num) : main && (g.main && L.stages || auto && (L.stages || !front.includes(lv))) ? `${L.full}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? did < 0 ? 'Missed' : 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : L.own ? '' : `${on ? 'Continue' : lone(L) ? main ? '' : 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`); if (won3(g, lv)) b.firstChild.nextSibling.append(` · ${won3(g, lv)} of ${(num - 1) * 3} stars`);
-    b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv }); return b;
+    b.disabled = !!did; b.onclick = () => go(L.own ? { list: 1, id: g.id } : L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv }); return b;
   }, title = (t, box) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
   /** The switch: one small button for each level, in rows of about the same length. */
   const choose = (L, label) => {
@@ -514,12 +584,13 @@ function menu(g) {
   };
   if (first) $('levels').append(row(first, g.levels[first], true));
   if (g.pick) choose(pickable(g), g.pick); else if (front.length > 1) { if (g.levels[front[0]].head) title(g.levels[front[0]].head, $('levels')); choose(front, 'Levels'); }
-  for (const [lv, L] of all.map(lv => [lv, g.levels[lv]]).sort((a, b) => !!b[1].daily - !!a[1].daily)) { // whatever isn't on the switch
-    if (front.includes(lv) || lv === first && !auto) continue; const box = L.daily || g.list || g.pick ? $('levels') : later(); if (L.head) title(L.head, box); box.append(row(lv, L));
+  for (const [lv, L] of all.map(lv => [lv, g.levels[lv]]).sort((a, b) => apart(b[1]) - apart(a[1]))) { // whatever isn't on the switch
+    if (front.includes(lv) || lv === first && !auto) continue; const box = apart(L) || g.list || g.pick ? $('levels') : later(); if (L.head) title(L.head, box); box.append(row(lv, L));
+    if (L.daily && R.share && R.share[0] === numOf(g, lv)) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); box.append(b); }
   }
   if (rest) $('levels').append(rest);
   const many = g.looks || (g.options || []).length > 2, set = many ? document.createElement('details') : $('opts');
-  const redo = g.shows && (() => { const y = scrollY; menu(g); const d = $('opts').querySelector('details'); if (d) d.open = true; scrollTo(0, y); }); // a setting that changes the switch
+  const redo = (g.shows || g.own) && (() => { const y = scrollY; menu(g); const d = $('opts').querySelector('details'); if (d) d.open = true; scrollTo(0, y); }); // a setting that changes the switch, or the boards
   if (many) { set.innerHTML = '<summary>Settings</summary>'; settings(g, set, redo); } else settings(g, set, redo);
   if (g.rules) {
     const b = document.createElement('button');
@@ -528,14 +599,15 @@ function menu(g) {
   }
   if (!db.school) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
   if (Object.keys(g.levels).some(lv => won3(g, lv))) { const b = document.createElement('button'); b.className = 'text'; b.textContent = olds(g); b.onclick = () => go({ id: g.id, map: 1, past: 1 }); $('opts').append(b); }
-  if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many);
+  if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many || (g.options || []).some(o => o.list));
+  if (g.page) { const box = document.createElement('div'); g.page(R, box, { g, go: (lv, n) => go({ id: g.id, lv, n }), redo: () => menu(g), pick: first, name: lv => g.levels[lv].name, save }); if (box.firstChild) $('more').append(box); }
   if (g.stats || Object.values(g.levels).some(L => L.daily)) stats(g, R, $('more'));
   setTimeout(() => warm(g), 200);
 }
 /** How it's gone so far: a line for each level, and a calendar if there's a daily one. */
 function stats(g, R, box) {
   const sum = R.sum || {}, days = Object.keys(R.days || {}).map(Number).filter(d => R.days[d] > 0), day = today(), n = lv => g.levels[lv].daily ? days.length : numOf(g, lv) - 1, all = Object.keys(g.levels).filter(n);
-  if (g.stats && all.length) { box.innerHTML = `<h2>Your record</h2><table><tr><th>Level</th><th>Solved</th><th>Best</th><th>Average</th></tr>${all.map(lv => `<tr><td>${g.levels[lv].name}</td><td>${n(lv)}</td><td>${R.best[lv] === undefined ? '' : time(R.best[lv])}</td><td>${sum[lv] ? time(Math.round(sum[lv][1] / sum[lv][0])) : ''}</td></tr>`).join('')}</table>`; }
+  if (g.stats && all.length) { box.innerHTML += `<h2>Your record</h2><table><tr><th>Level</th><th>Solved</th><th>Best</th><th>Average</th></tr>${all.map(lv => `<tr><td>${g.levels[lv].name}</td><td>${n(lv)}</td><td>${R.best[lv] === undefined ? '' : time(R.best[lv])}</td><td>${sum[lv] ? time(Math.round(sum[lv][1] / sum[lv][0])) : ''}</td></tr>`).join('')}</table>`; }
   if (!Object.values(g.levels).some(L => L.daily)) return;
   const month = document.createElement('div'); box.append(month); let run = 0; for (let d = days.includes(day) ? day : day - 1; days.includes(d); d--) run++;
   const lv = Object.keys(g.levels).find(k => g.levels[k].daily), did = d => days.includes(d), miss = d => !!R.days && R.days[d] < 0, half = d => R.games[lv + d];
@@ -591,7 +663,7 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.solo ? L.name : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? 'Stage\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
+  $('title').textContent = L.solo ? L.name : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? 'Stage\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
@@ -599,7 +671,7 @@ async function play(g, lv, d, n) {
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
   G.day = D && D.day; G.alive = () => G === mine && !document.hidden;
-  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = (g.arcade || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('rest').hidden = true; showClock();
+  const fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || !!g.arcade || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = !!g.arcade; unask(); G.first = (g.arcade || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
   $('swap').hidden = !passable(); $('undo').parentNode.classList.toggle('four', passable()); $('undo').parentNode.classList.toggle('one', fixed || !!g.arcade && !g.fast); $('undo').parentNode.classList.toggle('two', !!g.fast || !!g.noBack && !fixed);
   $('fast').hidden = !g.fast; G.fast = !!(g.fast && db.opt[g.id + '.fast']); $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal';
   $('note').textContent = ''; G.tall = shape(); G.view = g.view(G); fit(); draw();
@@ -705,14 +777,15 @@ function finish(good) {
   const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (g.arcade || g.retry || G.slot === lv + '#');
   ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && fresh1 && !hints ? earn(pays(g, lv)) : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs;
-  if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
+  if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily && num <= numOf(g, lv)) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
   if (g.levels[lv].daily) { const D = R.days = R.days || {}, was = D[num]; D[num] = good ? Math.min(was > 0 ? was : Infinity, Math.max(1, G.secs)) : was || -1; if (was < 0) D[num] = was; }
   if (good && g.stats) { const q = (R.sum = R.sum || {})[lv] = (R.sum || {})[lv] || [0, 0]; q[0]++; q[1] += G.secs; }
   if (mark) { const S = R.got = R.got || {}, T = S[lv] = S[lv] || {}; T[num] = Math.max(T[num] || 0, mark[0]); }
+  if (g.log) g.log(R, { lv, p, s, good, fresh: fresh1, hints, secs: G.secs, num }); if (g.levels[lv].daily && g.share) R.share = [num, share(g, p, s, good)];
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`;
-  $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily && g.share) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
+  $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (again ? num !== numOf(g, lv) : to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
   warm(g);
 }
 $('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = G.say = null; store(); draw(); } }; // some games count how often you needed help
@@ -864,6 +937,6 @@ if (window.__test) window.__test(() => G);
   if (db.v !== V) { if (ZOG.games.some(tried)) { const n = $('toast'); n.textContent = `You now have ZOG ${V}`; n.hidden = false; setTimeout(() => { n.hidden = true; }, 5000); } db.v = V; save(); }
 }
 
-if (!/^#ZOG[01]\./.test(location.hash)) history.replaceState(null, '');
-hush(); show(null); ZOG.arrive();
+if (!/^#(ZOG|WORDS)[01]\./.test(location.hash)) history.replaceState(null, '');
+hush(); show(null); ZOG.arrive(); takeList();
 }

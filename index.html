@@ -69,18 +69,32 @@
   <p id="posted" role="status"></p>
   <p class="fine" id="fine"></p>
 </main>
+<main id="list" class="screen" hidden>
+  <div class="bar"><button class="back" aria-label="Back"></button><h2>Your word list</h2></div>
+  <div id="listnow"></div>
+  <details id="listedit"><summary>Change the words</summary>
+    <label>What it's called<input id="listname" type="text" maxlength="40" placeholder="Spelling, week 12" autocomplete="off"></label>
+    <label>The words, one on each line<textarea id="listtext" rows="9" placeholder="lagoon&#10;anchor&#10;urchin: a spiny sea animal" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea></label>
+    <p>After a word you can put a colon and what it means. ZOG knows about 2,000 words by itself.</p>
+    <button class="go" id="listsave">Save the list</button>
+    <p id="listsaid" role="status"></p>
+  </details>
+  <div id="listold"></div>
+</main>
 <main id="play" class="screen" hidden>
-  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span><button id="pause" aria-label="Pause" hidden></button><button id="ask" aria-label="How to play">?</button></div>
+  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span><button id="print" aria-label="Print this puzzle" hidden></button><button id="pause" aria-label="Pause" hidden></button><button id="ask" aria-label="How to play">?</button></div>
   <div id="stage"><div id="board"></div><div id="kcur" hidden></div></div>
   <div id="rest" hidden></div>
   <div id="note" aria-live="polite"></div>
   <div id="pad"></div>
   <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button><button id="hint">Hint<small class="cost"></small></button><button id="swap" hidden>New deal</button><button id="fast" hidden></button></div>
 </main>
+<div id="sheet"></div>
 <div id="wait" hidden>Making a new board…</div>
 <script src="core.js"></script>
 <script src="words.js"></script>
 <script src="topics.js"></script>
+<script src="meanings.js"></script>
 <script src="games/emberlot.js"></script>
 <script src="games/numbskull.js"></script>
 <script src="games/tallymark.js"></script>

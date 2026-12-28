@@ -28,7 +28,7 @@ var ZOG = (function () {
   }
   const turn = () => typeof MessageChannel === 'undefined' ? new Promise(f => setTimeout(f, 0)) : new Promise(f => { const m = new MessageChannel(); m.port1.onmessage = () => { m.port1.close(); f(); }; m.port2.postMessage(0); }); // a timer would wait a little longer each time
   /** The same game, level and number give the same board on every device. later() says whether something more urgent is being made. */
-  async function generate(g, level, num, later, skip) { // skip = how many random deals were passed over
+  async function generate(g, level, num, later, skip, own) { // skip = how many random deals were passed over, own = what the player picked for these boards (see own in zog.js)
     const r = rng(seedFor(g, level, num) + (skip || 0) * 104729);
     let t = Date.now();
     // Hand control back regularly so the screen never freezes.
@@ -36,9 +36,9 @@ var ZOG = (function () {
     const wait = () => { const q = later && later(); return q || q === null && performance.now() - lively < 250; }; // boards nobody is waiting for are left alone while a game is moving, so it stays smooth
     const breathe = async () => { if (Date.now() - t > 24 || wait()) { await turn(); while (wait()) await nap(50); t = Date.now(); } };
     for (let tries = 1; ; tries++) {
-      const p = await g.make(r, level, breathe, num);
-      if (p && ('num' in p || 'tries' in p || 'rev' in p)) throw Error(g.id + ' uses a reserved name');
-      if (p) return Object.assign(p, { num, tries, rev: g.rev || 0 });
+      const p = await g.make(r, level, breathe, num, own || '');
+      if (p && ('num' in p || 'tries' in p || 'rev' in p || 'chose' in p)) throw Error(g.id + ' uses a reserved name');
+      if (p) return Object.assign(p, { num, tries, rev: g.rev || 0 }, own ? { chose: own } : {});
       await breathe();
     }
   }

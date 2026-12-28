@@ -14,6 +14,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.print.PrintManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -107,6 +108,10 @@ public class MainActivity extends Activity {
     /** Keep the screen on, or let it turn off by itself again. */
     @JavascriptInterface public void bright(boolean on) {
       runOnUiThread(() -> { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
+    }
+    /** Print the puzzle that's on the page, with Android's own print screen. */
+    @JavascriptInterface public void print() {
+      runOnUiThread(() -> { PrintManager p = (PrintManager) getSystemService(PRINT_SERVICE); if (p != null) p.print("ZOG", web.createPrintDocumentAdapter("ZOG"), null); });
     }
     @JavascriptInterface public void wake() { runOnUiThread(MainActivity.this::findVoice); }
     @JavascriptInterface public int voice() { return speaks; }

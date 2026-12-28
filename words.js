@@ -36,5 +36,6 @@ ZOG.words = {
   const NO = new Set('anal anus arse arses ass asses bimbo bitch bitches bitchy boner boob boobs booby bugger chink chinks clit cock cocks coon coons crap craps crotch cum cums cunt cunts dago dagos damn dick dicks dildo dildos dyke dykes erotic fag fags faggot fetish fuck fucked fucker fucks gook gooks homo homos honky hooker horny hussy incest jizz kike kikes kinky milf negro nigga nigger orgasm orgy penis pimp pimps piss pissed pisses porn porno prick pricks pubes pussy rape raped rapes rapist retard retards semen sex sexy shag shit shits shitty skank skanks slut sluts smut sodomy spic spics spunk testes tit tits titty tosser tranny turd turds twat twats vagina wank wanker wanks whore whores wop wops'.split(' ')), W = ZOG.words;
   const strip = (s, n) => { let out = ''; for (let i = 0; i < s.length; i += n) { const w = s.slice(i, i + n); if (!NO.has(w)) out += w; } return out; };
   for (const k of ['ok', 'common']) for (const n in W[k]) W[k][n] = strip(W[k][n], +n);
+  W.rude = w => NO.has(w);
   W.three = strip(W.three, 3); W.seven = strip(W.seven, 7);
 })();
