@@ -264,6 +264,9 @@ async function make(r, level, breathe, num) {
 const COL = ['#e6dcc8', '#7ed957', '#c06bff', '#4fb4ff', '#ff6a5e'], WHO = ['No one', 'You', 'Purple', 'Blue', 'Red'], INK = '#2a0d14';
 const KINDS = ['', 'Church: raises zombies faster.', 'Fort: takes half damage.', 'Archers: shoot passing hordes.', 'Brute pit: sends slow brutes worth three.', 'Keep: holds 100 zombies.', 'Cannon: blasts whole groups.'];
 const GROUND = [['#d79a62', '#c78750', '#e2ab74', '#b87a48', '#c08a62', '#a86c40'], ['#8b9678', '#7b8769', '#9ba688', '#6d785c', '#7a8570', '#5e6a4d'], ['#c9d8e2', '#b5c8d5', '#dde8ef', '#a3b8c7', '#aebfcc', '#8fa6b6'], ['#7d6a6c', '#6c595c', '#8d7a7b', '#5b494c', '#685659', '#4a3a3d'], ['#b98072', '#a87062', '#c99385', '#955f52', '#a2705f', '#85523f'], ['#5d5a80', '#504d72', '#6d6a91', '#43405f', '#514e70', '#3a3755']]; // plain, dark patch, light patch, shade, stone, plant
+/* Every owner has a mark as well as a color: a star for you, then a cross, two bars and a triangle. */
+const SIGNS = [[], [range(10).map(i => { const a = i * Math.PI / 5, r = i % 2 ? .075 : .18; return [Math.sin(a) * r, -Math.cos(a) * r]; })], [[[-.15, -.09], [-.09, -.15], [.15, .09], [.09, .15]], [[.15, -.09], [.09, -.15], [-.15, .09], [-.09, .15]]], [-.12, .04].map(x => [[x, -.13], [x + .08, -.13], [x + .08, .13], [x, .13]]), [[[0, -.16], [.16, .12], [-.16, .12]]]].map(S => S.map(L => 'M' + L.map(([x, y]) => `${(x + .64).toFixed(3)} ${(y + .3).toFixed(3)}`).join('L') + 'z'));
+const badge = (o, col) => o ? [[INK, 'M.36.3a.28.28 0 1 0 .56 0a.28.28 0 1 0-.56 0z'], [col, 'M.41.3a.23.23 0 1 0 .46 0a.23.23 0 1 0-.46 0z']] : [];
 const cryptArt = (kind, col) => [
   ['rgba(42,13,20,.3)', 'M-.85.52a.85.2 0 1 0 1.7 0a.85.2 0 1 0-1.7 0z'],
   ...(kind === 1 ? [['#8d8799', 'M-.2-1.2H.2V-.6H-.2z'], [col, 'M-.32-1.15L0-1.62.32-1.15z'], ['#fff0e2', 'M-.035-1.1h.07v.12h.1v.07h-.1v.2h-.07v-.2h-.1v-.07h.1z']] : []),
@@ -368,7 +371,7 @@ ZOG.add({
       if (cv.width === w && cv.height === h && k) return true;
       cv.width = field.width = w; cv.height = field.height = h; k = w / W;
       const stamp = (art, half, up, down, z, flip) => { const a = document.createElement('canvas'); a.width = Math.ceil(half * 2 * k * z); a.height = Math.ceil((up + down) * k * z); const q = a.getContext('2d'); if (flip) { q.translate(a.width, 0); q.scale(-1, 1); } q.scale(k * z, k * z); q.translate(half, up); for (const [col, d] of art) { q.fillStyle = col; q.fill(new Path2D(d)); } return { a, x: -half, y: -up, w: half * 2, h: up + down }; };
-      huts = range(7).map(t => COL.map(col => stamp(cryptArt(t, col), 1.05, 1.8, .8, 1.25))); const wear = G.rec && G.rec.wear || 0;
+      huts = range(7).map(t => COL.map((col, o) => stamp([...cryptArt(t, col), ...badge(o, col), ...SIGNS[o].map(d => [INK, d])], 1.05, 1.8, .8, 1.25))); const wear = G.rec && G.rec.wear || 0;
       men = COL.map((col, o) => [0, 1].map(flip => [0, 1].map(run => [0, 1].map(step => [1.15, 1.8].map(z => Object.assign(stamp(zed(col, step, run, o === 1 ? wear : 0), .42, .95, .1, z, flip), { z }))))));
       paintField(field.getContext('2d')); return true;
     }

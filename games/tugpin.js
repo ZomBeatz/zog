@@ -84,6 +84,7 @@ ZOG.add({
       for (const [k, col, r] of [[ICE, '#bfe8fa', 0], [GOLD, '#d99a12', .56]]) { c.fillStyle = col; o.g.forEach((v, i) => { if (v !== k) return; const x = i % W + .5, y = Math.floor(i / W) + .5; if (r) dot(c, col, x, y, r); else c.fillRect(x - .5, y - .5, 1.02, 1.02); }); }
       o.g.forEach((v, i) => { if (v === GOLD) dot(c, '#ffd84a', i % W + .5, Math.floor(i / W) + .44, .36); });
       c.fillStyle = 'rgba(255,214,120,.85)'; c.beginPath(); o.g.forEach((v, i) => { if (v === LAVA && (i * 7 + (o.t >> 3)) % 5 === 0) { const x = i % W + .5, y = Math.floor(i / W) + .4; c.moveTo(x + .22, y); c.arc(x, y, .22, 0, 7); } }); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = .16; c.lineCap = 'round'; c.beginPath(); o.g.forEach((v, i) => { const X = i % W, y = Math.floor(i / W) + .5; if (v === WATER && o.g[i + 1] === WATER && (X * 3 + (y - .5) * 5) % 7 === 0) { c.moveTo(X + .3, y); c.quadraticCurveTo(X + .65, y - .4, X + 1, y); c.quadraticCurveTo(X + 1.35, y + .4, X + 1.7, y); } }); c.stroke(); // ripples, so water isn't just another color than lava
       c.fillStyle = 'rgba(255,255,255,.4)'; o.g.forEach((v, i) => { if (v === ICE && i % 3 === 0) c.fillRect(i % W + .2, Math.floor(i / W) + .2, .5, .16); });
       const win = good(p, o), sad = !win; stamp(c, o.burnt ? SOOT : man(sad), 10.5, H - 1.4, 1.22);
       for (const q of spill) { c.globalAlpha = Math.max(0, 1 - q.a); c.fillStyle = q.c; c.beginPath(); c.arc(q.x, q.y + q.a * q.a * 4.2, .5, 0, 7); c.fill(); } c.globalAlpha = 1;

@@ -63,7 +63,7 @@ ZOG.add({
   extra: (p, s) => p.endless ? s.got ? `You finished ${many(s.got, 'tune')}.` : 'That one got away. Try again!' : s.lit === p.lives ? 'Perfect! Not one wrong bell.' : `You played every tune, with ${many(p.lives - s.lit, 'wrong bell')}.`,
   status(p, s) {
     const q = roundOf(p, s.i), n = q.seq.length;
-    return s.ph === 'play' ? q.back ? `Listen to ${n} bells. You'll play them backwards.` : `Listen to ${n} bells.` : s.ph === 'turn' ? q.back ? 'Now backwards. Start with the last bell.' : 'Your turn. Start with the first bell.' : s.ph === 'rest' ? 'That\'s it!' : 'It was the lit one. Listen again.';
+    return s.ph === 'play' ? q.back ? `Listen to ${n} bells. You'll play them backwards. ${many(s.lit, 'chance')} left.` : `Listen to ${n} bells. ${many(s.lit, 'chance')} left.` : s.ph === 'turn' ? q.back ? 'Now backwards. Start with the last bell.' : 'Your turn. Start with the first bell.' : s.ph === 'rest' ? 'That\'s it!' : 'It was the lit one. Listen again.';
   },
   view(G) {
     const { el } = G, p = G.opt('slow') ? { ...G.p, pace: G.p.pace * SLOW } : G.p, at = spots(p.bells), still = matchMedia('(prefers-reduced-motion:reduce)').matches; let q = null, on = -1, of = null, heard = -1, mine = -1, glow = 0, shown = '', keys = ZOG.mouse();

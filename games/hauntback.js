@@ -159,7 +159,7 @@ ZOG.add({
     if (s.i < 0 && s.from) return 'Welcome back. Here are the last few calls again.'; if (s.i < 0) return p.tip || `${s.n} back. Tap when the ${what(p)} is the same as ${ago(s.n)}.`;
     if (s.i < s.from) return 'Welcome back. Here are the last few calls again.'; if (s.i < s.n) return s.n === 1 ? 'Remember this one.' : `Remember the first ${s.n}. Nothing to tap yet.`;
     if (p.slow) return `Is the ${what(p)} the same as ${ago(s.n)}? Tap it, or go on.`;
-    return p.tip && s.i < s.n + 4 ? p.tip : `Same as ${ago(s.n)}?`;
+    return p.tip && s.i < s.n + 4 ? p.tip : `Same as ${ago(s.n)}? ${many(s.lit, 'cracker')} left.`;
   },
   view(G) {
     const { p, el } = G, W = 10, H = 12.4, [wall, dark, roof] = WALL[p.land || 0], still = matchMedia('(prefers-reduced-motion:reduce)').matches, wear = G.rec && G.rec.wear || 0;

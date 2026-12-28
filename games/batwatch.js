@@ -81,7 +81,7 @@ ZOG.add({
   extra: (p, s) => p.endless ? `You made it to round ${s.i + 1} and found ${s.got} fish.` : s.lit === p.lives ? 'You never lost sight of them. Not one wrong tap!' : `You found ${s.got} fish, with ${many(p.lives - s.lit, 'wrong tap')}.`,
   status(p, s, G) {
     const k = (p.endless ? climb(s.i) : p.rounds[Math.min(s.i, p.rounds.length - 1)]).k, left = k - s.hit.length - s.miss.length;
-    return s.ph === 'show' ? `Remember the ${k} that glow.` : s.ph === 'fly' ? 'Keep your eyes on them.' : s.ph === 'rest' ? s.miss.length ? `You found ${s.hit.length} of ${k}.${G && G.told === s.i ? ' Tap “See it again” to find out where you lost them.' : ''}` : 'You found them all!' : s.hit.length + s.miss.length ? `${many(left, 'more tap')}.` : `Tap the ${k} that glowed.`;
+    return s.ph === 'show' ? `Remember the ${k} that glow. ${many(s.lit, 'lantern')} left.` : s.ph === 'fly' ? 'Keep your eyes on them.' : s.ph === 'rest' ? s.miss.length ? `You found ${s.hit.length} of ${k}.${G && G.told === s.i ? ' Tap “See it again” to find out where you lost them.' : ''}` : 'You found them all!' : s.hit.length + s.miss.length ? `${many(left, 'more tap')}.` : `Tap the ${k} that glowed.`;
   },
   view(G) {
     const { p, el } = G; let q = null, f = null, n = 0, at = -1, of = null, hold = 0, flap = 0, shown = '', bats = [], past = null, film = null; // past = the last swim that's over, film = that swim being played back
