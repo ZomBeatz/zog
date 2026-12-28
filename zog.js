@@ -547,7 +547,7 @@ new ResizeObserver(fit).observe($('stage'));
 
 function draw() {
   const { g, p, s } = G, hint = G.hint || G.say, note = $('note'); ZOG.hear(G);
-  G.view.draw(); if (!g.arcade) tag();
+  G.view.draw(); if (!g.arcade) tag(); aim();
   $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
   $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p, G.rec));
@@ -671,6 +671,7 @@ for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched 
 let T = null;
 const where = e => { const r = G.el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * G.view.w, (e.clientY - r.top) / r.height * G.view.h]; };
 $('board').onpointerdown = e => {
+  if (K) { K = null; aim(); } // a finger or the mouse takes over from the arrow keys
   if (G && G.won && (G.view.land || G.g.quick)) { if ((G.el.classList.contains('lost') || G.p.endless) && Date.now() - ended > 600 && $('next')) $('next').click(); return; } // a tap tries again. quick = games you start over all the time
   if (G && G.view.land) { // games where every moment counts hear about a finger as soon as it lands, and when it lifts
     if (e.button > 0) return; try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } return G.view.land(...where(e), e.pointerId);
@@ -718,7 +719,23 @@ const steer = () => { if (G && !G.won && G.view.steer) { let x = 0, y = 0; for (
 /** What a rules page says about keys, for people on a computer. */
 const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arcade || g.noUndo || g.noBack ? '' : '<b>U</b> takes back a move', !g.noUndo && (g.arcade || g.noBack) ? '<b>R</b> starts over'  : '', '<b>M</b> turns the sounds on or off', '<b>Esc</b> goes back'].filter(Boolean); return `On a computer: ${g.keys ? g.keys + ' ' : ''}${L.slice(0, -1).join(', ')}${L.length > 2 ? ',' : ''}${L.length > 1 ? ' and ' : ''}${L[L.length - 1]}.`; };
 /** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
-const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k); };
+const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k) || cursorKey(k); };
+/* Grid games without keys of their own get a square picked with the arrow keys. view.cursor() says where the grid sits, in board units: cols, rows, its corner x and y,
+   the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it. */
+let K = null;
+function cursorKey(k) {
+  const v = G.view, c = v.cursor && v.cursor(), d = DIRS[k]; if (!c || !c.cols || !c.rows) return false;
+  if (d) { if (!K || K.G !== G) K = { G, i: 0, j: 0 }; else { K.i = (Math.min(K.i, c.cols - 1) + d[0] + c.cols) % c.cols; K.j = (Math.min(K.j, c.rows - 1) + d[1] + c.rows) % c.rows; } }
+  else if (!K || K.G !== G || !(k === 'Enter' || k === ' ' || /^x$/i.test(k) && v.hold)) return false;
+  else { K.i = Math.min(K.i, c.cols - 1); K.j = Math.min(K.j, c.rows - 1); const cw = c.cw || 1, ch = c.ch || 1, x = (c.x || 0) + K.i * cw + (c.gw || cw) / 2, y = (c.y || 0) + K.j * ch + (c.gh || ch) / 2; if (/^x$/i.test(k)) v.hold(x, y); else if (v.tap) v.tap(x, y); }
+  aim(); return true;
+}
+/** Draws the square that the arrow keys picked, over the board. */
+function aim() {
+  const box = $('kcur'), c = K && G && K.G === G && !G.won && G.view.cursor && G.view.cursor(); if (!c || !c.cols || !c.rows) { box.hidden = true; return; }
+  const b = G.el, sx = b.offsetWidth / G.view.w, sy = b.offsetHeight / G.view.h, cw = c.cw || 1, ch = c.ch || 1, i = Math.min(K.i, c.cols - 1), j = Math.min(K.j, c.rows - 1);
+  Object.assign(box.style, { left: b.offsetLeft + ((c.x || 0) + i * cw) * sx + 'px', top: b.offsetTop + ((c.y || 0) + j * ch) * sy + 'px', width: (c.gw || cw) * sx + 'px', height: (c.gh || ch) * sy + 'px' }); box.hidden = false;
+}
 const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
 const freeKey = k => { // keys that work in every game
   const low = k.toLowerCase(); if (G.won) return (k === ' ' || k === 'Enter') && Date.now() - ended > 600 && click('next');

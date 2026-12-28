@@ -190,6 +190,7 @@ const TILE = ['..rr.rr.', '.rrrrrrr', '.rrrrrrr', '..rrrrr.', '...rrr..', '....r
 
 ZOG.add({
   id: 'stitchery', name: 'Stitchery', kind: 'Picture logic',
+  keys: 'Arrow keys pick a square, Enter or Space stitches it, and X marks it empty.',
   goal: 'The numbers tell how many stitches sit side by side in each row and column, in order. Follow them to reveal a picture.',
   theme: { bg: '#f4e8d2', rise: '#e6d4b4', line: '#cdb68d', text: '#3a2740', dim: '#6d5868', hot: '#b3245a', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#efe0c4"/><path d="${range(10).map(i => `M${10 + i * 11} 0V90`).join('')}${range(8).map(i => `M0 ${8 + i * 11}H120`).join('')}" stroke="#d9c39b" stroke-width="1"/><circle cx="58" cy="44" r="43" fill="none" stroke="#a8763f" stroke-width="5"/><g transform="translate(10 8) scale(11)">${TILE.map((t, y) => [...t].map((c, x) => c === 'r' ? stitch(x, y + .5, C.red) : '').join('')).join('')}</g><path d="M66 76L104 34" stroke="#8b93a3" stroke-width="3.500" stroke-linecap="round"/><path d="M104 34q14-14 4-24t-20 4" fill="none" stroke="#d1344b" stroke-width="2.500"/>`.replace(/\.500/g, '.5'),
@@ -222,7 +223,7 @@ ZOG.add({
     const put = (c, m) => G.commit(s => { const v = m ? 2 : 1; s[c] = s[c] === v ? 0 : v; });
     let grid = ''; for (let x = 0; x <= w; x++) grid += `<path d="M${x} 0V${h}" stroke="#a98d62" stroke-width="${x % 5 ? .035 : .09}"/>`; for (let y = 0; y <= h; y++) grid += `<path d="M0 ${y}H${w}" stroke="#a98d62" stroke-width="${y % 5 ? .035 : .09}"/>`;
     return {
-      w: w + mx + .1, h: h + my + .1,
+      w: w + mx + .1, h: h + my + .1, cursor: () => ({ cols: w, rows: h, x: mx, y: my }),
       draw() {
         const s = tidy(p, G.s, auto(G)), H = G.hint; let o = '', L = H && H.look;
         if (L) o += `<rect x="${L.row ? -mx : L.i}" y="${L.row ? L.i : -my}" width="${L.row ? w + mx : 1}" height="${L.row ? 1 : h + my}" fill="#f6c667" opacity=".55"/>`;

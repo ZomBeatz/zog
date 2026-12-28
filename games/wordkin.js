@@ -37,6 +37,7 @@ const face = (x, y, z, q) => `<g transform="translate(${x} ${y}) scale(${z})"><c
 
 ZOG.add({
   id: 'wordkin', name: 'Wordkin', kind: 'Word groups', unit: 'reunion', noUndo: true,
+  keys: 'Arrow keys move between the words, and Enter or Space picks one.',
   goal: 'Sixteen words turned up at the reunion and nobody remembers who\'s related. Sort them into four families of four.',
   theme: { bg: '#f1dcf3', rise: '#e2c1e6', line: '#b583bd', text: '#3a1642', dim: '#694473', hot: '#7b1fa2', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#cf9ad8"/><path d="M0 0H120V14Q110 24 100 14T80 14T60 14T40 14T20 14T0 14z" fill="#b476c0"/>${range(4).map(q => `<rect x="${7 + q % 2 * 55}" y="${28 + (q >> 1) * 30}" width="51" height="25" rx="5" fill="${KIN[q][0]}"/>${face(22 + q % 2 * 55, 42 + (q >> 1) * 30, 15, q)}<path d="M${35 + q % 2 * 55} ${37 + (q >> 1) * 30}h16M${35 + q % 2 * 55} ${45 + (q >> 1) * 30}h11" stroke="${KIN[q][1]}" stroke-width="4" stroke-linecap="round"/>`).join('')}`,
@@ -58,7 +59,7 @@ ZOG.add({
     const act = fn => { if (G.won) return; G.hint = null; fn(G.s); G.check(); };
     mix.onclick = () => act(s => { shuffle(Math.random, s.o); s.msg = ''; }); none.onclick = () => act(s => { s.sel = []; s.msg = ''; }); go.onclick = () => act(s => { if (s.sel.length === 4 && !ask(p, s)) ZOG.shake(el); });
     return {
-      w: W, h: H,
+      w: W, h: H, cursor: () => ({ cols: 4, rows: G.won ? 0 : Math.ceil(G.s.o.length / 4), x: 0, y: G.s.found.length * (TH + GAP), cw: TW + GAP, ch: TH + GAP, gw: TW, gh: TH }),
       draw() {
         const s = G.s, end = G.won && s.found.length < 4 ? [0, 1, 2, 3].filter(t => !s.found.includes(t)) : [], rows = [...s.found, ...end], left = end.length ? [] : s.o;
         svg.innerHTML = rows.map((t, r) => { const L = team(p, t).map(i => word(p, i)).join(', '), [bg, ink] = KIN[t]; return `<g class="fam" ${end.includes(t) ? 'opacity=".72"' : ''}><rect y="${Y(r)}" width="${W}" height="${TH}" rx=".24" fill="${bg}"/>${face(.92, Y(r) + .98, .95, t)}<text x="5.7" y="${Y(r) + .74}" font-size="${fitted(p.names[t], 7.6, .6)}" fill="${ink}">${p.names[t]}</text><text x="5.7" y="${Y(r) + 1.3}" font-size="${fitted(L, 7.9, .4)}" font-weight="600" fill="${ink}">${L}</text></g>`; }).join('')

@@ -134,6 +134,7 @@ const walk = (x0, y0, x1, y1) => { // one lane of planks
 
 ZOG.add({
   id: 'marshwalk', name: 'Marshwalk', kind: 'Village boardwalks',
+  keys: 'Arrow keys pick a square, and Enter or Space on the gap between two huts adds a boardwalk there.',
   goal: 'Join every hut into one village. Each hut shows how many boardwalks reach it. Walks run straight, never cross, and at most two join the same pair.',
   theme: { bg: '#0f5f5c', rise: '#166d68', line: '#31908a', text: '#effbf0', dim: '#cdeae0', hot: '#ffcf5a', ink: '#0c3b3a' },
   art: `<rect width="120" height="90" fill="#157a74"/><path d="M8 22q5-4 10 0t10 0M70 52q5-4 10 0t10 0M40 82q5-4 10 0t10 0M94 14q5-4 10 0t10 0" fill="none" stroke="#4fb5a8" stroke-width="2" stroke-linecap="round"/><g transform="scale(26)">${walk(.9, 1.2, .9, 2.8)}${walk(.9, 1.05, 3.6, 1.05)}${walk(.9, 1.3, 3.6, 1.3)}${walk(3.6, 1.2, 3.6, 2.8)}</g><g transform="scale(30)">${hut(.78, 1, 3, '#fff3d6', '#0c3b3a')}${hut(3.12, 1, 3, '#ffcf5a', '#0c3b3a')}${hut(.78, 2.45, 1, '#ffcf5a', '#0c3b3a')}${hut(3.12, 2.45, 2, '#fff3d6', '#0c3b3a')}</g><path d="M58 90V64M63 90V58M68 90V67" stroke="#a5cf5f" stroke-width="2"/><path d="M58 66v-9M63 60V50M68 69v-8" stroke="#6b3a1e" stroke-width="4" stroke-linecap="round"/>`,
@@ -171,7 +172,7 @@ ZOG.add({
     const cycle = k => { if (L.cross[k].some(c => G.s.b[c])) return; G.commit(s => { s.b[k] = (s.b[k] + 1) % 3; }); };
     const near = (x, y) => p.huts.findIndex(q => Math.hypot(q[0] + .5 - x, q[1] + .5 - y) < .62);
     return {
-      w, h,
+      w, h, cursor: () => ({ cols: p.w, rows: p.h, x: pad, y: pad }),
       draw() {
         const s = G.s, H = G.hint; let o = '';
         if (H) { const e = L.E[H.k]; o += `<path d="M${e.x0 + .5} ${e.y0 + .5}L${e.x1 + .5} ${e.y1 + .5}" stroke="#ffcf5a" stroke-width=".62" stroke-linecap="round" opacity=".55"/>`; }
