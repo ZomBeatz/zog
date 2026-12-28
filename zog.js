@@ -246,7 +246,7 @@ async function unpack(code) {
 }
 
 /* ---------- Moving between screens ---------- */
-let nav = 0, G = null, wantTab = null, hubY = 0;
+let nav = 0, G = null, wantTab = null, hubY = {};
 history.scrollRestoration = 'manual';
 const PAGES = ['hub', 'daily', 'keep', 'mail', 'stats', 'menu', 'map', 'help', 'play'];
 const ROOT = { bg: '#17151f', rise: '#25212f', line: '#3b3548', text: '#f1ede2', dim: '#aca4bd', hot: '#b4e04a', ink: '#17151f' };
@@ -259,12 +259,12 @@ function theme(t) {
 }
 const go = st => { history.pushState(st, ''); show(st); };
 function show(st) {
-  if (!$('hub').hidden) hubY = scrollY; keepBoard();
+  if (!$('hub').hidden) hubY[kind] = scrollY; keepBoard();
   leave(); G = null; nav++; bright(false); $('wait').hidden = true;
   const g = st && ZOG.get(st.id), page = st && st.daily ? 'daily' : st && st.keep ? 'keep' : st && st.mail ? 'mail' : st && st.stats ? 'stats' : !g ? 'hub' : st.help ? 'help' : st.map ? 'map' : st.lv ? 'play' : 'menu';
   theme(g ? look(g) : ROOT);
   ZOG.tilt.stop(); if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
-  if (page === 'hub') hub();
+  if (page === 'hub') { kind = st && st.kind || 'All'; hub(); }
   if (page === 'daily') dailyPage();
   if (page === 'stats') statsPage();
   if (page === 'mail') mailPage(st.about);
@@ -272,7 +272,7 @@ function show(st) {
   if (page === 'map' && st.past) past(g); else if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
   if (page === 'help') { $('oops').hidden = !!db.school; $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(g.arcade || !g.hint ? [] : [`A <b>hint</b> costs ${PRICE} coins, and finishing without hints earns coins. If you're truly stuck, the way back is free.`]), ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
   if (page === 'play') play(g, st.lv, st.d, st.n);
-  else scrollTo(0, page === 'hub' ? hubY : 0);
+  else scrollTo(0, page === 'hub' ? hubY[kind] || 0 : 0);
 }
 window.onpopstate = e => show(e.state);
 document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick = () => history.back(); });
@@ -299,36 +299,59 @@ function schoolBits() {
   b.innerHTML = `<b>School mode</b><span>${leaving ? 'Tap again to leave school mode and show every game.' : 'Only the games that teach something, and no feedback form. Tap here to leave school mode.'}</span>`;
   b.onclick = () => { if (!leaving) { leaving = true; return schoolBits(); } db.school = false; leaving = false; save(); kind = 'All'; hub(); };
 }
-let kind = 'All', query = '';
+let kind = 'All', query = ''; // All is the home screen with a row for each kind of game, and Every is one long list of them all
 /** The last few games played, and the level each was left on. */
 function lately() {
   db.last = (db.last || ZOG.games.flatMap(g => Object.keys(g.levels).filter(lv => live(g, lv)).slice(0, 1).map(lv => [g.id, lv]))).filter(([id, lv]) => ZOG.get(id) && ZOG.get(id).levels[lv]).slice(0, 4);
-  const shown = db.last.filter(([id]) => allowed(ZOG.get(id))), box = $('lately'); box.hidden = !shown.length; box.innerHTML = '<h2>Keep playing</h2>';
-  for (const [id, lv] of shown) {
-    const g = ZOG.get(id), L = g.levels[lv], b = document.createElement('button'); b.innerHTML = `${art(g)}<b>${g.name}</b><span>${L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : called(g, lv, numOf(g, lv))}</span>`;
-    b.onclick = () => { history.pushState({ id }, ''); go(L.stages ? { id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id } : { id, lv }); }; box.append(b); // so that Back goes to the game's own page
-  }
+  return db.last.filter(([id]) => allowed(ZOG.get(id)));
+}
+/** Straight back to where a game was left, with its own page behind it. */
+const carryOn = (g, lv) => { const L = g.levels[lv]; history.pushState({ id: g.id }, ''); go(L.stages ? { id: g.id, lv, map: 1 } : L.daily && rec(g).days && rec(g).days[numOf(g, lv)] ? { id: g.id } : { id: g.id, lv }); };
+/** Show one kind of games. However many kinds you look at, one step back is the home screen. */
+function openKind(k) {
+  $('find').hidden = true; $('hub').classList.remove('seeking'); query = $('word').value = ''; const at = history.state && history.state.kind; if (k === kind) return hub();
+  if (k === 'All') { if (at) return history.back(); return show(null); } hubY[k] = 0; history[at ? 'replaceState' : 'pushState']({ kind: k }, ''); show({ kind: k });
 }
 let newer = false; // a newer version is on the device and only needs opening
 function hub() {
   if (newer && !query) return location.reload();
-  schoolBits(); if (!['All', 'New', ...kindsShown()].includes(kind)) kind = 'All'; todayCard(); lately(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
-  const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...kindsShown()].map(k => `<button data-k="${k}" aria-pressed="${k === kind && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
-  $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; seek(false); }; }); $('seek').onclick = () => seek($('find').hidden);
+  schoolBits(); if (!['All', 'Every', 'New', ...kindsShown()].includes(kind)) kind = 'All'; todayCard(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
+  const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...kindsShown()].map(k => `<button data-k="${k}" aria-pressed="${k === (kind === 'Every' ? 'All' : kind) && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
+  $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => openKind(b.dataset.k); }); $('seek').onclick = () => seek($('find').hidden);
   tiles();
 }
 const unseen = () => FRESH.filter(id => allowed(ZOG.get(id)) && !tried(ZOG.get(id)));
-/** The games on the home screen: one kind of them, or whatever fits the words in the search box. Favorites come first. */
+/** One game's picture and name. lv = the level it was left on, to go straight back to it. */
+function tile(g, fresh, lv) {
+  const b = document.createElement('button'), L = lv && g.levels[lv]; b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
+  b.innerHTML = `${fresh.includes(g.id) ? '<em>New</em>' : ''}${liked().includes(g.id) ? `<svg class="liked" viewBox="0 0 20 20" role="img" aria-label="Favorite"><path d="${STAR}"/></svg>` : ''}${art(g)}<span>${g.name}<small>${L ? L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : called(g, lv, numOf(g, lv)) : Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
+  b.onclick = () => L ? carryOn(g, lv) : go({ id: g.id }); return b;
+}
+/** The games on the home screen: a row for each kind, or a list of one kind or of whatever fits the words in the search box. Favorites come first in a list. */
 function tiles() {
-  const fresh = unseen(), some = kind !== 'All' && kind !== 'New' && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
-  $('tiles').innerHTML = ''; $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
-  for (const g of [...top, ...L.filter(g => !top.includes(g))]) {
-    const b = document.createElement('button');
-    b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
-    b.innerHTML = `${fresh.includes(g.id) ? '<em>New</em>' : ''}${liked().includes(g.id) ? `<svg class="liked" viewBox="0 0 20 20" role="img" aria-label="Favorite"><path d="${STAR}"/></svg>` : ''}${art(g)}<span>${g.name}<small>${Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
-    b.onclick = () => go({ id: g.id });
-    $('tiles').append(b);
+  const box = $('tiles'), rows = !query && kind === 'All', fresh = unseen(); box.innerHTML = ''; box.classList.toggle('rows', rows); if (rows) { $('none').hidden = true; return shelves(box, fresh); }
+  const some = KINDS[kind] && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
+  $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
+  for (const g of [...top, ...L.filter(g => !top.includes(g))]) box.append(tile(g, fresh));
+}
+const slid = {}, ROW = 10; // how far each row has been swiped, and the most games in one
+/** A row for each kind: your own games first, then the new ones. A game that's in view in one row waits further back in the next. */
+function shelves(box, fresh) {
+  const last = lately(), mine = last.map(([id]) => id), seen = new Set(mine), games = ids => ids.map(id => ZOG.get(id)).filter(allowed), many = n => `See all ${n}`;
+  const row = (name, list, k, n) => {
+    if (!list.length) return; const s = document.createElement('section'); s.className = 'shelf'; s.setAttribute('aria-label', name); s.innerHTML = `<div class="head"><h2>${name}</h2>${['back', 'on'].map(w => `<button class="slide" tabindex="-1" aria-hidden="true">${w === 'on' ? '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'}</button>`).join('')}</div><div class="line"></div>`;
+    const line = s.lastChild, [back, on] = s.querySelectorAll('.slide'), ends = () => { back.disabled = line.scrollLeft < 2; on.disabled = line.scrollLeft > line.scrollWidth - line.clientWidth - 2; }; line.append(...list);
+    if (k) { const all = document.createElement('button'); all.className = 'all'; all.textContent = many(n); all.setAttribute('aria-label', `See all ${n} games in ${name}`); all.onclick = () => openKind(k); s.firstChild.append(all); if (n > list.length) { const end = document.createElement('button'); end.className = 'end'; end.textContent = many(n); end.tabIndex = -1; end.setAttribute('aria-hidden', true); end.onclick = all.onclick; line.append(end); } }
+    [back, on].forEach((b, i) => { b.onclick = () => line.scrollBy({ left: (i ? 1 : -1) * line.clientWidth * .8, behavior: ZOG.still() ? 'auto' : 'smooth' }); }); line.onscroll = () => { if ($('hub').hidden) return; if (k) slid[k] = line.scrollLeft; ends(); };
+    box.append(s); if (slid[k]) line.scrollLeft = slid[k]; ends();
+  };
+  const kept = liked().filter(id => !mine.includes(id)); kept.forEach(id => seen.add(id)); row('Your games', [...last.map(([id, lv]) => [ZOG.get(id), lv]), ...games(kept).map(g => [g])].map(([g, lv]) => tile(g, fresh, lv)));
+  for (const k of ['New', ...kindsShown()]) {
+    if (k === 'Fake ads') continue; // all of these are in another row too
+    const all = games(k === 'New' ? FRESH : KINDS[k].split(' ')), L = k === 'New' ? all.filter(g => fresh.includes(g.id)) : [...all.filter(g => !seen.has(g.id)), ...all.filter(g => seen.has(g.id))]; if (k !== 'New' || L.length) L.slice(0, 3).forEach(g => seen.add(g.id));
+    row(k, L.slice(0, ROW).map(g => tile(g, fresh)), k, all.length);
   }
+  const every = document.createElement('button'); every.id = 'every'; every.textContent = `All ${ZOG.games.filter(allowed).length} games in one list`; every.onclick = () => openKind('Every'); box.append(every);
 }
 /* ---------- Favorites, and the search box ---------- */
 const liked = () => (Array.isArray(db.fav) ? db.fav : []).filter(id => ZOG.get(id));
@@ -357,9 +380,9 @@ function find(q) {
   return [];
 }
 /** Open or close the search box. */
-function seek(open) { $('find').hidden = !open; $('hub').classList.toggle('seeking', open); if (!open) query = $('word').value = ''; hub(); if (open) { scrollTo(0, 0); $('word').focus(); } }
+function seek(open) { if (!open && $('find').hidden) return hub(); $('find').hidden = !open; $('hub').classList.toggle('seeking', open); if (!open) query = $('word').value = ''; hub(); if (open) { scrollTo(0, 0); $('word').focus(); } }
 $('wipe').innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'; $('wipe').onclick = () => seek(false);
-$('word').oninput = () => { const was = !query; query = $('word').value.trim(); if (was !== !query) $('kinds').querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', !query && b.dataset.k === kind)); tiles(); };
+$('word').oninput = () => { const was = !query; query = $('word').value.trim(); if (was !== !query) $('kinds').querySelectorAll('[data-k]').forEach(b => b.setAttribute('aria-pressed', !query && b.dataset.k === (kind === 'Every' ? 'All' : kind))); tiles(); };
 $('word').onkeydown = e => { if (e.key === 'Escape') { e.preventDefault(); seek(false); } };
 $('find').onsubmit = e => { e.preventDefault(); const L = query ? find(query) : []; $('word').blur(); if (L.length === 1 || L.length && ZOG.mouse()) go({ id: L[0].id }); };
 

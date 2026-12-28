@@ -23,13 +23,13 @@ async function open() {
 if (process.env.AGAIN) try { adb('uninstall', APP); } catch (e) { /* not there */ }
 adb('install', '-r', APK); let a = await open();
 console.log(await a.run('return navigator.userAgent.match(/Chrome.[0-9.]+/)[0] + " at " + location.href')); let size = 0; for (let i = 0; i < 15 && size < 1e5; i++) { size = shot('home'); if (size < 1e5) await wait(1000); } console.log(`the home screen's picture is ${size} bytes`); if (size < 1e5) bad.push('the home screen never drew'); // a mostly empty screen makes a tiny picture
-const games = await a.run('return ZOG.games.map(g => [g.id, Object.keys(g.levels)[0]])'), tiles = await a.run('return document.querySelectorAll("#tiles > *").length');
+const games = await a.run('return ZOG.games.map(g => [g.id, Object.keys(g.levels)[0]])'), tiles = await a.run('document.getElementById("every").click(); const n = document.querySelectorAll("#tiles > .tile").length; history.back(); await new Promise(f => setTimeout(f, 500)); return document.querySelectorAll(".shelf").length > 4 ? n : 0');
 let ok = 0; for (const [id, lv] of games) {
   doing = 'opening ' + id;
   const r = await a.run(`const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 300; i++) { await new Promise(f => setTimeout(f, 100)); if (window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden) { const b = document.getElementById('board').getBoundingClientRect(); return b.width > 50 && b.height > 50 ? 'ok' : 'empty board'; } } return 'never opened';`);
   if (r === 'ok') ok++; else bad.push(`${id}: ${r}`); if (['crumbguard', 'cardigan', 'wordkin', 'numbskull', 'dinomerge', 'tallymark', 'bobblebrawl', 'fizzbluff', 'wafflock', 'suitcase', 'toadstool', 'bumpiter', 'shellmates', 'bubblyak', 'benchfeud', 'screwloose'].includes(id)) { await wait(500); shot(id); }
 }
-console.log(`opened ${ok} of ${games.length} games, ${tiles} on the home screen`); if (tiles !== games.length) bad.push('home screen and game list differ');
+console.log(`opened ${ok} of ${games.length} games, ${tiles} in the home screen's list`); if (tiles !== games.length) bad.push('home screen and game list differ');
 /* Turn the phone in the middle of a game, and back again. */
 const turn = async (id, lv) => {
   doing = 'turning ' + id;
