@@ -2,7 +2,7 @@
 {
 const { rng, shuffle, range } = ZOG;
 const LV = {
-  easy:   { draw: 1, max: 99, nodes: [0, 90], name: 'Easy', info: 'Turn 1 card, gentle deals', off: true },
+  easy:   { draw: 1, max: 99, nodes: [0, 90], name: 'Easy', info: 'Turn 1 card, and a deal that\'s kind to you', little: true },
   medium: { draw: 1, max: 99, nodes: [91, 1e9], name: 'Turn 1 card', info: 'Every deal can be won' },
   any1:   { draw: 1, max: 99, any: true, name: 'Turn 1 card', info: 'Shuffled at random, so some can\'t be won' },
   any3:   { draw: 3, max: 99, any: true, name: 'Turn 3 cards', info: 'Shuffled at random, so some can\'t be won' },
@@ -117,13 +117,27 @@ const at = (x, y, k, i) => `<g transform="translate(${x} ${y}) scale(${k})">${i}
 const FACE = (c, h = 1.4) => { const big = h > 1.5; return `<rect width="1" height="${h}" rx=".09" fill="#fbf5e6" stroke="#14251f" stroke-width=".025"/><text x=".07" y="${big ? .44 : .37}" font-size="${big ? rank(c) === 9 ? .43 : .5 : .41}" font-weight="800" letter-spacing="-.03" fill="${bright(c) ? '#b9381f' : '#3a3152'}">${RANKS[rank(c)]}</text>${at(.77, big ? .27 : .24, big ? .4 : .36, PIP[suit(c)])}${at(.5, .9 + (h - 1.4) * 1.1, .72, PIP[suit(c)])}`; };
 const REAR = (h = 1.4) => `<rect width="1" height="${h}" rx=".09" fill="#6b5aa8" stroke="#14251f" stroke-width=".025"/><rect x=".09" y=".09" width=".82" height="${h - .18}" rx=".05" fill="none" stroke="#a897e0" stroke-width=".03"/><path transform="translate(0 ${(h - 1.4) / 2})" d="M.32 1.02V.6a.18.18 0 0 1 .36 0v.42zM.24 1.02h.52" fill="#8a79c8" stroke="#a897e0" stroke-width=".03"/>`;
 
+/** What the move m is for, from the moves that come after it on the way to win. */
+function why(p, s, [a, b, n]) {
+  if (a === 12) { // the way through the deck: name the card it's for once it's been seen
+    if (!s.n) return ', to see what comes up'; const x = copy(s); for (let i = 0; i < 60; i++) { const m = next(p, x); if (!m) return ''; if (m[0] === 7) return `, to get to ${say(top(x.w))}`; if (m[0] !== 12) return ''; apply(p, x, m); } return '';
+  }
+  const it = n > 1 ? 'them' : 'it', left = a < 7 ? s.t[a].length - n : 0, x = copy(s); if (a < 7 && left && left === s.d[a]) return `, to turn over the card under ${it}`; apply(p, x, [a, b, n]); if (done(x)) return '';
+  const under = a < 7 && left ? s.t[a][left - 1] : a === 7 && s.w.length > 1 ? s.w[s.w.length - 2] : undefined, clear = a < 7 && !left; let on = '';
+  for (let i = 0; i < 24; i++) {
+    const m = next(p, x); if (!m) break; const [e, f, k] = m, C = e === 12 ? undefined : e === 7 ? top(x.w) : e > 7 ? undefined : x.t[e][x.t[e].length - k]; if (clear && f === a) return `, to make room for ${say(C)}`;
+    if (under !== undefined && C !== undefined && e === a && (C === under || k > 1 && x.t[e].slice(-k).includes(under))) return `, to free ${say(under)} under ${it}`; if (!on && b < 7 && f === b && C !== undefined) { on = `, so ${say(C)} can go on ${it}`; if (i < 3) return on; } if (e === 12 && i > 4 && on) break; apply(p, x, m);
+  }
+  return on || (clear ? ', to clear the column' : '');
+}
+
 ZOG.add({
-  id: 'tombstack', name: 'Tombstack', kind: 'Spooky solitaire', unit: 'deal', pick: 'Cards to turn',
+  id: 'tombstack', name: 'Tombstack', kind: 'Spooky solitaire', unit: 'deal', pick: 'Cards to turn', deals: true, tally: true,
   goal: 'Build each suit from ace to king to lay it to rest. Stack cards downward in alternating colors to dig out the rest.',
   theme: { bg: '#1e3f38', rise: '#2d574d', line: '#437367', text: '#f3f0dc', dim: '#b5cfc1', hot: '#ffb13d', ink: '#1d2c26' },
   art: `<rect width="120" height="90" fill="#2d574d"/><circle cx="96" cy="20" r="13" fill="#f3f0dc"/><path d="M0 74q30-10 60-3t60-4v23H0z" fill="#173029"/><g transform="rotate(-9 30 50) translate(14 25) scale(31)">${FACE(0)}</g><g transform="rotate(5 60 50) translate(44 22) scale(31)">${FACE(25)}</g><g transform="rotate(12 90 60) translate(75 34) scale(31)">${REAR()}</g>`,
-  rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. If you'd rather have them shuffled at random, like a real deck, you can switch that off on the game's page."],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off, luck: v.any }])),
+  rules: ["Lay each suit to rest in the top right, from ace up to king.", "In the columns, stack cards downward in alternating colors. Skulls and bats are dark; pumpkins and candles are bright.", "Tap a card to send it to the best spot, or drag it where you want it.", "Tap the deck in the top left to turn cards. Only a king can go in an empty column.", "Every deal can be won. If you'd rather have them shuffled at random, like a real deck, you can switch that off on the game's page.", "To play the same deal as a friend, pick the same level and then the same <b>deal number</b>."],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, off: v.off, luck: v.any, little: v.little }])),
   options: [{ key: 'sure', label: 'Only winnable deals', def: true }], shows: (lv, opt) => !LV[lv].any === !!opt('sure'),
   make, start: begin, won: (p, s) => done(s),
   status(p, s) { const n = s.f.reduce((a, b) => a + b); if (!p.path && !done(s) && !plays(p, s).length) return 'No moves left that help. Undo a few, or take a new deal.'; return `${n} of 52 laid to rest.${p.max < 99 ? ` Time ${s.n} of ${p.max} through the deck.` : n ? '' : ' Tap a card to move it, or drag it.'}`; },
@@ -131,7 +145,7 @@ ZOG.add({
     const m = next(p, s); if (!m) return { text: "I can't find a way to win from here. Undo a few moves and try another way.", lost: true };
     const [a, b, n] = m, c = a === 7 ? top(s.w) : a < 7 ? s.t[a][s.t[a].length - n] : null, on = b < 7 ? top(s.t[b]) : null;
     const text = a === 12 ? s.st.length ? `Turn over ${p.draw > 1 ? 'the next cards' : 'the next card'}.` : 'Turn the deck over and go through it again.' : b > 7 ? `Lay ${say(c)} to rest.` : `Move ${say(c)} ${on === undefined ? 'to the empty column' : 'onto ' + say(on)}.`;
-    return { text, m, label: a === 12 ? 'Turn' : 'Move it', act: s => { apply(p, s, m); } };
+    return { text: text.slice(0, -1) + why(p, s, m) + '.', m, label: a === 12 ? 'Turn' : 'Move it', act: s => { apply(p, s, m); } };
   },
   room: true,
   view(G) {
