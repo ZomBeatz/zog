@@ -10,7 +10,10 @@ W="$(mktemp -d)"; APK="ZOG-$V.apk"; cp "$1" "$W/$APK"; ALONE="can't update an ol
   else echo "This one $ALONE by itself. If you got yours from this page, first tap **Move your progress** at the bottom of its home screen and keep the code (new in 2.9), then uninstall it. A ZOG from before this page stays as it is, next to the new one."; fi
   printf '\n### New in this version\n\n'
   LAST="$(git -C "$HERE" describe --tags --abbrev=0 --match 'v*' --exclude "v$V" 2> /dev/null || true)" # what changed since the version posted before this one
-  git -C "$HERE" log ${LAST:+"$LAST..HEAD"} $([ "$LAST" ] || echo -1) --format='>>>%B' -G'versionName' -- "$MANIFEST" | sed '/^>>>/d; /^$/d' | grep -vE '^(Co-Authored-By|Claude-Session):' || true
+  SEEN=' '; for C in $(git -C "$HERE" log ${LAST:+"$LAST..HEAD"} $([ "$LAST" ] || echo -1) --format=%H -G'versionName' -- "$MANIFEST"); do # newest first, so a version that was stamped twice only tells its last news
+    N="$(git -C "$HERE" show "$C:$MANIFEST" | sed -n 's/.*versionName="\([^"]*\)".*/\1/p')"; case "$SEEN" in *" $N "*) continue;; esac; SEEN="$SEEN$N "
+    git -C "$HERE" log -1 --format='>>>%B' "$C" | sed '/^>>>/d; /^$/d' | grep -vE '^(Co-Authored-By|Claude-Session):' || true
+  done
 } > "$W/notes.md"
 if gh release view "v$V" --json body --jq .body > "$W/old.md" 2> /dev/null; then
   if [ -z "${SIGNED:-}" ] || ! grep -q "This one $ALONE" "$W/old.md"; then echo "ZOG $V is already up"; exit 0; fi
