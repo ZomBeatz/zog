@@ -49,7 +49,7 @@ const lookOf = g => g.looks ? Math.min(db.opt[g.id + '.look'] || 0, g.looks.leng
 /** Where a half-played board is kept. Daily puzzles have one place for each day, and an earlier board that's played again stays out of the way of the current one. */
 const slot = (g, lv, num) => g.levels[lv].daily ? lv + num : g.levels[lv].stages || num === numOf(g, lv) ? lv : lv + '#';
 /** Levels you play for a best score go on as long as you can, so counting them means nothing. */
-const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; return last && n > last ? 'All done' : 'Stage ' + n; };
+const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; return last && n > last ? 'All done' : step_(g.levels[lv]) + ' ' + n; }, step_ = L => L.step || 'Stage';
 const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
 /* Every game has one Play button, for the level you were on, with a small switch under it for its levels. Whatever has a heading of its own (head) waits behind "More ways to play", or what the game calls it (ways).
    Two sorts are a little different. pick: the switch is all there is. main: Play always goes to that level, and all the others wait. list: a game that is a list of different things, so it stays one. off: not on the menu.
@@ -575,7 +575,7 @@ function menu(g) {
   const later = () => { if (!rest) { rest = document.createElement('details'); rest.className = 'ways'; const L = all.filter(lv => lv !== first && !front.includes(lv) && live(g, lv)); rest.open = g.main ? !!L.length : !front.includes(first); rest.innerHTML = `<summary>${g.ways || 'More ways to play'}${L.length ? '<small>In progress</small>' : ''}</summary>`; } return rest; };
   const row = (lv, L, main) => {
     const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num]; // below 0 for a day that was played and missed
-    if (main) b.className = 'main'; b.innerHTML = `<b>${main ? 'Play' : L.name}</b><span>${apart(L) ? L.info(num) : main && (g.main && L.stages || auto && (L.stages || !front.includes(lv))) ? `${L.full}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? did < 0 ? 'Missed' : 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : L.own ? '' : `${on ? 'Continue' : lone(L) ? main ? '' : 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    if (main) b.className = 'main'; b.innerHTML = `<b>${main ? 'Play' : L.name}</b><span>${apart(L) ? L.info(num) : main && (g.main && L.stages || auto && (L.stages || !front.includes(lv))) ? `${L.full}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? did < 0 ? 'Missed' : 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : L.own ? '' : `${on ? 'Continue' : lone(L) ? main ? '' : 'Play' : L.daily ? '' : L.stages ? step_(L) : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`); if (won3(g, lv)) b.firstChild.nextSibling.append(` · ${won3(g, lv)} of ${(num - 1) * 3} stars`);
     b.disabled = !!did; b.onclick = () => go(L.own ? { list: 1, id: g.id } : L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv }); return b;
   }, title = (t, box) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
@@ -653,17 +653,17 @@ function map(g, lv, tab) {
   if (pages.length) for (const t of ['Stages', ...pages]) { const b = document.createElement('button'); b.textContent = t; b.className = t === tab ? 'on' : ''; b.onclick = () => { history.replaceState({ id: g.id, lv, map: 1, tab: t }, ''); map(g, lv, t); }; $('tabs').append(b); }
   if (pages.includes(tab)) return g.shops[tab](box, R, spend, golden());
   box.innerHTML = '';
-  const boss = n => !L.last && n % 10 === 0; for (let c = Math.floor((Math.min(at, L.last || at) - 1) / 10); c >= 0; c--) {
-    const h = document.createElement('h2'), row = document.createElement('div'); let sum = 0; row.className = 'land';
-    for (let n = c * 10 + 1; n <= c * 10 + 10; n++) {
+  const Q = L.per || 10, boss = n => !L.last && n % 10 === 0; for (let c = Math.floor((Math.min(at, L.last || at) - 1) / Q); c >= 0; c--) { // Q stages to a place
+    const h = document.createElement('h2'), row = document.createElement('div'); let sum = 0; row.className = 'land'; if (Q === 8) row.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
+    for (let n = c * Q + 1; n <= c * Q + Q; n++) {
       const b = document.createElement('button'), k = S[n] || 0; sum += k;
-      b.className = (n === at ? 'at' : '') + (boss(n) ? ' boss' : ''); b.disabled = n > at + (L.ahead || 0); b.innerHTML = `<b>${n}</b>${boss(n) ? '<small>Boss</small>' : ''}${n < at ? stars(k, 14) : n === at ? '<em>Play</em>' : ''}`; b.setAttribute('aria-label', `Stage ${n}`);
+      b.className = (n === at ? 'at' : '') + (boss(n) ? ' boss' : ''); b.disabled = n > at + (L.ahead || 0); b.innerHTML = `<b>${n}</b>${boss(n) ? '<small>Boss</small>' : ''}${n < at ? stars(k, 14) : n === at ? '<em>Play</em>' : ''}`; b.setAttribute('aria-label', `${step_(L)} ${n}`);
       b.onclick = () => go({ id: g.id, lv, n }); row.append(b);
     }
-    h.innerHTML = `${g.land(c)} <small>${sum} of 30 stars</small>`; box.append(h, row);
-    if (c === Math.floor((Math.min(at, L.last || at) - 1) / 10)) { // what's still to come, right under where you are
-      const next = L.last ? ZOG.range(Math.ceil(L.last / 10)).slice(c + 1) : [c + 1]; if (!next.length) continue; const h2 = document.createElement('h2'), list = document.createElement('div'); h2.textContent = 'Still to come'; list.className = 'locked';
-      list.innerHTML = next.map(k => `<span${g.shades ? ` style="background:${g.shades(k)[0]};color:${g.shades(k)[1]}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5" y="11" width="14" height="9" rx="2.5" fill="currentColor"/></svg><b>${g.land(k)}</b><small>${k * 10 + 1} to ${L.last ? Math.min(L.last, k * 10 + 10) : k * 10 + 10}</small></span>`).join(''); box.append(h2, list);
+    h.innerHTML = `${g.land(c)} <small>${sum} of ${Q * 3} stars</small>`; box.append(h, row);
+    if (c === Math.floor((Math.min(at, L.last || at) - 1) / Q)) { // what's still to come, right under where you are
+      const next = L.last ? ZOG.range(Math.ceil(L.last / Q)).slice(c + 1) : [c + 1]; if (!next.length) continue; const h2 = document.createElement('h2'), list = document.createElement('div'); h2.textContent = 'Still to come'; list.className = 'locked';
+      list.innerHTML = next.map(k => `<span${g.shades ? ` style="background:${g.shades(k)[0]};color:${g.shades(k)[1]}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="5" y="11" width="14" height="9" rx="2.5" fill="currentColor"/></svg><b>${g.land(k)}</b><small>${k * Q + 1} to ${L.last ? Math.min(L.last, k * Q + Q) : k * Q + Q}</small></span>`).join(''); box.append(h2, list);
     }
   }
   board(g, lv);
@@ -681,7 +681,7 @@ async function play(g, lv, d, n) {
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
   const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? 'Stage\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
+  $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.own ? `${g.name} · Your words` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
@@ -781,7 +781,7 @@ function finishStage(good) {
   ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; let got = 3; const over = num === g.levels[lv].last, hints = tips()[1], fresh1 = num === numOf(g, lv);
   if (good) { R.stars = R.stars || {}; got = Math.min(g.stars(p, s), hints ? 2 : 3); const pay = g.shops ? ` ${ZOG.reward(R, num, got)} ${g.coins} earned.` : ''; if (!g.shops) R.stars[num] = Math.max(R.stars[num] || 0, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)}${pay}${hints ? ' Do it without hints for all three stars.' : ''}${fresh1 && !hints ? earn(pays(g, lv)) : ''}</p></div>`; if (R.tips) delete R.tips[G.slot]; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${!good ? 'Try again' : over ? 'Back to the map' : 'Next stage'}</button>${good && got < 3 ? AGAIN : ''}${g.shops ? `<button class="text" id="shop">${Object.keys(g.shops)[0]}</button>` : ''}</div>`;
+  $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${!good ? 'Try again' : over ? 'Back to the map' : 'Next ' + step_(g.levels[lv]).toLowerCase()}</button>${good && got < 3 ? AGAIN : ''}${g.shops ? `<button class="text" id="shop">${Object.keys(g.shops)[0]}</button>` : ''}</div>`;
   $('next').onclick = () => good && over ? history.back() : onto(g, lv, good ? num + 1 : num); redo(g, lv, num);
   if (g.shops) $('shop').onclick = () => { wantTab = Object.keys(g.shops)[0]; history.back(); }; // the map is always the page before
   if (!over) board(g, lv);
