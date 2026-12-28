@@ -102,6 +102,7 @@ ZOG.add({
   make, start, won: (p, s) => p.endless || p.calm || p.duo ? done(p, s) : s.lit > 0 && s.i >= p.cards.length, clock: (p, s) => p.duo ? `${s.sc[0]} : ${s.sc[1]}` : p.endless ? `${s.got} sorted` : `${Math.min(p.cards.length, s.i + 1)}/${p.cards.length}`,
   lost: (p, s) => !p.endless && s.lit <= 0 && `${s.res === -2 ? 'Out of time' : 'Wrong jar'}, and that was the last potion. You sorted ${s.got} of ${p.cards.length}.`,
   rate: (p, s) => p.endless || p.calm || p.duo ? 0 : [s.lit === p.lives ? 3 : p.lives - s.lit < 2 ? 2 : 1, 'Save every potion for all three stars.'],
+  miles: (p, s) => p.endless && [s.got, [15, 30, 45, 60, 80, 100, 125, 150], n => `after sorting ${n}`],
   extra: (p, s) => p.duo ? s.sc[0] === s.sc[1] ? `A tie, ${s.sc[0]} all!` : `<b>Player ${s.sc[0] > s.sc[1] ? 1 : 2} wins</b>, ${Math.max(...s.sc)} to ${Math.min(...s.sc)}!` : p.calm ? s.got === p.cards.length ? `All ${s.got} in the right jar!` : `${s.got} of ${p.cards.length} in the right jar.` : p.endless ? `You sorted ${many(s.got, 'ingredient')}.` : s.lit === p.lives ? 'A perfect brew! Every potion saved.' : `Brew finished, with ${many(p.lives - s.lit, 'slip')}.`,
   status(p, s) {
     const c = p.cards[Math.min(s.i, p.cards.length - 1)], by = NAMES[c[3]].toLowerCase(), was = s.res === -1 && !p.duo ? like(p, s) : '';

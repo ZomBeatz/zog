@@ -43,6 +43,7 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), ...(v.endless ? { best: n => n ? 'best: ' + tidy(n) : '' } : {}), info: v.endless ? 'One shark after another. How big can you get?' : `${{ easy: 'Slow fish', medium: 'Faster fish', hard: 'Bigger fish that follow you', expert: 'Fast, bigger fish that chase you' }[k]}, and a shark with ${v.goal}` }])),
   make, start, won, lost, rate: (p, s) => p.endless ? null : [Math.max(1, Math.min(3, s.hp - HEARTS + 3)), 'Keep all your hearts for all three stars.'],
   after: (R, { p, good }) => good && !p.endless ? { text: 'Try Endless', lv: 'endless', n: R.num.endless || 1, go() {} } : null,
+  miles: (p, s) => p.endless && [s.n, [60, 150, 350, 700, 1500, 3000, 6000, 12000], n => `at ${tidy(n)}`],
   extra: (p, s) => p.endless ? `You got to ${tidy(s.n)}, with ${s.eaten} fish and ${ZOG.many(s.sharks, 'shark')} in your belly.${s.old ? s.n > s.old ? ` That's a new best! It was ${tidy(s.old)}.` : ` Your best is ${tidy(s.old)}.` : ''}` : `You ate ${s.eaten} fish and one shark. ${s.hp === HEARTS ? 'Not a scratch! ' : ''}${brag(p)}`, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
   status: (p, s) => !s.t ? 'Drag to swim. Eat numbers smaller than yours.' : s.n > goal(p, s) ? 'You\'re bigger than the shark. Go and get it!' : hunts(p, s) ? `The shark is hunting you! Get past ${tidy(goal(p, s))}.` : `You're ${tidy(s.n)}, with ${ZOG.many(s.hp, 'heart')}. Get past ${tidy(goal(p, s))} to eat the shark.`,
   view(G) {

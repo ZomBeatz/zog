@@ -187,6 +187,7 @@ ZOG.add({
   tags: ['Exact'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, best: v.best, tag: v.tag, turns: v.turns, noUndo: v.turns }])), make, start, won, lost,
   clock: (p, s) => p.aim ? `${num(s.off)} off` : p.slaps ? `${s.slaps}/${p.slaps}` : `${p.nests || p.endless ? '♥'.repeat(Math.max(0, s.hp)) + ' ' : ''}${Math.ceil(s.sun / SEC)}`,
   rate: (p, s) => p.aim ? [s.off * 2 <= p.max ? 3 : s.off * 1.35 <= p.max ? 2 : 1, `Stay within ${num(Math.floor(p.max / 2))} for all three stars.`] : 0,
+  miles: (p, s) => p.endless && [s.got, [15, 30, 45, 60, 80, 100], n => `at ${n} treats`],
   extra: (p, s) => p.slaps ? `Your fastest slap: ${fast(s.top)}. ${s.top >= 200 ? 'That one will be told in legends!' : s.top >= 150 ? 'The llama is still spinning.' : 'Pull back first, then whip it!'}` : p.aim ? `${num(s.off)} off in ${many(s.slaps, 'slap')}, ${num(p.max)} was the most. ${s.off * 2 < p.max ? 'What a feel for speed!' : ''}` : p.endless ? `${many(s.got, 'treat')} for everyone. Fastest slap: ${fast(s.top)}.` : `Candy for everyone! Fastest slap: ${fast(s.top)}.`,
   status(p, s) {
     if (!s.t) return p.aim ? `Swing the hand at the llama at the speed on its belly: ${fast(p.aim[0])}.` : 'Hold the hand and swing it at the llama, fast!'; if (p.aim) return tell(p, s); if (p.slaps) return s.slaps ? `Fastest so far: ${fast(s.top)}. ${many(p.slaps - s.slaps, 'slap')} left.` : 'Pull back, then whip it!';

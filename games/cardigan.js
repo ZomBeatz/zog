@@ -195,7 +195,7 @@ function titled(name, fill, w, h, most) {
 const label = (name, t, sub, h = LOW) => `<rect width="${CW}" height="${h}" rx=".13" fill="${HUES[t % 12]}" stroke="#4a3a2a" stroke-width=".04"/><g transform="translate(.12 .03)">${titled(name, ink(t), CW - .24, head(h) - .04, h > LOW ? .5 : .44)}</g><path d="M.16 ${head(h)}H${CW - .16}" stroke="${ink(t)}" stroke-width=".04" opacity=".5"/><text x="${CW / 2}" y="${head(h) + (h - head(h)) / 2 + .1}" font-size=".34" font-weight="600" fill="${ink(t)}">${sub}</text>`;
 
 ZOG.add({
-  id: 'cardigan', name: 'Cardigan', kind: 'Word solitaire', unit: 'deal',
+  id: 'cardigan', name: 'Cardigan', kind: 'Word solitaire', unit: 'deal', redeal: true,
   goal: 'It\'s the end of the day at the library and the word cards are everywhere. File each one with its topic. Every deal can be won.',
   theme: { bg: '#4d5b3c', rise: '#5a6946', line: '#8a9c6f', text: '#fbf6e4', dim: '#e9ebd4', hot: '#ffcf5c', ink: '#2a331e' },
   art: `<rect width="120" height="90" fill="#62724c"/><path d="M0 62H120V90H0z" fill="#8a5a33"/><path d="M8 68H56V86H8zM64 68H112V86H64z" fill="#a9713f"/><path d="M26 77h12M82 77h12" stroke="#f2d08a" stroke-width="4" stroke-linecap="round"/><g font-weight="800" text-anchor="middle"><g transform="rotate(-9 30 34) translate(8 14) scale(21)">${front('SWAN')}</g><g transform="rotate(5 86 30) translate(63 10) scale(21)">${front('PIANO')}</g><g transform="translate(35 32) scale(21)">${label('Birds', 1, '5 words')}</g></g>`,

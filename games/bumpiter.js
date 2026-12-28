@@ -78,6 +78,7 @@ ZOG.add({
   make: async (r, level) => { const V = LV[level], p = { seed: ZOG.int(r, 1e9), wide: V.wide }; for (const k of ['goal', 'rocks', 'max']) if (V[k] !== undefined) p[k] = V[k]; return p; }, start, won,
   lost: (p, s) => over(s) ? p.goal === undefined ? `The jar is full. You scored ${s.score}${s.big >= 0 ? `, and the biggest you made was ${NAMES[s.big]}` : ''}.` : `The jar is full.${s.big >= 0 ? ` The biggest you made was ${NAMES[s.big]}.` : ''}` : spent(p, s) ? `That was the last planet.${s.big >= 0 ? ` The biggest you made was ${NAMES[s.big]}.` : ''}` : '',
   rate: (p, s) => { if (p.goal === undefined) return 0; const most = Math.floor(p.max ? p.max * .8 : 2 ** p.goal / 3.5); return [s.n <= most ? 3 : s.n <= (p.max ? p.max * .9 : most * 1.4) ? 2 : 1, `Use at most ${many(most, 'planet')} for all three stars.`]; },
+  miles: (p, s) => p.endless && [s.score, [200, 500, 900, 1400, 2000, 2700, 3500], n => `at ${n.toLocaleString('en-US')} points`],
   extra: (p, s) => `You made ${NAMES[p.goal]}! ${FACTS[p.goal]} It took ${many(s.n, 'planet')}.`, clock: (p, s) => String(s.score),
   status: (p, s, G) => p.max ? `Make ${NAMES[p.goal]}. ${many(p.max - s.n, 'planet')} left.${biggest(s)}` : p.goal !== undefined ? s.n ? `Make ${NAMES[p.goal]}.${biggest(s)}` : `Make ${NAMES[p.goal]}. Slide to aim, let go to drop.` : `Best score: ${G ? G.rec.peak || 0 : 0}.${biggest(s)}`,
   view(G) {

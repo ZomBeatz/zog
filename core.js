@@ -351,6 +351,9 @@ var ZOG = (function () {
             else { b.disabled = G.won || !notes && k <= 0 && !(sel >= 0 && s.v[sel] === +d); b.classList.toggle('on', held === +d); b.lastChild.textContent = G.opt('left') && k > 0 ? k : ''; }
           });
         },
+        /** A number that's dragged in from the keys. */
+        lifts: b => +b.dataset.d > 0,
+        place(d, x, y) { const c = Math.floor(y) * n + Math.floor(x); if (x < 0 || y < 0 || x >= n || y >= n || o.given.has(c) || notes && G.s.v[c]) return null; return { at: [c % n, Math.floor(c / n), 1, 1], go() { held = 0; sel = c; if (notes || G.s.v[c] !== +d) write(c, +d); if (!G.won) G.draw(); } }; },
         tap(x, y) {
           const c = Math.floor(y) * n + Math.floor(x); if (x < 0 || y < 0 || x >= n || y >= n) return; const v = G.s.v[c]; if (held && !G.hint && !o.given.has(c) && (!v || v === held)) return write(c, held);
           sel = c === sel && !G.hint ? -1 : c; held = 0; G.hint = null; G.draw();
@@ -372,7 +375,7 @@ var ZOG = (function () {
     level: { name: 'Lesson', info: 'One trick at a time', track: true, off: true, last: names.length, called: n => `Lesson ${n}: ${names[(n - 1) % names.length]}` },
     log(R, { lv, num, good }) { if (lv === 'learn' && good) (R.learned = R.learned || {})[(num - 1) % names.length] = 1; },
     page(R, box, { go }) {
-      const had = R.learned || {}, n = Object.keys(had).length, d = document.createElement('details'); d.className = 'ways track'; d.innerHTML = `<summary>Learn the tricks<small>${n ? `${n} of ${names.length}` : `${names.length} short lessons`}</small></summary>${names.map((t, i) => `<button><i>${i + 1}</i>${t}${had[i] ? '<svg viewBox="0 0 20 20" role="img" aria-label="Done"><path d="M3 10.5l5 5L17.5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}`;
+      const had = R.learned || {}, n = Object.keys(had).length, d = document.createElement('details'); d.className = 'ways track'; d.innerHTML = `<summary>Learn the tricks<small>${n ? `${n} of ${names.length}` : `${names.length} short lessons, 3 coins each`}</small></summary>${names.map((t, i) => `<button><i>${i + 1}</i>${t}${had[i] ? '<svg viewBox="0 0 20 20" role="img" aria-label="Done"><path d="M3 10.5l5 5L17.5 5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}</button>`).join('')}`;
       d.querySelectorAll('button').forEach((b, i) => { b.onclick = () => go('learn', i + 1); }); box.append(d);
     }
   });

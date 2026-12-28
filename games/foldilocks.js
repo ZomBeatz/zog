@@ -46,8 +46,21 @@ function tightest(w, h, on, P, slits) {
 const alike = (a, b) => a.length === b.length && a.every(q => b.includes(q));
 /** How many choices there are along the way, in doublings. */
 function thinking(w, h, on, P, T, slits) { let left = T, n = 0; on = on.slice(); while (left.length) { const { c, L } = tightest(w, h, on, P, slits), p = left.find(p => p.c.includes(c)); n += Math.log2(L.length || 1); left = left.filter(o => o !== p); for (const q of p.c) on[q] = 0; P = P.filter(o => !o.c.some(q => p.c.includes(q))); } return n; }
+/* Short lessons: a title, what it's about, what's on the squares (1 a bear, 2 doors), and the sheet with a letter for each box. Capitals have the bear or a door. */
+const LESSONS = [
+  ['Six squares, one box', 'Every box has six sides, so every shape has six squares. Drag over all of them.', 1, ['.a..', 'aaaA', '.a..']],
+  ['Every bear gets a box', 'Two bears, so two boxes. Drag over six squares with one bear in them.', 1, ['a....', 'AaaaB', 'abbbb', '...b.']],
+  ['Four in a row', 'Four in a row with one square on each side always folds, wherever those two are.', 1, ['....B', 'abbbb', 'aAaab', '.a...']],
+  ['Three in the middle', 'Three in a row can fold too: with two on one side of it, and one on the other.', 1, ['.bb..', '.aBbb', '.aaAb', '...aa']],
+  ['Stairs', 'Two, two and two in steps make a box. So do three and three.', 1, ['..aa.', '.Aa..', 'aabbb', 'bbB..']],
+  ['What never folds', 'Four in a block never fold, and nor do five in a row. Watch out for the blocks here.', 1, ['.b...', '.bba.', 'bbaa.', 'BaA..', '.a...']],
+  ['Doors across from each other', 'Every box needs two doors, on sides across from each other. In a straight strip, that\'s two squares apart.', 2, ['..A..', 'aaaaB', '.Abbb', '.bB..']]
+], LEARN = ZOG.lessons(LESSONS.map(q => q[0]));
+const lesson = n => { const [, , print, G] = LESSONS[n], w = G[0].length, h = G.length, a = [...G.join('')], id = v => v.toLowerCase().charCodeAt() - 97, T = range(Math.max(...a.filter(v => v !== '.').map(id)) + 1).map(i => range(w * h).filter(q => a[q] !== '.' && id(a[q]) === i)); return { lesson: n, w, h, on: a.map(v => +(v !== '.')), m: range(w * h).filter(q => /[A-Z]/.test(a[q])), cuts: [], T, print, think: 0 }; };
 const sheets = new Map();
-async function make(r, level, breathe) {
+async function make(r, level, breathe, num = 1) {
+  if (level === 'learn') return lesson((num - 1) % LESSONS.length);
+  if (BELT[level]) return { belt: level, seed: int(r, 1e9), ...(BELT[level].goal ? {} : { endless: true }) };
   if (level === 'free') return { w: 6, h: 6, on: Array(36).fill(1), m: [], cuts: [], T: [], print: 0, free: 1 };
   const { boxes, w, h, print, think } = LV[level], id = w + 'x' + h; if (!sheets.has(id)) sheets.set(id, everywhere(w, h)); const all = sheets.get(id); let best = null;
   for (let t = 0; t < 60 / boxes; t++) { if (breathe) await breathe(); // lay boxes snugly against each other, a few times over, and keep the tidiest sheet
@@ -85,20 +98,81 @@ function hint(p, s) {
   const on = p.on.slice(), gone = done(p, s); for (const L of gone) for (const q of L) on[q] = 0; const { c, L } = tightest(p.w, p.h, on, places(p).filter(o => o.c.every(q => on[q])), info(p).slits), t = p.T.find(t => t.includes(c));
   return { text: L.length < 2 ? 'Look at the ringed square. Only one box can use it without leaving scraps behind.' : `Look at the ringed square. ${L.length === 2 ? 'Two' : L.length < 10 ? ['Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][L.length - 3] : 'Many'} boxes could use it, but only this one works out in the end.`, q: t, c, label: 'Cut it out', act: s => { s.b = s.b.filter(o => !o.some(q => t.includes(q))); s.b.push(t.slice()); } };
 }
+/* ---------- The moving belt. A long strip of card slides toward the bin, and you cut boxes out of it while it goes by. ----------
+   goal = how many boxes to fold, sec = how many seconds a row takes, bin = how many scraps fit, aim = the memo dims the shapes a piece can't become anymore, every = each shape counts once.
+   lump = how many boxes hang together in a bit of card, or 0 for one long strip, with a hole now and then. Whatever it is, all of it can be used up: the strip is laid out of boxes. */
+const BELT = {
+  bstart: { goal: 5, sec: 11, bin: 24, lump: 1, aim: 1, calm: 4.5 }, beasy: { goal: 10, sec: 9, bin: 30, lump: 2, aim: 1, calm: 4 }, bmedium: { goal: 16, sec: 8.5, bin: 36, lump: 0, hole: .8, aim: 1, calm: 4 },
+  bhard: { goal: 24, sec: 6.5, bin: 30, lump: 0, hole: 1.2, calm: 3.5 }, bexpert: { goal: 36, sec: 4.6, bin: 24, lump: 0, hole: 1.8, calm: 3 }, bevery: { goal: KINDS, sec: 7, bin: 36, lump: 0, hole: 1.2, every: 1, calm: 3.5 },
+  bfree: { goal: 0, sec: 8.5, bin: 30, lump: 0, hole: 1, calm: 4 }
+}, WIDE = 5, TREAT = 2;
+const KINDS_OF = NETS.map(N => KIND.get(N.L.join(';')));
+const strips = new Map();
+/** The card of one belt: at(row) = the pieces of its five squares, or -1 where there's no card. L = the boxes it was laid out of, { c: [[x, row]…], k, low, top }. It's made as far as it's needed. */
+function strip(p) {
+  const id = p.seed + p.belt; if (strips.has(id)) return strips.get(id); if (strips.size > 5) strips.clear();
+  const V = BELT[p.belt], r = ZOG.rng(p.seed); let R = [], L = [], done = 0, seen = Array(KINDS).fill(0); const row = y => { while (R.length <= y) R.push(Array(WIDE).fill(-2)); return R[y]; }; // -2 = not decided yet
+  /** Lays a box over square x, y. Shapes that haven't come by much go first (rather a hole than the same one again and again), and it stays low and doesn't cut off bits that are too small to use. */
+  const lay = (x, y, from) => {
+    const all = []; NETS.forEach((N, n) => { for (const [a, b] of N.L) { const X = x - a, Y = y - b; if (X < 0 || X + N.w > WIDE || Y < from || N.L.some(([i, j]) => row(Y + j)[X + i] !== -2)) continue; all.push([seen[KINDS_OF[n]] * 1.2 + (Y + N.h - y) * .7 + r() * 4, N.L.map(([i, j]) => [X + i, Y + j]), KINDS_OF[n]]); } });
+    if (!all.length) return false; const [, c, k] = all.reduce((a, b) => b[0] < a[0] ? b : a); if (!V.lump && seen[k] > Math.min(...seen) + 1 && r() < .7) return false; seen[k]++; for (const [i, j] of c) R[j][i] = L.length; const Y = c.map(q => q[1]); L.push({ c, k, low: Math.min(...Y), top: Math.max(...Y) }); return true;
+  };
+  const lump = () => { // a bit of card on its own, with a gap after it
+    const from = done, n = L.length; for (let i = 0; i < V.lump; i++) { let spot = [Math.floor(r() * WIDE), from]; if (i) { const S = L.slice(n).flatMap(o => o.c).flatMap(([x, y]) => WAYS.map(([a, b]) => [x + a, y + b])).filter(([x, y]) => x >= 0 && x < WIDE && y >= from && row(y)[x] === -2); spot = S.sort((a, b) => a[1] - b[1])[Math.floor(r() * Math.min(3, S.length))]; } for (let t = 0; t < 9 && !lay(spot[0], spot[1], from); t++) spot = [Math.floor(r() * WIDE), from]; }
+    done = Math.max(...L.slice(n).map(o => o.top)) + 2; for (let y = from; y < done; y++) R[y] = row(y).map(v => v === -2 ? -1 : v);
+  };
+  const some = () => { // the next few boxes of a long strip, tried a few ways: the one with the fewest holes and the most different shapes stays
+    const was = [R.map(v => v.slice()), L.length, done, seen.slice()]; let best = null;
+    for (let t = 0; t < 14; t++) {
+      R = was[0].map(v => v.slice()); L.length = was[1]; done = was[2]; seen = was[3].slice(); let holes = 0; while (L.length < was[1] + 5) { const x = row(done).indexOf(-2); if (x < 0) { done++; continue; } if (!lay(x, done, done)) { R[done][x] = -1; holes++; } }
+      const top = range(WIDE).map(x => { let y = R.length - 1; while (y >= 0 && R[y][x] === -2) y--; return y; }), cost = holes * V.hole + (Math.max(...top) - Math.min(...top)) * .5 + (Math.max(...seen) - Math.min(...seen)) * .9; if (!best || cost < best.cost) best = { cost, R, L: L.slice(was[1]), done, seen };
+    } ({ R, done, seen } = best); L.length = was[1]; L.push(...best.L);
+  };
+  const o = { L, at: y => { while (done <= y + 6) V.lump ? lump() : some(); return R[y]; } }; strips.set(id, o); return o;
+}
+const cellAt = (p, s, x, y) => x >= 0 && x < WIDE && y >= 0 && strip(p).at(y)[x] >= 0 && y >= Math.ceil(s.off - .5) && !s.cut.includes(y * WIDE + x), joins_ = (a, b) => Math.abs(a - b) === WIDE || Math.abs(a - b) === 1 && Math.floor(a / WIDE) === Math.floor(b / WIDE);
+/** The lowest square that's still on the belt, as a row. */
+const lowest = (p, s) => { for (let y = Math.max(0, Math.ceil(s.off - .5)); ; y++) for (let x = 0; x < WIDE; x++) if (cellAt(p, s, x, y)) return y; };
+/** The shapes that a few squares can still become. */
+const could = (L, w = WIDE) => { const out = new Set(); if (!L.length) return out; const q = L.map(c => [c % w, Math.floor(c / w)]); NETS.forEach((N, n) => { if (out.has(KINDS_OF[n])) return; for (const [a, b] of N.L) { const dx = a - q[0][0], dy = b - q[0][1]; if (q.every(([x, y]) => N.L.some(c => c[0] === x + dx && c[1] === y + dy))) { out.add(KINDS_OF[n]); return; } } }); return out; };
+const kindIn = L => KIND.get(spun(L.map(c => [c % WIDE, Math.floor(c / WIDE)]))[0].join(';'));
+/** Which shape is worth three: one that's coming up whole, so it can always be done. */
+function wish(p, s) { const S = strip(p); if (BELT[p.belt].every || BELT[p.belt].goal === 5) return; if (s.star >= 0 && s.off < s.till) return; S.at(Math.ceil(s.off) + 14); const L = S.L.filter(o => o.low > s.off + 2.5 && o.low < s.off + 9 && o.k !== s.star && o.c.every(([x, y]) => !s.cut.includes(y * WIDE + x))); if (!L.length) return; const o = L[(p.seed + s.n * 7 + Math.round(s.off)) % L.length]; s.star = o.k; s.till = o.low + 1; }
+const roll = p => { const s = { off: 0, v: 0, cut: [], at: [], n: 0, bin: 0, k: Array(KINDS).fill(0), mine: Array(KINDS).fill(0), star: -1, till: 0, t: 0, fx: [], over: 0, done: 0, all: 0 }; wish(p, s); return s; };
+/** How fast the belt goes, in rows a second. It hurries along while the end of it is clear. */
+const speed = (p, s) => { const V = BELT[p.belt], v = 1 / (V.goal ? V.sec : Math.max(3.4, V.sec - s.n * .055)), free = lowest(p, s) - s.off - V.calm; return free > 0 ? v * Math.min(18, 1 + free * 6) : v; };
+/** One sixtieth of a second. */
+function move(p, s) {
+  s.t++; s.fx = s.fx.filter(f => ++f.a < f.for); if (s.over || s.done) { if (s.over) s.over++; else s.done++; return; }
+  const to = speed(p, s); s.v += (to - s.v) * .06; const was = Math.ceil(s.off - .5); s.off += s.v / 60; const now = Math.ceil(s.off - .5);
+  if (now > was) { const R = strip(p).at(was); for (let x = 0; x < WIDE; x++) if (R[x] >= 0 && !s.cut.includes(was * WIDE + x)) { s.bin++; s.fx.push({ k: 'drop', x, y: was, a: -x * 2, for: 40 }); } s.cut = s.cut.filter(c => c >= now * WIDE); if (s.at.some(c => c < now * WIDE)) s.at = keep(s.at.filter(c => c >= now * WIDE)); if (s.bin >= BELT[p.belt].bin) { s.bin = BELT[p.belt].bin; s.over = 1; } }
+  wish(p, s);
+}
+/** The biggest part of a piece that hangs together. */
+const keep = L => { let best = []; const seen = new Set(); for (const c of L) { if (seen.has(c)) continue; const Q = [c]; seen.add(c); for (const q of Q) for (const z of L) if (!seen.has(z) && joins_(q, z)) { seen.add(z); Q.push(z); } if (Q.length > best.length) best = Q; } return L.filter(c => best.includes(c)); };
+/** Six squares are cut. A box if they fold, and otherwise they spring back. */
+function snipOut(p, s) {
+  const V = BELT[p.belt], L = s.at, k = kindIn(L); s.at = []; if (k === undefined) { s.fx.push({ k: 'bad', c: L, a: 0, for: 50 }); return false; }
+  const star = k === s.star, fresh = !s.k[k], gain = V.every ? +fresh : star ? TREAT : 1; s.k[k]++; s.mine[k]++; s.n += gain; s.cut.push(...L); s.fx.push({ k: 'box', c: L, kind: k, gain, star, a: 0, for: 70 });
+  if (star) { s.till = 0; } if (!V.every && s.k.every(Boolean)) { s.k = s.k.map(() => 0); s.bin = 0; s.all++; s.fx.push({ k: 'all', a: 0, for: 130 }); } wish(p, s); if (V.goal && s.n >= V.goal) { s.n = V.goal; s.done = 1; } return true;
+}
+const won = (p, s) => p.belt ? s.done > 72 : !p.free && s.b.length === p.T.length && done(p, s).length === p.T.length, lost = (p, s) => !!p.belt && s.over > 72;
 /* ---------- Pictures ---------- */
 const INK = '#4a2c12', CARD = '#fffaf0', DOOR = '#a4552b', TINT = ['#8ecdf2', '#f7a8b8', '#a9dc8e', '#c9b1f0', '#ffb98a', '#8fdccb'], DARK = ['#3f8fc4', '#cf6680', '#64a646', '#8a68c9', '#dd7c3e', '#3ea893'];
 const bear = sleepy => `<g stroke="${INK}" stroke-width=".035"><circle cx=".24" cy=".29" r=".13" fill="#a8693a"/><circle cx=".76" cy=".29" r=".13" fill="#a8693a"/><circle cx=".5" cy=".52" r=".34" fill="#b97a45"/></g><circle cx=".24" cy=".29" r=".06" fill="#e8b98a"/><circle cx=".76" cy=".29" r=".06" fill="#e8b98a"/><ellipse cx=".5" cy=".62" rx=".17" ry=".13" fill="#f0d0a8"/>${sleepy ? `<path d="M.3.46q.06.06.12 0M.58.46q.06.06.12 0" fill="none" stroke="${INK}" stroke-width=".035" stroke-linecap="round"/>` : `<circle cx=".37" cy=".45" r=".042" fill="${INK}"/><circle cx=".63" cy=".45" r=".042" fill="${INK}"/>`}<ellipse cx=".5" cy=".57" rx=".05" ry=".036" fill="${INK}"/><path d="M.5.6v.05M.44.66q.06.05.12 0" fill="none" stroke="${INK}" stroke-width=".026" stroke-linecap="round"/>`;
 const door = `<path d="M.27.86V.45a.23.23 0 0 1 .46 0v.41z" fill="${DOOR}" stroke="${INK}" stroke-width=".045" stroke-linejoin="round"/><circle cx=".62" cy=".6" r=".04" fill="#ffd76a"/>`;
 /* A box folding up, or folded. The first square stays on top while the rest bend down around it. Every square is o = its corner, u and v = its sides, n = straight up from it. */
 const LEAN = .24, RISE = .44, add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
-/** SVG for the squares L = [[x, y]…] at t from 0 (flat) to 1 (a box). col = its colors, face(i) = what's on square i. */
-function folding(L, t, col, face, size = .84) {
+/** The squares L = [[x, y]…] at t from 0 (flat) to 1 (a box), the farthest first: q = three of its corners, tone = which way it faces (0 up, 1 the front, 2 the rest), out = whether it's the outside you see. */
+function faces(L, t, size) {
   const a = t * Math.PI / 2, C = Math.cos(a), S = Math.sin(a), F = L.map(() => null), Q = [0], [X, Y] = L[0], k = 1 - (1 - size) * t; F[0] = { o: [0, 0, S], u: [1, 0, 0], v: [0, 1, 0], n: [0, 0, 1] };
   for (const i of Q) WAYS.forEach(([x, y], d) => { const j = L.findIndex(c => c[0] === L[i][0] + x && c[1] === L[i][1] + y); if (j < 0 || F[j]) return; const { o, u, v, n } = F[i], turn = (s, k) => add(s.map(q => q * C), n, -S * k), up = (s, k) => add(n.map(q => q * C), s, S * k); // out along s, bending down
     F[j] = d === 3 ? { u: turn(u, 1), v, n: up(u, 1), o: add(o, u) } : d === 2 ? (() => { const w = turn(u, -1); return { u: w, v, n: up(u, -1), o: add(o, w, -1) }; })() : d === 1 ? { u, v: turn(v, 1), n: up(v, 1), o: add(o, v) } : (() => { const w = turn(v, -1); return { u, v: w, n: up(v, -1), o: add(o, w, -1) }; })(); Q.push(j); });
-  const flat = q => [X + .5 + (q[0] - .5 + (q[2]) * LEAN - LEAN * t * .5) * k, Y + .5 + (q[1] - .5 - q[2] * RISE + RISE * t * .55) * k], see = [-LEAN, RISE, 1], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], r = v => Math.round(v * 1e3) / 1e3;
-  return F.map((f, i) => ({ f, i, far: dot(add(add(f.o, f.u, .5), f.v, .5), see), out: dot(f.n, see) > .01 })).sort((a, b) => a.far - b.far).map(({ f, i, out }) => { const p = flat(f.o), q = flat(add(f.o, f.u)), z = flat(add(f.o, f.v)), M = [q[0] - p[0], q[1] - p[1], z[0] - p[0], z[1] - p[1], p[0], p[1]].map(r), light = f.n[2] > .7 ? col[0] : f.n[1] > .5 ? col[1] : col[2]; return `<g transform="matrix(${M.join(' ')})"><path d="M0 0H1V1H0z" fill="${out ? light : col[1]}"/>${out ? face(i, f.n[2] < .7) : ''}<path d="M0 0H1V1H0z" fill="none" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`; }).join('');
+  const flat = q => [X + .5 + (q[0] - .5 + (q[2]) * LEAN - LEAN * t * .5) * k, Y + .5 + (q[1] - .5 - q[2] * RISE + RISE * t * .55) * k], see = [-LEAN, RISE, 1], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  return F.map((f, i) => ({ f, i, far: dot(add(add(f.o, f.u, .5), f.v, .5), see), out: dot(f.n, see) > .01 })).sort((a, b) => a.far - b.far).map(({ f, i, out }) => ({ i, out, side: f.n[2] < .7, tone: f.n[2] > .7 ? 0 : f.n[1] > .5 ? 1 : 2, q: [flat(f.o), flat(add(f.o, f.u)), flat(add(f.o, f.v))] }));
 }
+/** The same as SVG. col = its colors, face(i) = what's on square i. */
+const folding = (L, t, col, face, size = .84) => faces(L, t, size).map(({ q: [p, q, z], i, out, tone, side }) => { const M = [q[0] - p[0], q[1] - p[1], z[0] - p[0], z[1] - p[1], p[0], p[1]].map(v => Math.round(v * 1e3) / 1e3); return `<g transform="matrix(${M.join(' ')})"><path d="M0 0H1V1H0z" fill="${out ? col[tone] : col[1]}"/>${out ? face(i, side) : ''}<path d="M0 0H1V1H0z" fill="none" stroke="${INK}" stroke-width="1.500" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`; }).join('');
 /** One of the shapes as a drawing, with a line where it folds. */
 const shape = (L, size, ink = INK, fill = CARD) => { const w = Math.max(...L.map(c => c[0])) + 1, h = Math.max(...L.map(c => c[1])) + 1, has = (x, y) => L.some(c => c[0] === x && c[1] === y); return `<svg viewBox="${size ? -.05 : (w - 5) / 2} ${size ? -.05 : (h - 5) / 2} ${size ? w + .1 : 5} ${size ? h + .1 : 5}" ${size ? `width="${(w + .1) * size}mm" height="${(h + .1) * size}mm"` : ''}><path d="${L.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join('')}" fill="${fill}"/><path d="${L.map(([x, y]) => (has(x + 1, y) ? `M${x + 1} ${y}v1` : '') + (has(x, y + 1) ? `M${x} ${y + 1}h1` : '')).join('')}" fill="none" stroke="${ink}" stroke-width=".05" stroke-dasharray=".13 .1"/><path d="${L.map(([x, y]) => (has(x - 1, y) ? '' : `M${x} ${y}v1`) + (has(x + 1, y) ? '' : `M${x + 1} ${y}v1`) + (has(x, y - 1) ? '' : `M${x} ${y}h1`) + (has(x, y + 1) ? '' : `M${x} ${y + 1}h1`)).join('')}" fill="none" stroke="${ink}" stroke-width=".08" stroke-linecap="round"/></svg>`; };
 const FOOT = '<p class="foot">Made with ZOG, zog.zombeatzmedia.com</p>', all11 = () => `<h1>Eleven ways to fold a box</h1><p>Cut along the solid lines and fold along the dotted ones. Every one of these shapes makes a box, and there are no others.</p><div class="nets">${SHAPES.map(L => shape(L, 15, '#000', '#fff')).join('')}</div>${FOOT}`;
@@ -107,21 +181,131 @@ const shade = i => [TINT[i], DARK[i], DARK[i]];
 /** A piece's squares with the one that should end up on top first: the bear, or a side that puts the doors in sight. */
 const topFirst = (L, m, print, f) => { let i = 0; if (print === 1) i = L.findIndex(q => m[q]); if (print === 2) i = L.findIndex(q => !m[q] && f); return [L[Math.max(0, i)], ...L.filter((q, j) => j !== Math.max(0, i))]; };
 
+/* ---------- The memo: all eleven shapes that fold, always in sight ---------- */
+const lying = L => { const t = L.map(([x, y]) => [y, x]); return Math.max(...t.map(c => c[0])) >= Math.max(...t.map(c => c[1])) ? t : L; }, sizeOf = L => [1 + Math.max(...L.map(c => c[0])), 1 + Math.max(...L.map(c => c[1]))];
+/** Paths for one shape: its squares, the lines it folds along and its edge. */
+const lines = L => { const has = (x, y) => L.some(c => c[0] === x && c[1] === y); return [L.map(([x, y]) => `M${x} ${y}h1v1h-1z`).join(''), L.map(([x, y]) => (has(x + 1, y) ? `M${x + 1} ${y}v1` : '') + (has(x, y + 1) ? `M${x} ${y + 1}h1` : '')).join(''), L.map(([x, y]) => (has(x - 1, y) ? '' : `M${x} ${y}v1`) + (has(x + 1, y) ? '' : `M${x + 1} ${y}v1`) + (has(x, y - 1) ? '' : `M${x} ${y}h1`) + (has(x, y + 1) ? '' : `M${x} ${y + 1}h1`)).join('')]; };
+const STAR = 'M0-.5L.147-.202.476-.155.238.077.294.405 0 .25-.294.405-.238.077-.476-.155-.147-.202z';
+/** Where the shapes go in a space of w by h, in so many rows: { L, x, y, z } each, all drawn at one size. */
+function memo_(x, y, w, h, rows, flat) { const per = Math.ceil(KINDS / rows), sw = w / per, sh = h / rows, S = SHAPES.map(flat ? lying : L => L), z = Math.min(...S.map(L => { const [a, b] = sizeOf(L); return Math.min(sw * .86 / a, sh * .84 / b); })); return S.map((L, k) => { const [a, b] = sizeOf(L), i = k % per, j = Math.floor(k / per), wide = j === rows - 1 ? (per - (KINDS - j * per)) * sw / 2 : 0; return { L, z, k, x: x + wide + (i + .5) * sw - a * z / 2, y: y + (j + .5) * sh - b * z / 2, slot: [x + wide + i * sw, y + j * sh, sw, sh] }; }); }
+
+/** Finds room for the memo next to a sheet of w by h: under it or on its right, in as many rows as keep both a good size. */
+function beside_(w, h, tall) {
+  const size = (a, b) => Math.min(1 / a, tall / b), all = size(w, h); let best = null;
+  for (const [under, n] of [[1, 1], [1, 2], [0, 1], [0, 2]]) { const per = Math.ceil(KINDS / n), slot = (under ? w : h) / per, deep = slot * (under ? .82 : 1.18) * n + .12, W = under ? w : w + deep, H = under ? h + deep : h, k = size(W, H), score = Math.min(1, k / all * 1.04) * Math.min(1, slot * (under ? 1 : 1.18) * k / .15) ** .45; if (!best || score > best.score) best = { score, w: W, h: H, L: under ? memo_(0, h + .06, w, deep - .12, n, true) : memo_(w + .06, 0, deep - .12, h, per, true) }; } return best;
+}
+
+/* ---------- The belt on the screen. It comes down from the top, or from the left when the phone lies on its side, and the bin is at the end of it. ---------- */
+const { sketch, layer, caption, live, stamp, dot, oval, path: P2, near = (v, a, b) => Math.max(a, Math.min(b, v)) } = ZOG;
+const BEAR = [[INK, oval(.24, .29, .148)], [INK, oval(.76, .29, .148)], ['#a8693a', oval(.24, .29, .113)], ['#a8693a', oval(.76, .29, .113)], [INK, oval(.5, .52, .358)], ['#e8b98a', oval(.24, .29, .06)], ['#e8b98a', oval(.76, .29, .06)], ['#b97a45', oval(.5, .52, .322)], ['#f0d0a8', oval(.5, .62, .17, .13)], [INK, 'M.3.445l.02-.02q.045.05.085 0l.02.02q-.06.07-.125 0zM.575.445l.02-.02q.045.05.085 0l.02.02q-.06.07-.125 0z'], [INK, oval(.5, .57, .05, .036)], [INK, 'M.44.655q.06.05.12 0l.012.018q-.072.06-.144 0z']];
+function beltView(G) {
+  const { p } = G, V = BELT[p.belt], S = strip(p), wide = !!G.tall && G.tall < 1, M = .22, MEMO = 1.44, room = WIDE + 2 * M; let cur = null, last = null, dead = false, msg = '', until = 0, clock = 0, said = '', begun = G.s.t > 0, begin = 0;
+  const W = wide ? near((room + 1.55) / G.tall, 9.5, 15) : room + MEMO + .1, H = wide ? room + 1.55 : ZOG.filled(G, W, 8.4, 12.6, 10.2), END = (wide ? W : H) - 1.42, far_ = Math.ceil(END) + 1; // far_ = how many rows are in sight
+  const first = s => Math.ceil(s.off - .5), at = (x, y, off) => wide ? [END - (y - off) - 1, M + x] : [M + x, END - (y - off) - 1], spot = c => [c % WIDE, Math.floor(c / WIDE)];
+  /** The square under a finger. deep = only if it's well inside, so that brushing a corner doesn't count. */
+  const under = (x, y, deep) => { const s = G.s, a = (wide ? y : x) - M, b = END - (wide ? x : y) + s.off, i = Math.floor(a), j = Math.floor(b); if (i < 0 || i >= WIDE || (wide ? x : y) > END + .6 || deep && (Math.abs(a - i - .5) > .42 || Math.abs(b - j - .5) > .42)) return -1; return cellAt(p, s, i, j) ? j * WIDE + i : -1; };
+  const goalAt = wide ? [.85, H - .78] : [room + MEMO / 2, .62], list = wide ? memo_(1.75, room + .05, W - 1.9, 1.45, 1, false) : memo_(room, 1.25, MEMO, H - 1.3, KINDS, true);
+  /* What doesn't move */
+  const back = layer(W, H, c => {
+    const len = END + .5; c.fillStyle = '#8a5f2a'; if (wide) c.fillRect(0, 0, len, room); else c.fillRect(0, 0, room, len); c.fillStyle = '#b98a45'; if (wide) c.fillRect(0, M * .7, len, room - M * 1.4); else c.fillRect(M * .7, 0, room - M * 1.4, len);
+    c.fillStyle = '#ffe9b8'; if (wide) c.fillRect(0, room, W, H - room); else c.fillRect(room, 0, W - room, H); c.fillStyle = '#c89a37'; if (wide) c.fillRect(0, room, W, .05); else c.fillRect(room, 0, .05, H);
+  });
+  const tone = (s, k) => s.k[k] ? TINT[k % 6] : CARD, notes = layer(W, H, () => {}); let fits = '', memoTag = '';
+  const memoOf = (c, s, ok) => list.forEach(({ L, x, y, z, k, slot }) => {
+    const [a, b, d] = lines(L), star = k === s.star, [X, Y, w, h] = slot; if (star) { c.fillStyle = '#ffc93c'; c.beginPath(); c.roundRect ? c.roundRect(X + .05, Y + .02, w - .1, h - .04, .14) : c.rect(X + .05, Y + .02, w - .1, h - .04); c.fill(); }
+    c.save(); c.globalAlpha = ok && !ok.has(k) ? .2 : 1; c.translate(x, y); c.scale(z, z); c.fillStyle = tone(s, k); c.fill(P2(a)); c.strokeStyle = INK; c.lineWidth = .05; c.setLineDash([.14, .12]); c.globalAlpha *= .6; c.stroke(P2(b)); c.setLineDash([]); c.globalAlpha = ok && !ok.has(k) ? .2 : 1; c.lineWidth = .13; c.stroke(P2(d)); c.restore();
+    if (star) { c.save(); c.translate(X + w - .24, Y + .24); c.scale(.42, .42); c.fillStyle = '#d8402a'; c.fill(P2(STAR)); c.restore(); }
+    if (s.k[k] && V.every) { c.strokeStyle = '#2f7d32'; c.lineWidth = .09; c.beginPath(); const u = X + w - .34, v = Y + h - .3; c.moveTo(u - .12, v); c.lineTo(u - .02, v + .1); c.lineTo(u + .16, v - .14); c.stroke(); }
+  });
+  /* The card, as three paths that only change when something is cut or a row goes by */
+  let key = '', card = null; const paths = s => {
+    const a = first(s), b = Math.floor(s.off) + far_, id = a + '|' + b + '|' + s.cut.length + '|' + (s.cut[s.cut.length - 1] || 0) + '|' + (s === seen); if (id === key && card) return card; key = id; let fill = '', fold = '', rim = ''; const has = (x, y) => cellAt(p, s, x, y);
+    for (let y = a; y <= b; y++) for (let x = 0; x < WIDE; x++) if (has(x, y)) { const [X, Y] = at(x, y, 0), D = wide ? [[0, 1, 'l'], [0, -1, 'r'], [-1, 0, 'u'], [1, 0, 'd']] : [[-1, 0, 'l'], [1, 0, 'r'], [0, 1, 'u'], [0, -1, 'd']]; fill += `M${X} ${Y}h1v1h-1z`; for (const [u, v, w] of D) { const d = w === 'l' ? `M${X} ${Y}v1` : w === 'r' ? `M${X + 1} ${Y}v1` : w === 'u' ? `M${X} ${Y}h1` : `M${X} ${Y + 1}h1`; if (!has(x + u, y + v)) rim += d; else if (w === 'r' || w === 'd') fold += d; } }
+    return card = [fill, fold, rim].map(d => new Path2D(d));
+  };
+  let seen = G.s;
+  const cells = (c, L, off, col, edge, thick) => { const T = new Set(L), D = [[-1, 0], [1, 0], [0, -1], [0, 1]]; let a = '', b = ''; for (const q of L) { const [x, y] = spot(q), [X, Y] = at(x, y, off); a += `M${X} ${Y}h1v1h-1z`; for (const [u, v] of D) { const o = L.find(z => { const [i, j] = at(...spot(z), off); return Math.abs(i - X - u) < .01 && Math.abs(j - Y - v) < .01; }); if (o === undefined) b += u ? `M${X + (u > 0)} ${Y}v1` : `M${X} ${Y + (v > 0)}h1`; } } if (col) { c.fillStyle = col; c.fill(new Path2D(a)); } if (edge) { c.strokeStyle = edge; c.lineWidth = thick; c.stroke(new Path2D(b)); } };
+  /** A box on its way: it folds up where it was cut, and then flies off to be counted. */
+  const boxing = (c, f, off) => {
+    const L = f.c.slice().sort((a, b) => f.c.filter(q => joins_(q, b)).length - f.c.filter(q => joins_(q, a)).length), [ox, oy] = at(...spot(L[0]), off), Q = L.map(q => at(...spot(q), off)).map(([x, y]) => [Math.round(x - ox), Math.round(y - oy)]), t = Math.min(1, f.a / 30), e = t < .5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t), u = Math.max(0, (f.a - 38) / (f.for - 38)), w = u * u, z = 1 - .55 * w, [X, Y] = [ox + .5, oy + .5], up = Math.sin(u * Math.PI) * .7; c.save(); c.translate(X + (goalAt[0] - X) * w, Y + (goalAt[1] - Y) * w - up); c.scale(z, z); c.translate(-.5, -.5);
+    const col = [TINT[f.kind % 6], DARK[f.kind % 6], DARK[f.kind % 6]]; c.lineWidth = .055; c.strokeStyle = INK;
+    for (const { q: [p0, p1, p2], tone, out, i } of faces(Q, e, .92)) { c.beginPath(); c.moveTo(...p0); c.lineTo(...p1); c.lineTo(p1[0] + p2[0] - p0[0], p1[1] + p2[1] - p0[1]); c.lineTo(...p2); c.closePath(); c.fillStyle = out ? col[tone] : col[1]; c.fill(); c.stroke(); if (!i && out && (f.star || V.every)) stamp(c, BEAR, p0[0] + .04, p0[1] + .04, (p1[0] - p0[0]) * .92); } c.restore();
+  };
+  const tell = (text, ms = 2600) => { msg = text; until = Date.now() + ms; };
+  const paint = sketch(G, W, H, c => {
+    const s = G.s, off = s.off; if (s !== seen) { seen = s; key = ''; cur = null; } back(c);
+    { c.save(); c.beginPath(); if (wide) c.rect(0, M * .7, END + .5, room - M * 1.4); else c.rect(M * .7, 0, room - M * 1.4, END + .5); c.clip(); c.strokeStyle = 'rgba(74,44,18,.18)'; c.lineWidth = .07; const n = (off * 1) % .8; c.beginPath(); for (let q = n - .8; q < END + .8; q += .8) { if (wide) { c.moveTo(q, 0); c.lineTo(q, room); } else { c.moveTo(0, q); c.lineTo(room, q); } } c.stroke();
+      const [fill, fold, rim] = paths(s); c.save(); if (wide) c.translate(off, 0); else c.translate(0, off); c.save(); c.translate(.05, .1); c.fillStyle = 'rgba(74,44,18,.35)'; c.fill(fill); c.restore(); c.fillStyle = CARD; c.fill(fill); c.strokeStyle = INK; c.globalAlpha = .38; c.lineWidth = .035; c.setLineDash([.1, .1]); c.lineDashOffset = .05; c.stroke(fold); c.setLineDash([]); c.globalAlpha = 1; c.lineWidth = .075; c.stroke(rim); c.restore();
+      const ok = s.at.length ? could(s.at) : null; if (s.at.length) cells(c, s.at, off, V.aim && !ok.size ? 'rgba(255,139,120,.85)' : 'rgba(120,196,245,.85)', INK, .13);
+      for (const f of s.fx) if (f.k === 'bad') { const u = f.a / f.for, sh = ZOG.still() ? 0 : Math.sin(f.a * .9) * .07 * (1 - u); c.save(); c.translate(sh, 0); c.globalAlpha = 1 - u * u; cells(c, f.c, off, '#ff8b78', '#a02a16', .11); c.restore(); }
+      if (cur && !G.won) { const [X, Y] = at(...cur, off); c.strokeStyle = '#2a6da6'; c.lineWidth = .1; c.strokeRect(X + .08, Y + .08, .84, .84); } c.restore();
+    }
+    /* The bin, and the scraps on their way into it */
+    const n = s.bin / V.bin, hot = n > .75 && !s.over && Math.floor(s.t / 20) % 2; c.fillStyle = 'rgba(59,36,8,.22)'; if (wide) c.fillRect(END + .5, 0, .12, room); else c.fillRect(0, END + .5, room, .12);
+    for (const f of s.fx) if (f.k === 'drop' && f.a > 0) { const u = f.a / f.for, [X, Y] = at(f.x, f.y, Math.max(off, f.y + .5)); c.save(); const g = .5 + u * u * 1.1; c.translate(X + .5 + (wide ? g : 0), Y + .5 + (wide ? u * u * .5 : g)); c.rotate(u * (f.x % 2 ? 1.6 : -1.6)); c.globalAlpha = 1 - u * u * u; c.fillStyle = CARD; c.strokeStyle = INK; c.lineWidth = .06; const q = .5 - u * .16; c.fillRect(-q, -q, 2 * q, 2 * q); c.strokeRect(-q, -q, 2 * q, 2 * q); c.restore(); }
+    { const x = wide ? END + .62 : .12, y = wide ? .12 : END + .62, w = wide ? .7 : room - .24, h = wide ? room - .24 : .7, col = hot || s.over ? '#d8402a' : '#2a6da6'; c.fillStyle = INK; c.fillRect(x - .05, y - .05, w + .1, h + .1); c.fillStyle = '#6b8fa8'; c.fillRect(x, y, w, h); c.fillStyle = col; if (n) { if (wide) c.fillRect(x, y + h * (1 - n), w, h * n); else c.fillRect(x, y, w * n, h); }
+      const t = `${s.bin} of ${V.bin}`; if (wide) { c.save(); c.translate(x + w / 2, y + h / 2); c.rotate(Math.PI / 2); caption(c, `Bin  ${t}`, 0, 0, .42, '#fff', INK); c.restore(); } else caption(c, `Bin  ${t}`, x + w / 2, y + h / 2, .44, '#fff', INK); }
+    /* The count, and the memo */
+    const ok = V.aim && s.at.length ? could(s.at) : null, tag = s.k.map(q => +!!q).join('') + s.star + (ok ? [...ok].sort().join() : '-'); if (tag !== memoTag) { memoTag = tag; } drawMemo(c, tag, s, ok);
+    const pop = s.fx.some(f => f.k === 'box' && f.a > f.for - 12) ? 1.18 : 1; caption(c, s.n, goalAt[0], goalAt[1] - .18, .82 * pop, '#3b2408', null); caption(c, V.goal ? `of ${V.goal}` : s.n === 1 ? 'box' : 'boxes', goalAt[0], goalAt[1] + .4, .36, '#654716', null);
+    for (const f of s.fx) if (f.k === 'box') { boxing(c, f, off); if (f.gain !== 1) { const u = f.a / f.for, [X, Y] = at(...spot(f.c[0]), off); c.globalAlpha = 1 - u * u; caption(c, f.gain ? `+${f.gain}` : 'Again', X + .5, Math.max(.55, Y - .1 - u * .8), f.gain ? .8 : .5, f.gain ? '#ffd23f' : '#fff', INK); c.globalAlpha = 1; } }
+    const mid = wide ? [END / 2, room / 2] : [room / 2, END * .55], all = s.fx.find(f => f.k === 'all'); if (all) { c.globalAlpha = Math.min(1, (all.for - all.a) / 25); caption(c, 'All eleven shapes!', mid[0], mid[1] - .3, .56, '#ffd23f', INK); caption(c, 'The bin is empty again', mid[0], mid[1] + .35, .4, '#fff', INK); c.globalAlpha = 1; }
+    if (s.over) caption(c, 'The bin is full', mid[0], mid[1], .66, '#fff', INK); if (s.done > 40) caption(c, V.every ? 'Every shape!' : 'All folded!', mid[0], mid[1], .7, '#ffd23f', INK);
+    if (!go.going && !G.won && !s.over && !s.done) { const [x, y, w, h] = wide ? [END / 2 - 2.7, room / 2 - .75, 5.4, 1.5] : [0, END * .55 - .75, room, 1.5]; if (begun || !s.t && !s.at.length && !begin) { c.fillStyle = 'rgba(59,36,8,.86)'; c.fillRect(x, y, w, h); caption(c, begun ? 'Paused' : 'Drag over six squares', x + w / 2, y + .5, .45, '#fff', null); caption(c, begun ? 'Touch the card to go on' : 'to cut out a box', x + w / 2, y + 1.05, .36, '#ffe39b', null); } }
+  }, 2);
+  const memos = document.createElement('canvas'); let mt = ''; // the memo only changes now and then, so it's drawn on a sheet of its own
+  function drawMemo(c, tag, s, ok) { const id = tag + c.canvas.width; if (id !== mt) { mt = id; memos.width = c.canvas.width; memos.height = c.canvas.height; const k = memos.getContext('2d'); k.setTransform(c.canvas.width / W, 0, 0, c.canvas.width / W, 0, 0); k.lineCap = k.lineJoin = 'round'; memoOf(k, s, ok); } const t = c.getTransform(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(memos, 0, 0); c.setTransform(t); }
+  const step = dt => {
+    clock += dt; while (clock > 1 / 60) { clock -= 1 / 60; go.mark(); const s = G.s, was = s.bin; move(p, s); if (s.bin > was) ZOG.noise(s.over ? 'crunch' : 'step', .7); if (p.endless && G.rec && s.n > (G.rec.peak || 0)) G.rec.peak = s.n; if (won(p, s) || lost(p, s)) { paint(); return G.check(); } }
+    if (cur && cur[1] < first(G.s)) cur[1] = first(G.s); const s = G.s, t = [s.n, s.bin, s.over > 0, s.done > 0, s.star, msg && Date.now() < until ? msg : ''].join(); if (t !== said) { said = t; G.live(); } go.show(paint, clock);
+  };
+  const go = live(G, step, () => { drop(); paint(); }, s => [[s, 'off']]);
+  const wake = () => { if (G.won || G.s.over || G.s.done) return false; if (!go.going) { begin = 1; go.begin(); begun = true; } return true; };
+  const cut = () => { const s = G.s; if (s.at.length < SIX) return false; const box = snipOut(p, s), f = s.fx[s.fx.length - (s.fx[s.fx.length - 1].k === 'all' ? 2 : 1)]; key = ''; if (!box) { ZOG.noise('dull'); tell('Those six don\'t fold into a box. The memo shows the shapes that do.'); } else { ZOG.noise(f.star ? 'coin' : 'merge'); if (s.fx.some(f => f.k === 'all' && !f.a)) ZOG.noise('chime'); if (f.star) tell('That was the starred shape, so it counts double.', 1800); else if (V.every && !f.gain) tell('You\'ve already had that shape. The ones without color are still missing.'); } G.live(); return true; };
+  /** Another square under the finger. */
+  const reach = (c, x, y) => {
+    const s = G.s; if (dead || c < 0 || c === last) return; if (s.at.includes(c)) { last = c; return; }
+    if (!s.at.some(q => joins_(q, c))) { if (last === null || !s.at.includes(last)) return; const [a, b] = spot(last), [i, j] = spot(c); if (Math.abs(a - i) !== 1 || Math.abs(b - j) !== 1) return; // around a corner: take the square in between that the finger was closest to
+      const mids = [[a, j], [i, b]].filter(([u, v]) => cellAt(p, s, u, v)).sort((q, r) => Math.hypot(...at(...q, s.off).map((o, k) => o + .5 - [x, y][k])) - Math.hypot(...at(...r, s.off).map((o, k) => o + .5 - [x, y][k]))); if (!mids.length || s.at.length > SIX - 2) return; s.at.push(mids[0][1] * WIDE + mids[0][0]); }
+    s.at.push(c); last = c; if (cut()) { dead = true; last = null; } else ZOG.noise('snip', .5);
+  };
+  const start_ = c => { const s = G.s; if (!s.at.includes(c) && !s.at.some(q => joins_(q, c))) s.at = []; if (s.at.includes(c)) last = c; else { s.at.push(c); last = c; if (cut()) { dead = true; last = null; } else ZOG.noise('snip', .5); } };
+  const drop = () => { dead = false; last = null; };
+  return {
+    w: W, h: H, step, say: () => Date.now() < until ? msg : '', draw() { paint(); },
+    drag(x, y, x0, y0, first) {
+      if (first) { drop(); if (!wake()) return true; this.x = x0; this.y = y0; const c = under(x0, y0); if (c >= 0) start_(c); cur = null; } if (G.won || G.s.over || G.s.done) return true;
+      const n = Math.ceil(Math.hypot(x - this.x, y - this.y) / .12) || 1; for (let k = 1; k <= n; k++) { const X = this.x + (x - this.x) * k / n, Y = this.y + (y - this.y) * k / n, c = under(X, Y, true); if (last === null && !dead && c >= 0) start_(c); else reach(c, X, Y); } this.x = x; this.y = y; if (!go.going) paint(); return true;
+    },
+    drop() { drop(); },
+    tap(x, y) { drop(); if (!wake()) return; cur = null; const c = under(x, y); this.poke(c); },
+    /** One square at a time: another tap takes it out again. */
+    poke(c) { const s = G.s; if (c < 0) return; if (s.at.includes(c)) { s.at = keep(s.at.filter(q => q !== c)); ZOG.noise('tap', .6); } else start_(c); drop(); },
+    key(k) {
+      const D = wide ? { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, 1], ArrowRight: [0, -1] } : { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }, d = D[k];
+      if (d) { const low = first(G.s), top = Math.floor(G.s.off + END) - 1; if (!cur) cur = [2, Math.min(top, low + 2)]; else cur = [near(cur[0] + d[0], 0, WIDE - 1), near(cur[1] + d[1], low, top)]; paint(); return true; }
+      if ((k === 'Enter' || k === ' ') && cur) { if (wake()) this.poke(cellAt(p, G.s, ...cur) ? cur[1] * WIDE + cur[0] : -1); return true; } if (k === 'Backspace' && G.s.at.length) { G.s.at = []; paint(); return true; } return k === 'Enter' || k === ' ' ? (wake(), true) : false;
+    }
+  };
+}
+
 ZOG.add({
   id: 'foldilocks', name: 'Foldilocks', kind: 'Cut and fold',
-  goal: 'Cut the card into shapes that each fold up into a box. Use every square, and give every bear a box of its own.',
+  goal: 'Cut shapes out of the card that fold up into boxes. Do it on a moving belt before the scraps fill the bin, or take your time with a sheet where every square counts.',
   theme: { bg: '#f7d06a', rise: '#ffe39b', line: '#c89a37', text: '#3b2408', dim: '#654716', hot: '#2a6da6', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#f2c14e"/><path d="M0 66h120v24H0z" fill="#dfa738"/><g transform="translate(9 7) scale(16)"><path d="M1 0h1v1h1v1H2v2H1V2H0V1h1z" fill="${CARD}" stroke="${INK}" stroke-width=".1" stroke-linejoin="round"/><path d="M1 1h1v1H1zM1 3h1" fill="none" stroke="${INK}" stroke-width=".06" stroke-dasharray=".13 .11"/><g transform="translate(1 1)">${bear(false)}</g></g><g transform="translate(75 33) scale(33)">${folding([[0, 0], [1, 0], [2, 0], [-1, 0], [0, 1], [0, -1]], 1, shade(0), i => i ? '' : bear(true), 1)}</g>`,
-  rules: ["Drag over six squares to cut out a shape. If it folds up into a <b>box</b>, it does so right away. Lift your finger and drag on from any of its squares to make a branch.", "The whole card has to be used up, with no scraps, and every box holds exactly one <b>bear</b>. There's exactly one answer.", "You can tap too: a tap adds a square to the shape next to it, or takes one out again. Tap a box to unfold it.", "Two squares that would end up on the same side of the box turn red. Four in a block never fold, and nor do five in a row.", "A dark line is a slit. Squares on either side of it don't hang together there.", "In 'A door on two sides', every box has two doors, and they have to end up <b>across from each other</b>. In a straight strip, that's two squares apart.", "Start where the card is narrow. A corner that sticks out can only go so many ways, and leftover bits have to come in sixes.", "There are only <b>eleven</b> different shapes that fold into a box. The ones you've cut are kept on the game's page, with a practice board to look for the others."],
+  rules: ["Drag over six squares to cut out a shape. If it folds up into a <b>box</b>, it does so right away. The <b>memo</b> next to the card shows all eleven shapes that do. Any of them can be turned and flipped.", "<b>The moving belt</b><br>A strip of card slides toward the bin. Cut boxes out of it while it goes by. To make a branch, go back over your own squares and out the other side. Whatever you leave falls in the bin, and when the bin is full, it's over.", "The shape with the <b>star</b> counts double. Fold all eleven shapes, and the bin is emptied. When the end of the belt is clear, it hurries along by itself.", "<b>Sheets</b><br>The whole card has to be used up, with no scraps, and every box holds exactly one <b>bear</b>. There's exactly one answer. Lift your finger and drag on from any square of a shape to make a branch.", "You can tap too: a tap adds a square to the shape next to it, or takes one out again. On a sheet, tap a box to unfold it.", "Two squares that would end up on the same side of the box turn red. Four in a block never fold, and nor do five in a row.", "A dark line is a slit. Squares on either side of it don't hang together there.", "In 'A door on two sides', every box has two doors, and they have to end up <b>across from each other</b>. In a straight strip, that's two squares apart.", "Start where the card is narrow. A corner that sticks out can only go so many ways, and leftover bits have to come in sixes.", "There are only <b>eleven</b> different shapes that fold into a box. The ones you've cut are kept on the game's page, with a practice board to look for the others."],
   keys: 'Arrow keys move, and Enter adds a square or takes it out.', room: true, unit: 'sheet',
   levels: {
+    bstart: { head: 'The moving belt', name: 'Starter', info: 'Five boxes, and one bit of card at a time', little: true, moves: true, noTime: true, unit: 'belt' }, beasy: { name: 'Easy', info: 'Ten boxes, on a slow belt', moves: true, noTime: true, unit: 'belt' }, bmedium: { name: 'Medium', info: 'One long strip. Sixteen boxes', moves: true, noTime: true, unit: 'belt' }, bhard: { name: 'Hard', info: '24 boxes, and the memo stops helping along', moves: true, noTime: true, unit: 'belt' }, bexpert: { name: 'Expert', info: '36 boxes, a quick belt and a small bin', moves: true, noTime: true, unit: 'belt' }, bevery: { name: 'All eleven', info: 'Fold each of the eleven shapes once', moves: true, noTime: true, unit: 'belt' }, bfree: { name: 'Endless', info: 'Faster and faster, until the bin is full', moves: true, noTime: true, unit: 'belt', best: n => n ? `best: ${ZOG.many(n, 'box')}` : '' },
     tiny: { head: 'One bear in each box', name: 'Starter', info: 'Two boxes', little: true }, easy: { name: 'Easy', info: 'Three boxes' }, medium: { name: 'Medium', info: 'Four boxes' }, hard: { name: 'Hard', info: 'Six boxes. Watch the scraps' }, expert: { name: 'Expert', info: 'Eight boxes, and more ways to go wrong' }, master: { name: 'Master', info: 'Ten boxes. Think far ahead' },
     dmedium: { head: 'A door on two sides', name: 'Medium', info: 'Four boxes with doors that face away' }, dhard: { name: 'Hard', info: 'Six boxes' }, dexpert: { name: 'Expert', info: 'Eight boxes. Fold them in your head' },
     phard: { head: 'Plain card', name: 'Hard', info: 'Four boxes, and nothing to go by' }, pexpert: { name: 'Expert', info: 'Six boxes, and nothing to go by' },
+    learn: LEARN.level,
     free: { name: 'Practice board', info: 'Draw any six squares and see if they fold', solo: true, off: true, track: true, last: 1, noTime: true }
-  }, tags: ['', 'Doors', 'Plain'],
-  make, hint, start: () => ({ b: [] }),
-  log(R, { p, s, good }) { if (good) R.fresh = collect(R, p, s.b); },
+  }, tags: ['', 'Bears', 'Doors', 'Plain'], sets: ['Moving belt', 'Bears', 'Doors', 'Plain card'],
+  make, hint, start: p => p.belt ? roll(p) : { b: [] }, won, lost: (p, s) => lost(p, s) && `The bin is full, after ${ZOG.many(s.n, 'box')}.`,
+  log(R, { p, s, good, lv, num }) { LEARN.log(R, { lv, num, good }); if (p.belt) { const had = R.nets = R.nets || {}; R.fresh = 0; s.mine.forEach((n, k) => { if (n && !had[k]) R.fresh++; if (n) had[k] = (had[k] || 0) + n; }); } else if (good) R.fresh = collect(R, p, s.b); },
   aside: (p, s, good, R) => { if (!good) return ''; const n = got(R), f = R.fresh || 0; return `${f ? `${f === 1 ? 'One new shape' : `${f} new shapes`} for your collection. ` : ''}You've found ${n} of the ${KINDS} shapes that fold into a box.`; },
   after: (R, { good }) => good && replay ? { text: 'Fold them slowly', act: b => replay(b) } : null,
   print(p) {
@@ -129,18 +313,25 @@ ZOG.add({
     return `<h1>Foldilocks</h1><p class="who"><span>Cut the card into ${p.T.length} shapes that each fold up into a box.</span><span>Name: ______________________</span></p>${sheet(size)}<p>Every shape has six squares, and nothing is left over.${p.print === 1 ? ' Each box gets exactly one bear.' : p.print ? ' Each box has two doors, across from each other.' : ''}${p.cuts.length ? ' The card is already cut at the thick lines.' : ''} Draw your lines first, then cut and fold.</p><div class="key2">Answer${sheet(Math.min(7, 48 / p.w), true)}</div>${FOOT}`;
   },
   page(R, box, { go }) {
-    const had = R.nets || {}, n = got(R), d = document.createElement('details'); d.className = 'ways'; d.innerHTML = `<summary>Shapes that fold<small>${n ? `${n} of the ${KINDS} found` : `there are only ${KINDS}`}</small></summary><div class="quilt">${SHAPES.map((L, k) => had[k] ? shape(L).replace('<svg', '<svg class="net" role="img" aria-label="A shape you found"') : '<i></i>').join('')}</div><div class="pick"><button class="key">Practice board</button>${ZOG.papers() ? `<button class="key">Print all ${KINDS}</button>` : ''}</div>`;
+    LEARN.page(R, box, { go }); const had = R.nets || {}, n = got(R), d = document.createElement('details'); d.className = 'ways'; d.innerHTML = `<summary>Shapes that fold<small>${n ? `${n} of the ${KINDS} found` : `there are only ${KINDS}`}</small></summary><div class="quilt">${SHAPES.map((L, k) => had[k] ? shape(L).replace('<svg', '<svg class="net" role="img" aria-label="A shape you found"') : '<i></i>').join('')}</div><div class="pick"><button class="key">Practice board</button>${ZOG.papers() ? `<button class="key">Print all ${KINDS}</button>` : ''}</div>`;
     const [a, b] = d.querySelectorAll('.pick button'); a.onclick = () => go('free', 1); if (b) b.onclick = () => ZOG.paper(all11()); box.append(d);
   },
-  won: (p, s) => !p.free && s.b.length === p.T.length && done(p, s).length === p.T.length,
+  miles: (p, s) => p.endless && [s.n, [8, 16, 26, 38, 52, 70], n => `at ${n} boxes`],
+  rate: (p, s) => p.belt && !p.endless ? [s.bin <= BELT[p.belt].bin / 3 ? 3 : s.bin <= BELT[p.belt].bin * 2 / 3 ? 2 : 1, 'Keep the bin under a third full for all three stars.'] : false,
+  extra: (p, s) => p.belt ? `${BELT[p.belt].every ? 'All eleven shapes' : ZOG.many(s.n, 'box')}, with ${s.bin ? ZOG.many(s.bin, 'scrap') : 'nothing'} in the bin.` : '',
   status(p, s, G) {
-    const say = G.view && G.view.say && G.view.say(); if (say) return say; if (p.free) return tried(p, s, G.rec); const bad = s.b.map(L => look(p, L)).find(k => k.full && !k.ok), n = done(p, s).length; if (bad) return bad.wrong || 'Those six don\'t fold into a box. The red squares would land on the same side.';
+    const say = G.view && G.view.say && G.view.say(); if (say) return say;
+    if (p.belt) { const V = BELT[p.belt]; if (s.over) return 'The bin is full!'; if (s.done) return 'That was the last one!'; if (V.aim && s.at.length && !could(s.at).size) return 'No box has that in it. Tap a square to take it out, or start again somewhere else.'; return !s.t ? 'Drag over six squares to cut out a shape that folds into a box.' : V.every ? `${KINDS - s.n} to go: the shapes in the memo without a tick.` : s.t < 1500 && s.star >= 0 ? 'The shape with the star counts double.' : `${V.goal ? `${ZOG.many(V.goal - s.n, 'box')} to go.` : `${ZOG.many(s.n, 'box')} so far.`} The bin has room for ${ZOG.many(V.bin - s.bin, 'more scrap')}.`; } if (p.free) return tried(p, s, G.rec); const bad = s.b.map(L => look(p, L)).find(k => k.full && !k.ok), n = done(p, s).length; if (bad) return bad.wrong || 'Those six don\'t fold into a box. The red squares would land on the same side.';
+    if (p.lesson !== undefined && n < 1 && s.b.every(L => L.length < SIX)) return LESSONS[p.lesson][1];
     return n ? `${n} of ${p.T.length} boxes folded.` : s.b.length ? 'Six squares make a box. Drag on from any square of the shape.' : p.print === 1 ? `Cut the card into ${p.T.length} shapes that fold into boxes, with one bear in each.` : p.print ? `Cut the card into ${p.T.length} boxes. Every box needs two doors, across from each other.` : `Cut the whole card into ${p.T.length} shapes that fold into boxes.`;
   },
   view(G) {
-    const { p, el } = G, { m } = info(p), flip = G.tall && G.tall < .95 && p.h > p.w, W = flip ? p.h : p.w, H = flip ? p.w : p.h, at = c => { const x = c % p.w, y = Math.floor(c / p.w); return flip ? [y, x] : [x, y]; }, M = .3, F = 'font-family="Roboto,system-ui,sans-serif"'; let cur = null, last = -1, tmp = null, work = -1, path = [], msg = '', known = new Set(done(p, G.s).map(String)), turn = 0;
+    if (G.p.belt) return beltView(G);
+    const { p, el } = G, { m } = info(p), flip = G.tall && G.tall < .95 && p.h > p.w, W = flip ? p.h : p.w, H = flip ? p.w : p.h, at = c => { const x = c % p.w, y = Math.floor(c / p.w); return flip ? [y, x] : [x, y]; }, M = .3, F = 'font-family="Roboto,system-ui,sans-serif"'; side = beside_(W + 2 * M, H + 2 * M, G.tall || (H + 2 * M) / (W + 2 * M)); let cur = null, last = -1, tmp = null, work = -1, path = [], msg = '', known = new Set(done(p, G.s).map(String)), turn = 0;
     const cards = p.on.map((v, c) => { if (!v) return ''; const [x, y] = at(c); return `<rect x="${x}" y="${y}" width="1" height="1"/>`; }).join('');
-    el.innerHTML = `<svg viewBox="${-M} ${-M} ${W + 2 * M} ${H + 2 * M}" ${F}><g fill="#c08f2c" transform="translate(.05 .1)" stroke="#c08f2c" stroke-width=".1" stroke-linejoin="round">${cards}</g><g class="card"></g><g class="hold"></g><g class="up"></g><g class="tips"></g></svg>`; const [card, hold, up, tips] = ['.card', '.hold', '.up', '.tips'].map(q => el.querySelector(q));
+    el.innerHTML = `<svg viewBox="${-M} ${-M} ${side.w} ${side.h}" ${F}><g fill="#c08f2c" transform="translate(.05 .1)" stroke="#c08f2c" stroke-width=".1" stroke-linejoin="round">${cards}</g><g class="card"></g><g class="hold"></g><g class="memo"></g><g class="up"></g><g class="tips"></g></svg>`; const [card, hold, up, tips, note] = ['.card', '.hold', '.up', '.tips', '.memo'].map(q => el.querySelector(q)); let noted = '';
+    /** The memo: the shapes that the piece in hand can still become stand out. On the practice board it only has the ones you've found. */
+    const jot = B => { const L = tmp ? B[work] : B.find(o => o.length < SIX && o.includes(last)) || B.find(o => o.length < SIX), ok = L && L.length < SIX ? could(L, p.w) : null, had = p.free ? (G.rec || {}).nets || {} : null, id = (ok ? [...ok].sort().join() : '-') + (had ? Object.keys(had) : ''); if (id === noted) return; noted = id; note.innerHTML = side.L.map(({ L, x, y, z, k, slot }) => { if (had && !had[k]) return `<text x="${slot[0] + slot[2] / 2 - M}" y="${slot[1] + slot[3] / 2 + z - M}" font-size="${z * 3}" font-weight="700" text-anchor="middle" fill="${INK}" opacity=".35">?</text>`; const [a, b, d] = lines(L); return `<g transform="translate(${(x - M).toFixed(3)} ${(y - M).toFixed(3)}) scale(${z.toFixed(4)})" opacity="${ok && !ok.has(k) ? .25 : 1}"><path d="${a}" fill="${CARD}"/><path d="${b}" fill="none" stroke="${INK}" stroke-opacity=".6" stroke-width=".05" stroke-dasharray=".14 .12"/><path d="${d}" fill="none" stroke="${INK}" stroke-width=".13" stroke-linecap="round"/></g>`; }).join(''); };
     const cell = (x, y) => { const a = Math.floor(x - M), b = Math.floor(y - M); if (a < 0 || b < 0 || a >= W || b >= H) return -1; const c = flip ? a * p.w + b : b * p.w + a; return p.on[c] ? c : -1; }, now = () => tmp || G.s.b, whose = (B, c) => B.findIndex(L => L.includes(c));
     /** A line around some squares, where they don't hang on to each other. */
     const rim = (L, inset = 0) => L.map(c => { const [x, y] = at(c); return WAYS.map(([a, b]) => { const q = L.find(z => { const o = at(z); return o[0] === x + a && o[1] === y + b; }); if (q !== undefined && hangs(p, c, q)) return ''; const i = inset; return a ? `M${x + (a > 0 ? 1 - i : i)} ${y + (i && L.some(z => at(z).join() === [x, y - 1].join()) ? 0 : i)}V${y + 1 - (i && L.some(z => at(z).join() === [x, y + 1].join()) ? 0 : i)}` : `M${x + (i && L.some(z => at(z).join() === [x - 1, y].join()) ? 0 : i)} ${y + (b > 0 ? 1 - i : i)}H${x + 1 - (i && L.some(z => at(z).join() === [x + 1, y].join()) ? 0 : i)}`; }).join(''); }).join('');
@@ -148,7 +339,7 @@ ZOG.add({
     const hues = new Map(), color = B => { for (const k of [...hues.keys()]) if (!B.some(L => L.includes(k))) hues.delete(k); return B.map(L => { let k = [...hues.keys()].find(k => L.includes(k)); if (k === undefined) { const at = B.map(o => [...hues.keys()].find(k => o.includes(k))), near = new Set(B.flatMap((o, i) => at[i] !== undefined && o.some(q => beside(p.w, p.h, q).some(z => L.includes(z))) ? [hues.get(at[i])] : [])), used = TINT.map((t, h) => [...hues.values()].filter(v => v === h).length + (near.has(h) ? 9 : 0)); k = L[0]; hues.set(k, used.indexOf(Math.min(...used))); } return hues.get(k); }); };
     const mark = (c, sleepy) => m[c] ? p.print > 1 ? door : bear(sleepy) : '', boxed = (L, h, t) => { const f = look(p, L).f, A = topFirst(L, m, p.print, f); return folding(A.map(at), t, shade(h), i => mark(A[i], t > .9)); };
     const paint = () => {
-      rerun++; const B = now(), K = B.map(L => look(p, L)), C = color(B), in6 = new Map(); B.forEach((L, i) => L.forEach(c => in6.set(c, i))); const clash = new Set(K.flatMap(k => k.clash || []));
+      rerun++; const B = now(); jot(B); const K = B.map(L => look(p, L)), C = color(B), in6 = new Map(); B.forEach((L, i) => L.forEach(c => in6.set(c, i))); const clash = new Set(K.flatMap(k => k.clash || []));
       card.innerHTML = p.on.map((v, c) => { if (!v) return ''; const [x, y] = at(c), i = in6.get(c), ok = i !== undefined && K[i].ok; return `<rect x="${x}" y="${y}" width="1" height="1" fill="${ok ? '#e9b949' : clash.has(c) ? '#ff8b78' : i === undefined ? CARD : TINT[C[i]]}"/>${ok ? '' : `<g transform="translate(${x} ${y})">${mark(c)}</g>`}${p.free && !tmp && clash.has(c) ? `<text x="${x + .5}" y="${y + .69}" font-size=".55" font-weight="700" text-anchor="middle" fill="#6b1408">${twins(p, B[i])[c] || ''}</text>` : ''}`; }).join('')
         + `<path d="${p.on.map((v, c) => { if (!v) return ''; const [x, y] = at(c), R = flip ? c + p.w : c % p.w < p.w - 1 ? c + 1 : -1, D = flip ? c % p.w < p.w - 1 ? c + 1 : -1 : c + p.w; const shut = q => in6.has(c) && in6.get(c) === in6.get(q) && K[in6.get(c)].ok; return (R >= 0 && p.on[R] && !shut(R) ? `M${x + 1} ${y}v1` : '') + (D >= 0 && p.on[D] && !shut(D) ? `M${x} ${y + 1}h1` : ''); }).join('')}" stroke="${INK}" stroke-opacity=".38" stroke-width=".035" stroke-dasharray=".1 .1" stroke-dashoffset=".05" fill="none"/><path d="${rim(range(p.on.length).filter(c => p.on[c]))}" stroke="${INK}" stroke-width=".07" stroke-linecap="round" fill="none"/>`
         + p.cuts.map(([a, b]) => { const [x, y] = at(a), [X, Y] = at(b); return `<path d="${X !== x ? `M${Math.max(x, X)} ${y}v1` : `M${x} ${Math.max(y, Y)}h1`}" stroke="${INK}" stroke-width=".14" stroke-linecap="round"/>`; }).join('');
@@ -173,7 +364,7 @@ ZOG.add({
       const i = whose(tmp, c); if (i === work) { path.push(c); return; } if (!L.some(q => hangs(p, q, c))) return; const more = i < 0 ? 1 : tmp[i].length; if (i >= 0 && look(p, tmp[i]).ok) return; if (L.length + more > SIX) { msg = 'A box has six sides, so a shape can only have six squares.'; return; } msg = ''; if (i < 0) L.push(c); else { L.push(...tmp[i]); tmp.splice(i, 1); if (i < work) work--; } path.push(c); paint();
     };
     return {
-      w: W + 2 * M, h: H + 2 * M, say: () => msg, draw: () => paint(),
+      w: side.w, h: side.h, say: () => msg, draw: () => paint(),
       drag(x, y, x0, y0, first) {
         if (first) { const c = cell(x0, y0); msg = ''; tmp = null; if (c < 0) return true; const B = G.s.b.map(L => L.slice()), i = whose(B, c); if (i >= 0 && look(p, B[i]).ok) { msg = 'Tap a box to unfold it.'; G.draw(); return true; } G.hint = null; tmp = B; if (i < 0) { work = B.length; B.push([c]); } else work = i; path = [c]; this.x = x0; this.y = y0; paint(); }
         if (tmp) { const n = Math.ceil(Math.hypot(x - this.x, y - this.y) / .3) || 1; for (let k = 1; k <= n; k++) reach(cell(this.x + (x - this.x) * k / n, this.y + (y - this.y) * k / n)); this.x = x; this.y = y; } return true;
@@ -184,6 +375,6 @@ ZOG.add({
     };
   }
 });
-ZOG.get('foldilocks').parts = { LV, SHAPES, kindOf, collect, twins, NETS, sides, everywhere, answers, look, done, places, folding };
+ZOG.get('foldilocks').parts = { LV, SHAPES, kindOf, collect, twins, NETS, sides, everywhere, answers, look, done, places, folding, BELT, WIDE, strip, roll, move, snipOut, lowest, cellAt, speed, KINDS_OF, kindIn, could };
 if (typeof module !== 'undefined') module.exports = { LV, NETS, sides, everywhere, answers, make, look, done, places, info, hint, printed };
 }

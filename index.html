@@ -32,7 +32,7 @@
 </main>
 <main id="stats" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button><h2>Your stats</h2></div>
-  <div id="sums"></div><div id="riches"></div><div id="crowns"></div><div id="each"></div>
+  <div id="sums"></div><div id="riches"></div><div id="sure"></div><div id="crowns"></div><div id="each"></div>
 </main>
 <main id="menu" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button><span class="gap" id="liked" role="status"></span><button class="hush"></button><button id="like"></button></div>
@@ -43,6 +43,7 @@
   <div class="bar"><button class="back" aria-label="Back"></button><h2 id="mapname"></h2><span id="wallet"></span></div>
   <div id="tabs"></div><div id="stages"></div>
 </main>
+<div id="ghost" hidden aria-hidden="true"></div>
 <dialog id="card" aria-labelledby="cardname"></dialog>
 <main id="help" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="Back"></button><h2 id="helpname"></h2></div><ul id="rules"></ul>
@@ -83,8 +84,8 @@
   <div id="listold"></div>
 </main>
 <main id="play" class="screen" hidden>
-  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="clock"></span><button id="print" aria-label="Print this puzzle" hidden></button><button id="pause" aria-label="Pause" hidden></button><button id="ask" aria-label="How to play">?</button></div>
-  <div id="stage"><div id="board"></div><div id="kcur" hidden></div></div>
+  <div class="bar"><button class="back" aria-label="Back to difficulties"></button><h2 id="title"></h2><span id="till"><span id="clock"></span><button id="pocket" hidden></button></span><button id="print" aria-label="Print this puzzle" hidden></button><button id="pause" aria-label="Pause" hidden></button><button id="ask" aria-label="How to play">?</button></div>
+  <div id="stage"><div id="board"></div><div id="kcur" hidden></div><div id="landing" hidden></div></div>
   <div id="rest" hidden></div>
   <div id="note" aria-live="polite"></div><div id="heard" aria-live="polite"></div>
   <div id="pad"></div>

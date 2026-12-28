@@ -66,7 +66,7 @@ ZOG.add({
   art: `<rect width="120" height="90" fill="#8fd6e2"/><path d="M0 48q15-7 30 0t30 0 30 0 30 0v42H0z" fill="#ffe2ae"/><path d="M0 48q15-7 30 0t30 0 30 0 30 0" fill="none" stroke="#fff" stroke-width="4"/><g ${T} font-size="13" fill="#4a2410"><g stroke="#c08a45" stroke-width="1"><path d="M10 14h17v17H10zM30 14h17v17H30zM50 14h17v17H50zM70 14h17v17H70zM90 14h17v17H90z" fill="#fff3d6"/></g><text x="18.500" y="27">7</text><text x="38.500" y="27">+</text><text x="58.500" y="27" fill="#1d62b0">5</text><text x="78.500" y="27">=</text><text x="98.500" y="27">12</text></g><g transform="translate(59 66) scale(.88)">${CRAB}<path d="M-13-2H13M-13 6H13" stroke="#5e1d14" stroke-width="1.500"/>${[[-9, -2, 0], [-3, -2, 0], [8, -2, 1], [-8, 6, 2], [4, 6, 1], [10, 6, 1]].map(([x, y, k]) => `<circle cx="${x}" cy="${y}" r="3" fill="${BEADS[k]}" stroke="#5e1d14" stroke-width="1.200"/>`).join('')}</g>`.replace(/\.(\d)00/g, '.$1'),
   options: [{ key: 'clash', label: 'Point out sums that don\'t work', def: true }, { key: 'rest', label: 'Pause by itself', def: true }, { key: 'time', label: 'Show the timer', def: true }], rest: true, stats: true, unit: 'puzzle',
   keys: 'Arrow keys go from gap to gap, and Tab or Enter goes to the next empty one. Type a number to put it in, and Backspace takes it out.',
-  rules: ["Every row and column of tiles is a sum, like 12 + 24 = 36. Fill the gaps so they all work out.", "Tap a gap, then tap one of the loose numbers below. Or tap a number first, and then the gap where it goes.", "The numbers you put in are blue. Tap one to pick that gap again, and once more to take it out.", "Every loose number gets used. A small ×2 means there are two of it.", "Sums turn green when they work out, and red when they don't. You can switch the red off in the settings.", "Start with a sum that has only one gap. When there isn't one, look for a gap where two sums cross.", "In some games, signs have gone missing too.", "Every puzzle has exactly one answer, and you never have to guess."],
+  rules: ["Every row and column of tiles is a sum, like 12 + 24 = 36. Fill the gaps so they all work out.", "<b>Drag</b> the loose numbers into the gaps. Tapping works too: a gap and then a number, or the other way round.", "The numbers you put in are blue. Drag one to another gap, or off the board to take it out.", "Every loose number gets used. A small ×2 means there are two of it.", "Sums turn green when they work out, and red when they don't. You can switch the red off in the settings.", "Start with a sum that has only one gap. When there isn't one, look for a gap where two sums cross.", "In some games, signs have gone missing too.", "Every puzzle has exactly one answer, and you never have to guess."],
   levels: {
     tiny: { name: 'Starter', info: 'Four little sums, up to 10', little: true }, easy: { name: 'Easy', info: 'Plus and minus, up to 20' }, medium: { name: 'Medium', info: 'Times too, up to 50' }, hard: { name: 'Hard', info: 'Every sign, up to 99' }, expert: { name: 'Expert', info: 'More gaps, up to 150' }, master: { name: 'Master', info: 'Hardly anything given, up to 250' },
     smedium: { head: 'Signs go missing too', name: 'Medium', info: 'Up to 50' }, shard: { name: 'Hard', info: 'Every sign, up to 99' }, sexpert: { name: 'Expert', info: 'Hardly anything given, up to 150' },
@@ -74,7 +74,7 @@ ZOG.add({
   }, tags: ['Signs gone', ''],
   make, start: p => ({ v: p.gaps.map(() => null) }), won: (p, s) => !s.v.includes(null) && checks(p, s).every(q => q === 1), parts: { reason, LV, checks, loose },
   status(p, s, G) {
-    const C = checks(p, s), k = C.indexOf(-1), full = !s.v.includes(null), n = s.v.filter(q => q !== null).length; return k >= 0 && (G.opt('clash') || full) ? `${read(p, s, k).replace(' = ', ' isn\'t ')}.` : !n ? 'Tap a gap, then a number. Sums with only one gap are the easiest.' : `${n} of ${p.gaps.length} gaps filled.`;
+    const C = checks(p, s), k = C.indexOf(-1), full = !s.v.includes(null), n = s.v.filter(q => q !== null).length; return k >= 0 && (G.opt('clash') || full) ? `${read(p, s, k).replace(' = ', ' isn\'t ')}.` : !n ? 'Drag the loose numbers into the gaps. Sums with only one gap are the easiest.' : `${n} of ${p.gaps.length} gaps filled.`;
   },
   hint(p, s) {
     const w = s.v.findIndex((q, i) => q !== null && q !== p.cells[p.gaps[i]][2]); if (w >= 0) return { text: `The ${say(s.v[w])} here belongs somewhere else.`, aim: p.gaps[w], label: 'Take it out', act: s => { s.v[w] = null; } };
@@ -102,6 +102,12 @@ ZOG.add({
         }); svg.innerHTML = o; was = s.v.slice();
         const n = new Map(loose(p, s)); box.querySelectorAll('button').forEach(b => { const q = /^\d/.test(b.dataset.k) ? +b.dataset.k : b.dataset.k, k = n.get(q); b.disabled = G.won || k < 1; b.classList.toggle('on', held === q); b.lastChild.textContent = k > 1 ? '×' + k : ''; });
       },
+      place(k, x, y, from) {
+        const q = /^\d/.test(k) ? +k : k, c = p.cells.findIndex(e => e[0] === Math.floor(x - M) && e[1] === Math.floor(y - M)), i = gapAt.get(c); if (i === undefined || !fits(i, q) || i === from) return null; const [a, b] = p.cells[c];
+        return { at: [a + M, b + M, 1, 1], go() { sel = -1; held = null; if (from === undefined ? G.s.v[i] !== q : true) G.commit(s => { if (from !== undefined) s.v[from] = s.v[i]; s.v[i] = q; }); if (!G.won) G.draw(); } }; // two placed ones trade places
+      },
+      grab(x, y) { const i = gapAt.get(p.cells.findIndex(e => e[0] === Math.floor(x - M) && e[1] === Math.floor(y - M))), q = i === undefined ? null : G.s.v[i]; return q === null ? null : { k: String(q), html: say(q), from: i }; },
+      toss(i) { sel = -1; put(i, null); },
       tap(x, y) {
         x -= M; y -= M; const c = p.cells.findIndex(q => q[0] === Math.floor(x) && q[1] === Math.floor(y)), i = gapAt.get(c); G.hint = null; if (i === undefined) { sel = -1; held = null; return G.draw(); }
         if (held !== null && fits(i, held)) { const q = held; if (G.s.v[i] === q) { put(i, null); return; } put(i, q); if (spare(q) < 1) held = null; if (!G.won) G.draw(); return; }

@@ -76,6 +76,7 @@ ZOG.add({
   },
   make, start, won, lost: (p, s) => p.goal && s.over >= END && !cleared(p, s) && `${s.late ? 'Time\'s up. ' : ''}${s.bad}. You had ${s.run} of the ${p.goal} in a row.`,
   clock: (p, s) => LV[p.lv].minute ? `0:${String(Math.ceil(Math.max(0, s.left) / SEC)).padStart(2, '0')}`.replace('0:60', '1:00') : p.drill ? `${many(togo(s), 'answer')} to go` : p.goal ? `${s.run}/${p.goal}` : `${s.run} in a row`,
+  miles: (p, s) => !p.goal && !p.drill && (LV[p.lv].minute ? [s.ok, [8, 14, 20, 26, 32, 40], n => `at ${n} right`] : [s.top, [5, 12, 20, 30, 42, 55, 70, 90], n => `at ${n} in a row`]),
   extra: (p, s) => p.drill ? `You went over ${few(p.drill.map(f => f.join(' × ')))}.` : LV[p.lv].minute ? `${s.ok} right in a minute${s.no ? `, and ${s.no} wrong` : ', and not one wrong'}!` : p.goal ? `${s.run} in a row!` : `${s.late ? 'Time\'s up: ' : 'So close: '}${s.bad}. You got ${s.top} in a row.`,
   status(p, s, G) {
     const L = LV[p.lv], b = Math.max(top(G && G.rec, p.lv), score(p, s)); if (L.own && !p.drill && !s.T) return 'Which tables do you want to practice? Tap one or more.'; const N = tried(p); if (s.bad) return `${s.late ? 'Too late' : 'Not quite'}: ${s.bad}.${N && !s.over ? ` ${N - s.no === 1 ? 'One more miss ends the race.' : `${N - s.no} more misses end the race.`} It comes back in a bit.` : p.drill ? ' It comes back in a bit.' : ''}`; if (cleared(p, s)) return 'What a race!'; if (p.drill) return 'Get each one right twice.';

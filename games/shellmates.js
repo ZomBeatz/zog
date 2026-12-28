@@ -91,7 +91,7 @@ const tile = (c, f, how, x, y, z = 1) => ZOG.sprite(c, `sm${how === 3 ? 'sand' :
 });
 
 ZOG.add({
-  id: 'shellmates', name: 'Shellmates', kind: 'Tile matching', unit: 'pile',
+  id: 'shellmates', name: 'Shellmates', kind: 'Tile matching', unit: 'pile', redeal: true,
   keys: 'Arrow keys or Tab go from one free tile to the next, and Enter or Space picks it.',
   goal: 'A big pile of things from the beach, and every one of them has a mate. Take them away two by two until the sand is clear.',
   theme: { bg: '#f7e3b5', rise: '#ecca86', line: '#c79a4c', text: '#3a2a16', dim: '#6d5330', hot: '#0f7f8c', ink: '#ffffff' },

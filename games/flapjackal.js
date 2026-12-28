@@ -114,6 +114,7 @@ ZOG.add({
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head, tag: v.tag, little: v.soft, turns: v.turns, noUndo: v.turns, best: v.endless && !v.turns ? n => n ? `best: ${many(n, 'stack')}` : '' : undefined }])), make, start, won, lost, view, rev: 1,
   clock: () => '', // the sky shows it already
   points: (p, s) => s.i, tell: n => many(n, 'stack'),
+  miles: (p, s) => p.endless && [s.i, [5, 12, 20, 30, 45, 60, 80], n => `at ${n} stacks`],
   extra: (p, s) => p.soft ? s.ow ? `Breakfast! ${many(p.L.length, 'stack')} and ${many(s.ow, 'bump')}, so that's ${many(score(s), 'point')}.` : `Breakfast! ${many(p.L.length, 'stack')} without a single bump!` : p.endless ? (s.i ? `${WHAT[s.hit]} after ${many(s.i, 'stack')}.` : `Straight into the ${s.hit === 'ground' ? 'ground' : 'first stack'}!`) + record(s) : p.most ? `Breakfast! ${s.n < p.most ? `And ${many(p.most - s.n, 'flap')} to spare.` : 'With your very last flap!'}` : `Breakfast! ${many(p.L.length, 'stack')} in ${many(s.n, 'flap')}.`,
   status: (p, s, G) => s.over ? `${WHAT[s.hit]}!` : s.done ? 'Breakfast is served!' : !s.t ? G && G.pair ? `${G.pair}, tap to flap.` : p.endless && s.last ? `Your last flight got past ${s.last}, and your best is ${s.best}. Tap to flap.` : 'Tap to flap.' : p.soft ? `${many(p.L.length - s.i, 'stack')} to go. ${s.ow ? `${many(s.ow, 'bump')} so far.` : 'No bumps yet!'}` : p.most ? `${many(Math.max(0, p.most - s.n), 'flap')} left.` : p.endless ? 'Keep flapping!' : `${many(p.L.length - s.i, 'stack')} to go.`
 });

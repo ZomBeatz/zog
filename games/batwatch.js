@@ -78,6 +78,7 @@ ZOG.add({
   make, start, won: (p, s) => p.endless ? s.lit <= 0 : s.lit > 0 && s.i >= p.rounds.length, clock: (p, s) => p.endless ? `Round ${s.i + 1}` : `${Math.min(p.rounds.length, s.i + 1)} of ${p.rounds.length}`,
   lost: (p, s) => !p.endless && s.lit <= 0 && `The last lantern went out in round ${s.i + 1} of ${p.rounds.length}. The glowing fish are the ones you were after.`,
   rate: (p, s) => p.endless ? 0 : [s.lit === p.lives ? 3 : p.lives - s.lit < 2 ? 2 : 1, 'Not one wrong tap gets you all three stars.'],
+  miles: (p, s) => p.endless && [s.i, [3, 6, 9, 12, 15, 18], n => `after round ${n}`],
   extra: (p, s) => p.endless ? `You made it to round ${s.i + 1} and found ${s.got} fish.` : s.lit === p.lives ? 'You never lost sight of them. Not one wrong tap!' : `You found ${s.got} fish, with ${many(p.lives - s.lit, 'wrong tap')}.`,
   status(p, s, G) {
     const k = (p.endless ? climb(s.i) : p.rounds[Math.min(s.i, p.rounds.length - 1)]).k, left = k - s.hit.length - s.miss.length;

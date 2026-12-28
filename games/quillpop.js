@@ -149,6 +149,7 @@ ZOG.add({
   levels: { ...Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info }])), [ENDLESS]: { name: 'Endless', info: 'Room after room', best: n => `best: room ${n}` } },
   make, start, won, lost, clock: (p, s) => '♥'.repeat(Math.max(0, s.hp)) || '0',
   rate: (p, s) => p.endless ? 0 : [Math.max(1, 3 - (p.hp - s.hp)), 'Keep every heart for all three stars.'],
+  miles: (p, s) => p.endless && [s.i, [2, 4, 6, 8, 10, 13, 16], n => `after ${n} rooms`],
   extra: (p, s) => p.endless ? `You made it to room ${s.i + 1} and popped ${many(s.pops, 'balloon')}.` : `${many(s.pops, 'pop')} with ${many(s.shots, 'quill')}. ${s.hp === p.hp ? p.hp > 1 ? 'And nobody laid a balloon on you!' : 'With a single heart!' : 'Best party ever.'}`,
   status(p, s) {
     if (!s.t) return 'Drag to run, tap to shoot.'; const q = roomOf(p, s.i), n = s.b.length, name = ROOMS[q.look][0]; if (s.done) return `The ${name.toLowerCase()} is all clear!`; if (s.had && s.t - s.had[1] < 260) return DOES[s.had[0]]; const left = `${many(Math.max(0, s.hp), 'heart')}`;
