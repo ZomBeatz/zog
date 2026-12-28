@@ -120,8 +120,8 @@ function party(r, o) { const F = FLOORS[o.f], two = F.ways.length, n = Math.roun
 const ONE = ['bend', 'snail', 'rows', 'heart', 'pipes', 'clover', 'eight', 'crown', 'swan'], TWO = ['doors', 'swirl', 'valley'];
 const LV = {
   first: { name: 'First party', info: 'Three kinds, and the line only crawls', little: true, cols: 3, n: 32, v: .25, run: .5, rich: 10, rush: .26, mercy: .6, kind: .5, see: 9, L: ['bend', 'heart', 'rows'], pace: 110 },
-  still: { name: 'Standing still', info: 'Nobody moves until you toss. Can you send them all home?', few: true, toss: 4, cols: 3, two: .15, chain: .25, long: 12, luck: [20, 65] },
   tour: { name: 'The Grand Conga', info: 'Sixty parties in six places', stages: 60 },
+  still: { name: 'Standing still', info: 'Nobody moves until you toss. Can you send them all home?', few: true, toss: 4, cols: 3, two: .15, chain: .25, long: 12, luck: [20, 65] },
   easy: { name: 'Easy', info: 'Four kinds, and a slow start', cols: 4, n: 50, v: .36, run: .42, rich: 12, rush: .3, mercy: .6, kind: .45, see: 9, L: ['bend', 'snail', 'rows', 'heart', 'clover', 'swan'], pace: 95 },
   medium: { name: 'Medium', info: 'Longer lines, livelier feet', cols: 4, n: 70, v: .42, run: .34, rich: 16, rush: .34, mercy: .65, kind: .3, see: 6, L: ONE, pace: 80 },
   hard: { name: 'Hard', info: 'Five kinds, and some floors have two lines', cols: 5, n: 84, v: .46, run: .3, rich: 18, rush: .38, mercy: .75, kind: .22, see: 4.5, L: [...ONE, ...ONE, ...TWO], pace: 65 },

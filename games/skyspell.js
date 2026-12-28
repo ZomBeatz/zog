@@ -107,7 +107,8 @@ ZOG.add({
   goal: 'Words are hidden among the stars. Drag from the first letter to the last to turn each one into a constellation.',
   theme: { bg: '#24246e', rise: '#363694', line: '#5252b8', text: '#f4f2ff', dim: '#c3c1f0', hot: '#ffd76e', ink: '#1b1b52' },
   art: `<rect width="120" height="90" fill="#1b1b52"/><g fill="#8f8ce0"><circle cx="9" cy="12" r="1"/><circle cx="112" cy="20" r="1.300"/><circle cx="8" cy="66" r="1.300"/><circle cx="108" cy="82" r="1"/><circle cx="62" cy="6" r="1"/><circle cx="50" cy="84" r="1.200"/></g><path d="M20 20L46 36L72 52L98 68" stroke="#ffd76e" stroke-width="2.200"/><path d="M98 20V68" stroke="#7be0ff" stroke-width="2.200"/><g fill="#24246e" stroke-width="2.200"><g stroke="#ffd76e"><circle cx="20" cy="20" r="10"/><circle cx="46" cy="36" r="10"/><circle cx="72" cy="52" r="10"/></g><circle cx="98" cy="20" r="10" stroke="#7be0ff"/><circle cx="98" cy="44" r="10" stroke="#7be0ff"/><circle cx="98" cy="68" r="10" stroke="#ffd76e"/></g><g font-family="Roboto,system-ui,sans-serif" font-weight="800" font-size="13" text-anchor="middle" fill="#fff"><text x="20" y="24.700">S</text><text x="46" y="40.700">T</text><text x="72" y="56.700">A</text><text x="98" y="72.700">R</text><text x="98" y="24.700">A</text><text x="98" y="48.700">I</text><g fill="#7f7cd0"><text x="46" y="16.700">O</text><text x="72" y="26.700">K</text><text x="20" y="48.700">E</text><text x="46" y="66.700">M</text><text x="20" y="80.700">N</text><text x="72" y="82.700">U</text></g></g>`.replace(/(\.\d)00/g, '$1'),
-  rules: ["Find every word in the list. All the words in a puzzle share a theme.", "Drag from the first letter to the last, or from the last to the first.", "Easy words run across and down. Harder levels add diagonals, then backward words.", "On Expert, the list shows only the first letter and the length of each word.", "Find a word, and you'll see what it means.", "Pick a theme if you like one best, or make puzzles from <b>your own word list</b>.", "The little printer at the top puts the puzzle on paper, with the answers upside down at the bottom."],
+  rules: ["Find every word in the list. All the words in a puzzle share a theme.", "Drag from the first letter to the last, or from the last to the first. Tapping both of them works too.", "Easy words run across and down. Harder levels add diagonals, then backward words.", "On Expert, the list shows only the first letter and the length of each word.", "Find a word, and you'll see what it means.", "Pick a theme if you like one best, or make puzzles from <b>your own word list</b>.", "The little printer at the top puts the puzzle on paper, with the answers upside down at the bottom."],
+  keys: 'Move the box with the arrow keys. Press Enter on the first letter of a word and again on the last.',
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.info }]).concat([['own', { name: 'Your word list', own: true, info: () => { const L = ZOG.list(); return L ? `${L.n ? L.n + ', ' : ''}${ZOG.many(L.w.length, 'word')}` : 'Puzzles from this week\'s spelling words'; } }]])),
   options: [{ key: 'topic', label: 'Theme', def: '', list: [['', 'A surprise each time'], ...Object.keys(TOPICS).sort().map(t => [t, t])] }], own: (lv, q) => lv === 'own' ? ZOG.listKey() : q('topic'),
   make,
@@ -125,7 +126,7 @@ ZOG.add({
   },
   view(G) {
     const { p, el, pad } = G, { w, h } = p;
-    let sel = null, old = G.s.f.length;
+    let sel = null, from = null, old = G.s.f.length;
     let sky = ''; for (let i = 0; i < 46; i++) sky += `<circle cx="${(i * 7.13 + p.num * 1.7) % w}" cy="${(i * 4.37 + p.num) % h}" r="${.015 + (i % 3) * .012}"/>`;
     el.innerHTML = `<svg viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" rx=".3" fill="#1b1b52"/><g fill="#8f8ce0">${sky}</g><g></g><g font-family="Roboto,system-ui,sans-serif" font-size=".52" font-weight="600" text-anchor="middle">${[...p.grid].map((c, i) => `<text x="${i % w + .5}" y="${Math.floor(i / w) + .69}">${c.toUpperCase()}</text>`).join('')}</g></svg>`;
     const g = el.querySelectorAll('g')[1], T = [...el.querySelectorAll('text')], at = (x, y) => [Math.floor(x), Math.floor(y)], xy = c => [c % w + .5, Math.floor(c / w) + .5];
@@ -138,23 +139,30 @@ ZOG.add({
       for (let i = 0; i <= n; i++) { const X = a + dx * i, Y = b + dy * i; if (X < 0 || Y < 0 || X >= w || Y >= h) break; out.push(Y * w + X); }
       return out;
     }
+    /** Writes down the word on these cells, if it is one. */
+    const mark = c => { const t = c.map(q => p.grid[q]).join(''), b = [...t].reverse().join(''), i = p.words.findIndex((q, i) => (q.t === t || q.t === b) && !G.s.f.includes(i)); if (i >= 0) { G.snap(); G.s.f.push(i); } return i >= 0; };
     return {
-      w, h,
+      w, h, cursor: () => ({ cols: w, rows: h }),
       draw() {
         const s = G.s, lit = {}; let o = '';
         s.f.forEach((i, n) => { const c = cellsOf(p, p.words[i]); c.forEach(q => { lit[q] = 1; }); o += line(c, TINT[i % 6], n >= old ? 'glow' : ''); });
         old = s.f.length;
-        if (sel) { sel.forEach(q => { lit[q] = 1; }); o += line(sel, '#fff', ''); }
+        const now = sel || from; if (now) { now.forEach(q => { lit[q] = 1; }); o += line(now, '#fff', ''); }
         if (G.hint) { const [x, y] = xy(G.hint.at); o += `<circle cx="${x}" cy="${y}" r=".45" fill="none" stroke="#fff" stroke-width=".09"/>`; }
         g.innerHTML = o; T.forEach((t, c) => t.setAttribute('fill', lit[c] ? '#fff' : '#c9c7f5'));
         pad.innerHTML = `<div class="words">${p.words.map((q, i) => { const f = s.f.includes(i); return `<span class="${f ? 'got' : ''}"${f ? ` style="color:${TINT[i % 6]}"` : ''}>${p.veil && !f ? q.t[0].toUpperCase() + '·'.repeat(q.t.length - 1) : q.t.toUpperCase()}</span>`; }).join('')}</div>`;
       },
-      drag(x, y, x0, y0) { const c = run(x, y, x0, y0); if (!c || (c.length < 2 && !sel)) return false; sel = c; G.hint = null; G.live(); return true; },
+      drag(x, y, x0, y0) { const c = run(x, y, x0, y0); if (!c || (c.length < 2 && !sel)) return false; sel = c; from = G.hint = null; G.live(); return true; },
       drop() {
-        const c = sel; sel = null; if (!c) return;
-        const t = c.map(q => p.grid[q]).join(''), b = [...t].reverse().join(''), i = p.words.findIndex((q, i) => (q.t === t || q.t === b) && !G.s.f.includes(i));
-        if (i >= 0) { G.snap(); G.s.f.push(i); }
-      }
+        const c = sel; sel = null; if (c) mark(c);
+      },
+      /** The first letter, then the last one. A tap that isn't in line with the first letter starts over from there. */
+      tap(x, y) {
+        const [i, j] = at(x, y); if (i < 0 || j < 0 || i >= w || j >= h) return; const a = from && from[0], dx = a === null ? 0 : i - a % w, dy = a === null ? 0 : j - Math.floor(a / w); G.hint = null;
+        if (a === null || dx && dy && Math.abs(dx) !== Math.abs(dy)) from = [j * w + i]; else { const n = Math.max(Math.abs(dx), Math.abs(dy)), c = Array.from({ length: n + 1 }, (_, k) => a + Math.sign(dy) * k * w + Math.sign(dx) * k); from = null; if (n) { if (mark(c)) return G.check(); ZOG.noise('dull'); } } G.live();
+      },
+      /** With the arrow keys, the line follows the box. */
+      aimed(i, j) { if (!from) return; const a = from[0], dx = i - a % w, dy = j - Math.floor(a / w), n = Math.max(Math.abs(dx), Math.abs(dy)); from = dx && dy && Math.abs(dx) !== Math.abs(dy) ? [a] : Array.from({ length: n + 1 }, (_, k) => a + Math.sign(dy) * k * w + Math.sign(dx) * k); G.live(); }
     };
   }
 });

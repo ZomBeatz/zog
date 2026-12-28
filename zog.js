@@ -644,7 +644,7 @@ function menu(g) {
   const kin = g.like && ZOG.get(g.like); if (allowed(kin)) { const b = document.createElement('button'); b.className = 'text'; b.textContent = `Like this? Try ${kin.name}`; b.onclick = () => go({ id: kin.id }); $('opts').append(b); }
   if (!db.school) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
   if (Object.keys(g.levels).some(lv => won3(g, lv))) { const b = document.createElement('button'); b.className = 'text'; b.textContent = olds(g); b.onclick = () => go({ id: g.id, map: 1, past: 1 }); $('opts').append(b); }
-  if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many || (g.options || []).some(o => o.list) || (g.options || []).length > 0 && [...$('opts').children].reduce((a, e) => a + e.textContent.length * 7.4 + (e.tagName === 'LABEL' ? 44 : 16), 0) > 350); // too much for one line
+  if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many || (g.options || []).some(o => o.list) || (g.options || []).length > 0 && [...$('opts').children].reduce((a, e) => a + e.textContent.length * 7.4 + (e.tagName === 'LABEL' ? 44 : 16), 0) > Math.min(350, innerWidth - 40)); // too much for one line
   if (g.page) { const box = document.createElement('div'); g.page(R, box, { g, go: (lv, n) => go({ id: g.id, lv, n }), redo: () => menu(g), pick: first, name: lv => g.levels[lv].name, save }); if (box.firstChild) $('more').append(box); }
   if (g.tally) { const box = document.createElement('div'); wins(g, R, box); if (box.firstChild) $('more').append(box); }
   if (g.stats || Object.values(g.levels).some(L => L.daily)) stats(g, R, $('more'));
