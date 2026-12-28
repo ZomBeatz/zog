@@ -74,6 +74,37 @@ function board(g, lv, num = numOf(g, lv)) {
 }
 async function warm(g) { for (const lv of shown(g)) await board(g, lv); }
 
+/* ---------- Coins and hints. A hint costs coins, and finishing something without hints earns them. In the daily trials there's one hint per game, and coins can't buy another. ---------- */
+const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, PURSE = 30, SPOTLESS = 10;
+const coins = () => db.coins >= 0 ? Math.floor(db.coins) : PURSE, told = () => coins().toLocaleString('en-US'), sack = () => `<span class="sack">${told()}${COIN}</span>`;
+/** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. */
+const pays = (g, lv) => { const n = g.levels[lv].name; return /duo$|^d\d$/.test(lv) ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) ? 1 : 2; };
+/** Put coins in the purse, and say so. */
+const earn = n => { if (!n) return ''; db.coins = coins() + n; return ` <span class="sack paid" role="img" aria-label="${ZOG.many(n, 'coin')} earned">+${n}${COIN}</span>`; };
+/** What's written down about the hints on a board: [its number, how many, the last one, where that was]. It's kept apart from the half-played board, so starting over doesn't wipe it. */
+const tips = () => { const [B, k] = G.D ? [(G.D.tips || {})[G.day], G.d] : [G.rec.tips, G.slot], q = B && B[k]; return q && q[0] === G.p.num ? q : [G.p.num, 0, 0, 0]; };
+const tipped = q => { if (G.D) { const T = G.D.tips = G.D.tips || {}; (T[G.day] = T[G.day] || {})[G.d] = q; } else (G.rec.tips = G.rec.tips || {})[G.slot] = q; };
+/** Does this hint help you on? Being told to wait is free, and so is the way back out of a dead end. */
+const helps = h => !!h && !h.lost && !h.back && h.label !== 'Start over' && (!!h.act || h.m !== undefined || h.k !== undefined);
+/** The price on the Hint buttons. */
+function tag() { const left = 1 - Math.min(1, tips()[1]), t = G.D ? left + ' left' : PRICE + COIN; for (const q of $('play').querySelectorAll('.cost')) if (q.dataset.t !== t) { q.dataset.t = t; q.innerHTML = t; q.closest('button').setAttribute('aria-label', G.D ? `Hint, ${left} left` : `Hint, costs ${PRICE} coins`); } }
+function askHint() {
+  if (!G || G.won) return; const h = G.g.hint(G.p, G.s, G); G.say = null; const tell = (text, more) => { G.hint = null; G.say = { text, ...more }; draw(); };
+  if (helps(h)) {
+    const q = tips(), is = [sum(JSON.stringify(h, (k, v) => k === 'at' || k === 'then' || k === 'spot' ? undefined : v)), // where and what, but not when
+       sum(JSON.stringify(G.s))], bit = G.D ? 1 : 2;
+    if (q[2] !== is[0] && q[3] !== is[1]) { // looking at the same hint again is free too
+      if (G.D && q[1]) return tell('That was the one hint for this trial. You\'ve got this!');
+      if (!G.D && coins() < PRICE) return tell(`A hint costs ${PRICE} coins, and you have ${coins() || 'none'}. Finish something without hints to earn more. Easy ones count too.`);
+      if (!((db.told || 0) & bit)) return tell(G.D ? `Every daily trial comes with one hint. Win all three without any and you get ${SPOTLESS} extra coins.` : `A hint costs ${PRICE} coins. You have ${told()}, and finishing things without hints earns you more.`, { label: 'Show the hint', go: () => { db.told = (db.told || 0) | bit; askHint(); } }); // only the first time
+      if (!G.D) db.coins = coins() - PRICE; tipped([G.p.num, q[1] + 1, ...is]); save();
+    }
+  }
+  G.hint = h; draw(); if (h && h.lost) rescue();
+}
+/** Do what the hint says. The next hint is a new one, even when it says the same thing. */
+function follow(act) { const q = tips(); if (q[1]) tipped([q[0], q[1], 0, q[3]]); commit(act); }
+
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
   'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo', 'pigpenny', 'crabacus', 'guesstimoose', 'addergator', 'pearweight', 'timestable']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
@@ -101,7 +132,7 @@ const today = () => { const d = new Date(); return Math.round(Date.UTC(d.getFull
 /** Today's record. log holds each day's three results: seconds, -1 for a miss, or null. */
 function daily() {
   const D = db.daily = db.daily || { log: {}, best: 0 }, day = today(), draw = day < ERAS[1].from ? 2 : drawn(day).join(); // 2 is what the first draw was saved as
-  if (D.day !== day || D.draw !== draw) { D.day = day; D.draw = draw; D.games = {}; D.boards = {}; } // the draw also changes when an update brings new games. What you've won today stays won.
+  if (D.day !== day || D.draw !== draw) { D.day = day; D.draw = draw; D.games = {}; D.boards = {}; D.tips = {}; } // the draw also changes when an update brings new games. What you've won today stays won.
   D.log[day] = D.log[day] || [null, null, null];
   return D;
 }
@@ -139,7 +170,7 @@ function dailyPage() {
     b.onclick = () => { if (today() !== D.day) show({ daily: 1 }); else go({ id: g.id, lv, d: i }); };
     $('three').append(b);
   });
-  $('dailynote').textContent = `${DATE(D.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Three random games a day, the same for everyone. New ones arrive at midnight.`;
+  $('dailynote').textContent = `${DATE(D.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Three random games a day, the same for everyone. New ones arrive at midnight. Each comes with one hint, and winning all three without any earns ${SPOTLESS} extra coins.`;
   calendar(D);
   const all = Object.values(D.log).map(solved), games = ZOG.games.filter(tried).length;
   $('hoard').innerHTML = `<h2>Your hoard</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 40)}<b>${all.filter(v => v === k).length}</b></span>`).join('')}</div><p>${n ? `${days(n)}. ` : ''}Longest streak: ${Math.max(D.best, n)} ${Math.max(D.best, n) === 1 ? 'day' : 'days'}. Games tried: ${games} of ${ZOG.games.length}.</p>`;
@@ -229,7 +260,7 @@ function show(st) {
   if (page === 'mail') mailPage(st.about);
   if (page === 'menu') menu(g);
   if (page === 'map' && st.past) past(g); else if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
-  if (page === 'help') { $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
+  if (page === 'help') { $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(g.arcade || !g.hint ? [] : [`A <b>hint</b> costs ${PRICE} coins, and finishing without hints earns coins. If you're truly stuck, the way back is free.`]), ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
   if (page === 'play') play(g, st.lv, st.d, st.n);
   else scrollTo(0, page === 'hub' ? hubY : 0);
 }
@@ -260,7 +291,7 @@ function lately() {
 let newer = false; // a newer version is on the device and only needs opening
 function hub() {
   if (newer && !query) return location.reload();
-  todayCard(); lately();
+  todayCard(); lately(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
   const n = unseen().length; $('kinds').innerHTML = ['All', 'New', ...Object.keys(KINDS)].map(k => `<button data-k="${k}" aria-pressed="${k === kind && !query}">${k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
   $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; seek(false); }; }); $('seek').onclick = () => seek($('find').hidden);
   tiles();
@@ -356,6 +387,7 @@ function statsPage() {
   const D = daily(), wins = Object.values(D.log).map(solved), n = streak(D), long = Math.max(D.best, n), GS = ZOG.games.filter(tried).map(g => { const R = rec(g), L = Object.keys(g.levels).map(lv => [lv, doneOf(g, R, lv), record(g, R, lv)]).filter(e => e[1] || e[2]); return { g, R, L, n: L.reduce((s, e) => s + e[1], 0) }; }).sort((a, b) => b.n - a.n || (b.R.t || 0) - (a.R.t || 0));
   const all = GS.reduce((s, e) => s + e.n, 0) + wins.reduce((a, b) => a + b, 0), secs = ZOG.games.reduce((s, g) => s + (rec(g).t || 0), 0), big = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
   $('sums').innerHTML = big(all.toLocaleString('en-US'), all === 1 ? 'game finished' : 'games finished') + big(`${GS.length}<small> of ${ZOG.games.length}</small>`, 'games tried') + big(secs < 60 ? '0 min' : spent(secs), db.since ? `played since ${DATE(db.since, { month: 'short', day: 'numeric' }).replace(' ', '\u00a0')}` : 'played');
+  $('riches').innerHTML = `${COIN}<p><b>${told()} ${coins() === 1 ? 'coin' : 'coins'}</b>A hint costs ${PRICE}. Everything you finish without hints pays you 1 to 5, more for the harder ones. Win all three daily trials without hints for ${SPOTLESS} extra.</p>`;
   $('crowns').innerHTML = `<h2>Daily crowns</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 48)}<b>${wins.filter(v => v === k).length}</b><small>${['', 'Rusty', 'Silver', 'Golden'][k]}</small></span>`).join('')}</div><p>${n ? `You're on a ${days(n)}.` : 'Win a daily trial to start a streak.'}${long > n ? ` Your longest was ${long} ${long === 1 ? 'day' : 'days'}.` : n > 1 ? ' That\'s your longest yet!' : ''}</p>`;
   $('each').innerHTML = `<h2>Your games</h2>${GS.length ? '' : '<p>Every game you play shows up here, with what you finished and your best times.</p>'}`;
   for (const { g, R, L, n } of GS) {
@@ -365,7 +397,7 @@ function statsPage() {
     d.querySelector('button').onclick = () => go({ id: g.id }); $('each').append(d);
   }
 }
-$('tostats').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10" stroke-width="3.500"/></svg>'; $('tostats').onclick = () => go({ stats: 1 });
+$('tostats').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10" stroke-width="3.500"/></svg>'; $('tostats').onclick = $('purse').onclick = () => go({ stats: 1 });
 
 /** A game's settings, as a list of boxes to tick. */
 function settings(g, box, changed) {
@@ -495,18 +527,18 @@ function fit() {
 new ResizeObserver(fit).observe($('stage'));
 
 function draw() {
-  const { g, p, s, hint } = G, note = $('note'); ZOG.hear(G);
-  G.view.draw();
+  const { g, p, s } = G, hint = G.hint || G.say, note = $('note'); ZOG.hear(G);
+  G.view.draw(); if (!g.arcade) tag();
   $('clock').textContent = clock();
   $('undo').disabled = !G.hist.length || G.won;
   $('clear').disabled = G.won || !g.arcade && !G.hist.length && JSON.stringify(s) === JSON.stringify(g.start(p, G.rec));
   $('hint').disabled = G.won;
   if (G.won) return;
   if (hint) {
-    note.innerHTML = '<p></p><div class="row"><button class="text" id="do"></button><button class="text" id="no">Close</button></div>';
+    note.innerHTML = '<p></p><div class="row"><button class="text" id="do"></button><button class="text" id="no">Close</button>' + (helps(hint) && !G.D ? sack() : '') + '</div>';
     note.firstChild.textContent = hint.text;
-    $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost && !hint.back; $('do').onclick = () => hint.lost ? rescue() : hint.back ? retreat(hint.back) : commit(hint.act);
-    $('no').onclick = () => { G.hint = null; draw(); };
+    $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost && !hint.back && !hint.go; $('do').onclick = () => hint.go ? hint.go() : hint.lost ? rescue() : hint.back ? retreat(hint.back) : follow(hint.act);
+    $('no').onclick = () => { G.hint = G.say = null; draw(); };
   } else note.textContent = g.status(p, s, G);
 }
 /** Stuck: looks back through the moves made for the latest position that can still be won, and offers to go there. */
@@ -542,7 +574,7 @@ function store() {
 const leave = () => { store(); if (G) save(); }; // the time spent on a game is kept even when its board isn't
 /** Remember this position for Undo. */
 let moved = false; // for the sound of a move
-function snap() { moved = true; G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.hist.shift(); G.hint = null; }
+function snap() { moved = true; G.hist.push(JSON.stringify(G.s)); if (G.hist.length > 500) G.hist.shift(); G.hint = G.say = null; }
 function commit(fn) { if (G.won) return; snap(); const s = G.s; fn(s); if (G.s !== s) moved = false; after(); }
 function after() {
   if (G.hist.length && G.hist[G.hist.length - 1] === JSON.stringify(G.s)) { G.hist.pop(); moved = false; } ZOG.hear(G, moved); moved = false;
@@ -554,18 +586,18 @@ function redraw() { draw(); }
 const got3 = (L, d) => L.every((v, i) => i === d || v !== null && v >= 0); // the last of three
 function finishDaily(good) {
   const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && (g.arcade || g.retry || g.trial); // battles and games of chance can be tried again until they're won
-  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = null; if (L[d] === null && !again) L[d] = good ? G.secs : -1;
+  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; const clean = !tips()[1], open = L[d] === null; if (open && !again) L[d] = good ? G.secs : -1;
   if (D.day === day) delete D.games[d];
-  const n = streak(D), got = solved(L); D.best = Math.max(D.best, n); save();
+  const n = streak(D), got = solved(L), T = (D.tips || {})[day] || {}, bare = good && got === 3 && !Object.values(T).some(q => q[1]), pay = good && open ? earn((clean ? d + 1 : 0) + (bare ? SPOTLESS : 0)) : ''; D.best = Math.max(D.best, n); save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = `${good ? `<div class="earned">${crown(got, 54)}<p>${CROWNS[got]}${got === 3 ? '!' : ' won.'} ${g.noTime ? '' : `Won in ${time(G.secs)}. `}${n > old ? days(n) + '!' : got < 3 && L.includes(null) ? 'Win another trial to upgrade it.' : ''}</p></div>` : `<p>${g.lost(G.p, G.s)}</p>`}<div class="row"><button class="go" id="next">${again ? 'Try again' : 'Back to daily trials'}</button></div>`;
+  $('note').innerHTML = `${good ? `<div class="earned">${crown(got, 54)}<p>${CROWNS[got]}${got === 3 ? '!' : ' won.'} ${g.noTime ? '' : `Won in ${time(G.secs)}. `}${n > old ? days(n) + '!' : got < 3 && L.includes(null) ? 'Win another trial to upgrade it.' : ''}${bare ? ' And not a single hint!' : ''}${pay}</p></div>` : `<p>${g.lost(G.p, G.s)}</p>`}<div class="row"><button class="go" id="next">${again ? 'Try again' : 'Back to daily trials'}</button></div>`;
   $('next').onclick = () => { if (again) { nav++; play(g, lv, d); } else history.back(); };
 }
 /** A finished stage: stars, pay, and on to the next. */
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
-  ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = null; delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; let got = 3; const over = num === g.levels[lv].last;
-  if (good) { R.stars = R.stars || {}; got = g.stars(p, s); const pay = g.shops ? ` ${ZOG.reward(R, num, got)} ${g.coins} earned.` : ''; if (!g.shops) R.stars[num] = Math.max(R.stars[num] || 0, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)}${pay}</p></div>`; }
+  ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; let got = 3; const over = num === g.levels[lv].last, hints = tips()[1], fresh1 = num === numOf(g, lv);
+  if (good) { R.stars = R.stars || {}; got = Math.min(g.stars(p, s), hints ? 2 : 3); const pay = g.shops ? ` ${ZOG.reward(R, num, got)} ${g.coins} earned.` : ''; if (!g.shops) R.stars[num] = Math.max(R.stars[num] || 0, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)}${pay}${hints ? ' Do it without hints for all three stars.' : ''}${fresh1 && !hints ? earn(pays(g, lv)) : ''}</p></div>`; if (R.tips) delete R.tips[G.slot]; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${!good ? 'Try again' : over ? 'Back to the map' : 'Next stage'}</button>${good && got < 3 ? AGAIN : ''}${g.shops ? `<button class="text" id="shop">${Object.keys(g.shops)[0]}</button>` : ''}</div>`;
   $('next').onclick = () => good && over ? history.back() : onto(g, lv, good ? num + 1 : num); redo(g, lv, num);
@@ -578,20 +610,20 @@ function onto(g, lv, n) { history.replaceState({ id: g.id, lv, n }, ''); nav++; 
 function finish(good) {
   if (G.D) return finishDaily(good);
   if (G.stage) return finishStage(good);
-  const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], best = good && (old === undefined || G.secs < old), mark = good && g.rate && g.rate(p, s, lv), again = !good && (g.arcade || g.retry || G.slot === lv + '#');
-  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = null;
+  const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (g.arcade || g.retry || G.slot === lv + '#');
+  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && fresh1 && !hints ? earn(pays(g, lv)) : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs;
   if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
   if (good && g.levels[lv].daily) (R.days = R.days || {})[G.p.num] = Math.max(1, G.secs);
   if (good && g.stats) { const q = (R.sum = R.sum || {})[lv] = (R.sum || {})[lv] || [0, 0]; q[0]++; q[1] += G.secs; }
   if (mark) { const S = R.got = R.got || {}, T = S[lv] = S[lv] || {}; T[num] = Math.max(T[num] || 0, mark[0]); }
-  delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
+  delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : 'Best is ' + time(old) + '.'}`}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`;
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`;
   $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
   warm(g);
 }
-$('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = null; store(); draw(); } }; // some games count how often you needed help
+$('undo').onclick = () => { if (G && G.hist.length && !G.won) { const was = G.s.help; G.s = JSON.parse(G.hist.pop()); if (was !== undefined) G.s.help = Math.max(was, G.s.help) + 1; G.hint = G.say = null; store(); draw(); } }; // some games count how often you needed help
 /* An action game can end in the middle of some frantic tapping. For a moment those taps don't count, so nobody skips the result by accident. */
 let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && G.g.arcade && Date.now() - ended < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 /* Action games and pool can't be undone, so starting over takes a second tap once you're under way. */
@@ -602,7 +634,7 @@ $('clear').onclick = () => {
 };
 $('ask').onclick = () => { if (G) go({ id: G.g.id, help: 1 }); };
 $('fast').onclick = () => { if (G) { G.fast = db.opt[G.g.id + '.fast'] = !G.fast; $('fast').textContent = G.fast ? 'Speed: double' : 'Speed: normal'; save(); } };
-$('hint').onclick = () => { if (G && !G.won) { G.hint = G.g.hint(G.p, G.s, G); draw(); if (G.hint && G.hint.lost) rescue(); } };
+$('hint').onclick = askHint; for (const q of ['board', 'pad']) $(q).addEventListener('pointerdown', () => { if (G) G.say = null; }, true); // a word about hints goes away with the next touch
 
 /* ---------- Pausing, for puzzles you sit with for a while. The board is out of sight and the clock stands still. ---------- */
 const REST = '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z" fill="currentColor"/></svg>', IDLE = 18e4; let touched = Date.now();
@@ -675,7 +707,7 @@ const freeKey = k => { // keys that work in every game
 };
 document.onkeydown = e => {
   if (typing() || e.altKey) return; if (e.ctrlKey || e.metaKey) { if (G && !G.rest && e.key.toLowerCase() === 'z' && click('undo')) e.preventDefault(); return; }
-  if (e.key === 'Escape') { if (!$('hub').hidden) return; e.preventDefault(); if (G && G.hint) { G.hint = null; draw(); } else history.back(); return; }
+  if (e.key === 'Escape') { if (!$('hub').hidden) return; e.preventDefault(); if (G && (G.hint || G.say)) { G.hint = G.say = null; draw(); } else history.back(); return; }
   if (e.key === '/' && !$('hub').hidden) { e.preventDefault(); return seek(true); }
   if (!G || G.rest) return; const k = e.key, like = LIKE[k.toLowerCase()];
   if (!G.won && (typed(k) || like && typed(like)) || !e.repeat && freeKey(k)) e.preventDefault();

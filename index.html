@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="zog.css">
 </head><body>
 <main id="hub" class="screen">
-  <header><svg id="mark" viewBox="0 0 200 72" role="img" aria-label="ZOG"></svg><p>Zom's Offline Games</p><div class="corner"><button id="tostats" aria-label="Your stats"></button><button class="hush"></button></div></header>
+  <header><svg id="mark" viewBox="0 0 200 72" role="img" aria-label="ZOG"></svg><p>Zom's Offline Games</p><button id="purse"></button><div class="corner"><button id="tostats" aria-label="Your stats"></button><button class="hush"></button></div></header>
   <button id="newhome" hidden><b>ZOG has a new address</b><span>zog.zombeatzmedia.com. Tap here to go there and take your progress along.</span></button>
   <button id="today"></button>
   <div id="lately" hidden></div>
@@ -23,7 +23,7 @@
   <p id="none" aria-live="polite" hidden></p>
   <div id="tiles"></div>
   <div id="ends"><button id="carry">Move your progress</button><button id="tell">Send feedback</button></div>
-  <button id="version" data-v="5.0"></button>
+  <button id="version" data-v="5.1"></button>
   <p id="toast" role="status" hidden></p>
 </main>
 <main id="daily" class="screen" hidden>
@@ -32,7 +32,7 @@
 </main>
 <main id="stats" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button><h2>Your stats</h2></div>
-  <div id="sums"></div><div id="crowns"></div><div id="each"></div>
+  <div id="sums"></div><div id="riches"></div><div id="crowns"></div><div id="each"></div>
 </main>
 <main id="menu" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button><span class="gap"></span><button class="hush"></button><button id="like"></button></div>
@@ -49,7 +49,7 @@
 </main>
 <main id="keep" class="screen" hidden>
   <div class="bar"><button class="back" aria-label="All games"></button><h2>Move your progress</h2></div>
-  <p>Your progress can travel as a code: to another phone, to the website, or past a reinstall. It holds your levels, times, stars, crowns and half-played games.</p>
+  <p>Your progress can travel as a code: to another phone, to the website, or past a reinstall. It holds your levels, times, stars, crowns, coins and half-played games.</p>
   <button class="go" id="copy">Copy my code</button>
   <h2>Have a code?</h2>
   <textarea id="code" rows="4" placeholder="Paste it here" aria-label="Your code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -73,7 +73,7 @@
   <div id="rest" hidden></div>
   <div id="note" aria-live="polite"></div>
   <div id="pad"></div>
-  <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button><button id="hint">Hint</button><button id="fast" hidden></button></div>
+  <div class="tools"><button id="undo">Undo</button><button id="clear">Clear</button><button id="hint">Hint<small class="cost"></small></button><button id="fast" hidden></button></div>
 </main>
 <div id="wait" hidden>Making a new board…</div>
 <script src="core.js"></script>

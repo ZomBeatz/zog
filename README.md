@@ -1,6 +1,6 @@
 # ZOG: Zom's Offline Games
 
-Endless puzzles and games, made on your device, with three daily trials to win a crown. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
+Endless puzzles and games, made on your device, with three daily trials to win a crown. Finishing without hints earns coins, and coins buy hints when you're stuck. There's nothing to pay for, ever. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
 
 **[Play the demo](https://zombeatz.github.io/zog/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
 
