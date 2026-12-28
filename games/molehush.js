@@ -118,6 +118,7 @@ const sign = '<path d="M-.03-.05h.08v.42h-.08z" fill="#6b431f"/><rect x="-.3" y=
 
 ZOG.add({
   id: 'molehush', name: 'Molehush', kind: 'Careful digging',
+  keys: 'Arrow keys pick a spot, Enter or Space digs it, and X puts up a sign.',
   goal: 'Dig up the whole lawn without waking a mole. Each number tells how many sleeping moles touch that spot. You never have to guess.',
   theme: { bg: '#9ad873', rise: '#bdea9f', line: '#6db548', text: '#17330f', dim: '#2f5722', hot: '#6b3d1c', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#57a33f"/><path d="M0 0h30v30H0zM60 0h30v30H60zM30 30h30v30H30zM90 30h30v30H90zM0 60h30v30H0z" fill="#65b54a"/><path d="M60 30h30v30h30v30H30V60h30z" fill="#ecd3a8"/><path d="M60 60h30v30H60z" fill="#e3c594"/><g font-family="Roboto,system-ui,sans-serif" font-size="21" font-weight="800" text-anchor="middle"><text x="75" y="53" fill="${INK[3]}">3</text><text x="45" y="83" fill="${INK[2]}">2</text><text x="105" y="83" fill="${INK[1]}">1</text></g><g transform="translate(46 44) scale(33)">${mole(false)}</g><g transform="translate(105 45) scale(28)">${sign}</g><g transform="translate(75 16) scale(28)">${sign}</g><g fill="none" stroke="#fff" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M20 24h8l-8 9h8M9 10h6l-6 7h6"/></g>`.replace('2.500', '2.5'),
@@ -159,7 +160,7 @@ ZOG.add({
       } else if (sign) G.commit(s => { s.d[c] = v ? 0 : 2; }); else if (!v) G.commit(s => open(s, c));
     };
     return {
-      w, h,
+      w, h, cursor: () => ({ cols: w, rows: h }),
       draw() {
         const s = G.s, H = G.hint; let o = '';
         s.d.forEach((v, c) => {

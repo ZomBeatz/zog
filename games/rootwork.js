@@ -82,6 +82,7 @@ const well = '<circle r=".34" fill="#d8cfc6"/><circle r=".34" fill="none" stroke
 
 ZOG.add({
   id: 'rootwork', name: 'Rootwork', kind: 'Turn the roots',
+  keys: 'Arrow keys pick a piece, Enter or Space turns it, and X pins it.',
   options: [{ key: 'cw', label: 'Turn clockwise', def: false }],
   goal: 'Tap to turn the pieces until one unbroken root carries water from the well to every flower, with no loops and no loose ends.',
   theme: { bg: '#432417', rise: '#603828', line: '#855442', text: '#fdf0e2', dim: '#dfbfa8', hot: '#93e05c', ink: '#2a1610' },
@@ -113,7 +114,7 @@ ZOG.add({
     }).join('')}<g class="mark"></g></svg>`;
     const cells = [...el.querySelectorAll('.cell')], mark = el.querySelector('.mark'), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
     return {
-      w, h,
+      w, h, cursor: () => ({ cols: w, rows: h }),
       draw() {
         const s = G.s, g = wet(p, s);
         cells.forEach((e, c) => {

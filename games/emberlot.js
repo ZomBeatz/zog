@@ -305,6 +305,7 @@ const L4 = Engine.LEVELS;
 
 ZOG.add({
   id: 'emberlot', name: 'Emberlot', kind: 'Campfire logic',
+  keys: 'Arrow keys pick a square, and Enter or Space changes it.',
   goal: 'One campfire for every row, column and colored lot. Fires never touch.',
   theme: { bg: '#141b22', rise: '#1f2a33', line: '#33424d', text: '#ece6d8', dim: '#9fb0b8', hot: '#ff9a3d', ink: '#10161b' },
   art: `<rect width="120" height="90" fill="#141b22"/><g><path fill="#3f9c93" d="M15 0h30v30H15zM45 0h30v30H45zM75 30h30v30H75z"/><path fill="#365591" d="M75 0h30v30H75zM105 0h15v90h-15z"/><path fill="#dba93b" d="M0 0h15v60H0zM15 30h30v30H15z"/><path fill="#b5553a" d="M45 30h30v60H45zM75 60h30v30H75z"/><path fill="#7b4a88" d="M0 60h45v30H0z"/></g><path d="M15 0v30M75 0v30h30v60M105 0v30M15 30h60M45 30v60M0 60h45M75 30v30h30" stroke="#10161b" stroke-width="2.5" fill="none"/><g transform="translate(46.5 1.5) scale(.84)">${FIRE}</g><g transform="translate(16.5 31.5) scale(.84)">${FIRE}</g><g transform="translate(76.5 61.5) scale(.84)">${FIRE}</g>`,
@@ -375,7 +376,7 @@ ZOG.add({
     const at = (x, y) => x < 0 || y < 0 || x >= n || y >= n ? -1 : Math.floor(y) * n + Math.floor(x);
     let last = -1, to = 1;
     return {
-      w: n, h: n,
+      w: n, h: n, cursor: () => ({ cols: n, rows: n }),
       draw() {
         const st = G.s, bad = clashes(p, st), out = new Set(), h = G.hint, dim = G.opt('dim');
         if (dim) st.forEach((v, c) => {

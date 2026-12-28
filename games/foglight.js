@@ -98,6 +98,7 @@ const glare = (L, s) => new Set(L.open.filter(c => s[c] === 1 && L.rays[c].some(
 
 ZOG.add({
   id: 'foglight', name: 'Foglight', kind: 'Harbor lamps',
+  keys: 'Arrow keys pick a square, and Enter or Space changes it.',
   goal: 'Light every open spot. Lamps shine in straight lines until a post blocks them, and no lamp may shine on another. A numbered post touches exactly that many lamps.',
   theme: { bg: '#c3ced9', rise: '#dbe3ea', line: '#98a8b7', text: '#1d2733', dim: '#455464', hot: '#9c5300', ink: '#ffffff' },
   art: `<rect width="120" height="90" fill="#8b9cae"/><path d="M0 34h120v26H0zM46 0h28v90H46z" fill="#ffe489"/><path d="M0 0h16v30H0zM104 64h16v26h-16z" fill="#a4b3c2"/><g fill="#26313f"><rect x="16" y="4" width="27" height="27" rx="4"/><rect x="77" y="63" width="27" height="27" rx="4"/></g><g font-family="Roboto,system-ui,sans-serif" font-size="19" font-weight="800" text-anchor="middle" fill="#ffe489"><text x="29.5" y="24.5">2</text><text x="90.5" y="83.5">1</text></g><g transform="translate(60 47) scale(46)">${LAMP}</g>`,
@@ -136,7 +137,7 @@ ZOG.add({
     const rects = [...el.querySelectorAll('rect')].slice(1), g = el.querySelector('g');
     let old = null, to = 2, last = -1;
     return {
-      w, h,
+      w, h, cursor: () => ({ cols: w, rows: h }),
       draw() {
         const s = G.s, H = G.hint, bad = glare(L, s); let o = '';
         L.open.forEach(c => rects[c].classList.toggle('lit', isLit(L, s, c)));
