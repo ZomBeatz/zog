@@ -16,7 +16,7 @@ const LV = {
 const NAMES = ['Pluto', 'the Moon', 'Mercury', 'Mars', 'Venus', 'Earth', 'Neptune', 'Uranus', 'Saturn', 'Jupiter', 'the Sun'], SIZE = [.34, .46, .6, .74, .9, 1.08, 1.26, 1.46, 1.7, 1.96, 2.25], ROCK = 11, ROCKY = .52, SUN = 10;
 /** Something true about each of them, for whoever just made one. */
 const FACTS = ['', 'It always shows us the same side.', 'A year there takes only 88 days.', 'It\'s red because its dust is rusty.', 'It\'s the hottest planet of all.', 'It\'s the only place we know of with life.', 'It has the fastest winds of all the planets.', 'It spins lying on its side.', 'Its rings are mostly made of ice.', 'More than a thousand Earths would fit inside.', 'About a million Earths would fit inside.'];
-const biggest = s => s.big > 0 ? ` The biggest you've made is ${NAMES[s.big]}. ${FACTS[s.big]}` : '';
+const biggest = s => s.big > 0 && !s.b.some(b => b && b[0] > s.big) ? ` The biggest you've made is ${NAMES[s.big]}. ${FACTS[s.big]}` : '';
 const W = 10, TOP = 3.1, FLOOR = 13.3, H = 14.6, STEP = 1 / 60, SUB = 6, PULL = 34, radius = k => k === ROCK ? ROCKY : SIZE[k];
 /* State: b = everything in the jar, as [kind, x, y, vx, vy, turn, spin, age in ticks, ticks above the line], z = the random number to use next, n = dropped, k = in hand, q = next, score, big = biggest made, t = ticks, w = ticks until the saucer is ready, i = where the saucer is. */
 const rnd = s => (s.z = Math.imul(s.z, 1664525) + 1013904223 >>> 0) / 4294967296, draw = s => { const v = rnd(s); return v < .24 ? 0 : v < .48 ? 1 : v < .7 ? 2 : v < .87 ? 3 : 4; };
