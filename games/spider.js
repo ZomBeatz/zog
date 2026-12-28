@@ -2,7 +2,8 @@
 {
 const { shuffle, range } = ZOG;
 /* beam = how much looking ahead a deal may take: [at first, at most]. */
-const LV = { easy: { name: '1 suit', suits: 1, beam: [8, 16] }, medium: { name: '2 suits', suits: 2, beam: [12, 40] }, hard: { name: '4 suits', suits: 4, beam: [24, 100] } };
+/* any = shuffled at random, the way the classic game deals, so some deals can't be won. The others are played through by the solver first. */
+const LV = { any1: { name: '1 suit', suits: 1, any: true }, any2: { name: '2 suits', suits: 2, any: true }, any4: { name: '4 suits', suits: 4, any: true }, easy: { name: '1 suit', suits: 1, beam: [8, 16] }, medium: { name: '2 suits', suits: 2, beam: [12, 40] }, hard: { name: '4 suits', suits: 4, beam: [24, 100] } };
 // Cards are numbered suit * 13 + rank, and the second deck starts at 52. With fewer suits, some of them share one: spades, then hearts, clubs and diamonds.
 const rank = c => c % 13, suitOf = (p, c) => Math.floor(c % 52 / 13) % p.suits, top = a => a[a.length - 1], copy = s => JSON.parse(JSON.stringify(s));
 
@@ -56,14 +57,14 @@ function* think(p, s0, width) {
 /** Straight through, unless time runs out. */
 function solve(p, s, width, until) { for (const T = think(p, s, width); ;) { const q = T.next(); if (q.done) return q.value; if (until && Date.now() > until) return null; } }
 async function make(r, level, breathe) {
-  const V = LV[level], p = { deck: shuffle(r, range(104)), suits: V.suits };
+  const V = LV[level], p = { deck: shuffle(r, range(104)), suits: V.suits }; if (V.any) return p;
   for (const w of V.beam) { let way; for (const T = think(p, start(p), w); ;) { const q = T.next(); if (q.done) { way = q.value; break; } await breathe(); } if (way) return Object.assign(p, { path: way.map(m => m.join('.')).join(' ') }); } return null;
 }
 /* The way to win that's already known, so that one hint follows on from the last. */
 const known = new WeakMap(), exact = s => JSON.stringify([s.t, s.d, s.f.length, s.st.length]);
 function next(p, s) {
   let K = known.get(p); const learn = (q, way) => { q = copy(q); for (const m of way) { K.set(exact(q), m); apply(p, q, m); } };
-  if (!K) { known.set(p, K = new Map()); learn(start(p), p.path.split(' ').map(m => m.split('.').map(Number))); } const k = exact(s); if (K.has(k)) return K.get(k);
+  if (!K) { known.set(p, K = new Map()); if (p.path) learn(start(p), p.path.split(' ').map(m => m.split('.').map(Number))); } const k = exact(s); if (K.has(k)) return K.get(k);
   const end = Date.now() + 1200; let way = null; for (const w of [16, 60, 160]) if ((way = solve(p, s, w, end)) || Date.now() > end) break; if (way && way.length) learn(s, way); else K.set(k, null); return K.get(k);
 }
 /** When there's no sure way to win in sight: the move that tidies up the most, or the next cards. Every such move makes things better, so they never go around in circles. */
@@ -104,11 +105,14 @@ ZOG.add({
   goal: 'The classic with two decks and ten columns. Build whole suits from king down to ace to clear the table.',
   theme: { bg: FELT, rise: '#24804f', line: '#58a67c', text: '#f4fbf6', dim: '#c3e2d0', hot: '#ffd257', ink: '#17301f' },
   art: `<rect width="120" height="90" fill="${FELT}"/><g fill="none" stroke="#3d9468" stroke-width="1.6">${[16, 31, 47, 64, 82].map(r => `<path d="M${range(8).map(i => { const a = i * Math.PI / 4 + .2; return `${(60 + Math.cos(a) * r).toFixed(1)} ${(31 + Math.sin(a) * r).toFixed(1)}`; }).join('L')}z"/>`).join('')}<path d="${range(4).map(i => { const a = i * Math.PI / 4 + .2, x = Math.cos(a) * 99, y = Math.sin(a) * 99; return `M${(60 - x).toFixed(1)} ${(31 - y).toFixed(1)}L${(60 + x).toFixed(1)} ${(31 + y).toFixed(1)}`; }).join('')}"/></g>${[[-15, 22, 'K', 0], [0, 47, 'Q', 0], [15, 72, 'J', 0]].map(([t, x, l]) => `<g transform="rotate(${t} ${x + 13} 92)"><rect x="${x}" y="${t ? 53 : 50}" width="27" height="42" rx="3.500" fill="#fffefa" stroke="#8d9490"/><text x="${x + 3}" y="${t ? 65 : 62}" font-size="13" font-weight="700" fill="${BLACK}">${l}</text><path transform="translate(${x + 20.5} ${t ? 60.5 : 57.5}) scale(8.500)" d="${PIP[0]}" fill="${BLACK}"/><path transform="translate(${x + 13.5} ${t ? 80 : 77}) scale(17)" d="${PIP[0]}" fill="${BLACK}"/></g>`).join('')}<path d="M60 0V22" stroke="#fff" stroke-width="1"/><g transform="translate(60 31) scale(.7)"><path d="${SPIDER}" fill="none" stroke="${BLACK}" stroke-width="2.800" stroke-linecap="round"/><path d="${ZOG.oval(0, 4, 10, 12) + ZOG.oval(0, -9, 6.5, 6)}" fill="${BLACK}"/><path d="${ZOG.oval(-2.6, -10, 1.6) + ZOG.oval(2.6, -10, 1.6)}" fill="#fff"/></g>`,
-  rules: ['Stack cards downward on the columns: a 7 goes on any 8, whatever its suit.', 'Cards that run down in the <b>same suit</b> move together.', 'A whole suit from king down to ace leaves the table. Clear all eight to win.', 'Any card can go in an empty column.', 'Out of moves? Tap the deck in the bottom right to deal one more card onto every column. No column may be empty when you do.', 'Tap a card to send it to the best spot, or drag it. You start with 500 points: a move costs 1, and a finished suit gives 100.', 'Every deal can be won.'],
-  options: [{ key: 'four', label: 'A color of its own for every suit', def: false }, { key: 'time', label: 'Show the clock', def: true }],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: 'Every deal can be won' }])), make, start, won: (p, s) => s.f.length === 8,
+  rules: ['Stack cards downward on the columns: a 7 goes on any 8, whatever its suit.', 'Cards that run down in the <b>same suit</b> move together.', 'A whole suit from king down to ace leaves the table. Clear all eight to win.', 'Any card can go in an empty column.', 'Out of moves? Tap the deck in the bottom right to deal one more card onto every column. No column may be empty when you do.', 'Tap a card to send it to the best spot, or drag it. You start with 500 points: a move costs 1, and a finished suit gives 100.', 'The deals are shuffled at random, like the classic game, so now and then one can\'t be won. Tick <b>Only deals that can be won</b> in the settings to play deals that ZOG has already won once.'],
+  options: [{ key: 'sure', label: 'Only deals that can be won', def: false }, { key: 'four', label: 'A color of its own for every suit', def: false }, { key: 'time', label: 'Show the clock', def: true }],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.any ? 'Shuffled at random, like the classic game' : 'Every deal can be won' }])), make,
+  /** The Suits switch shows the random deals, or with Only deals that can be won ticked, the ones the solver has won. */
+  shows: (lv, opt) => !LV[lv].any === !!opt('sure'), start, won: (p, s) => s.f.length === 8,
   /** Spider used to live in Suitcase, so what was played there comes along. */
   adopt(R, db) {
+    if (db.opt['spider.sure'] === undefined && ['easy', 'medium', 'hard'].some(k => R.num[k] || R.games[k])) db.opt['spider.sure'] = true; // whoever already played the winnable deals keeps them
     const S = db.g.suitcase, to = { spider1: 'easy', spider2: 'medium', spider4: 'hard' }; if (!S) return;
     for (const [k, box] of Object.entries(S)) if (box && typeof box === 'object') for (const [old, lv] of Object.entries(to)) for (const end of ['', '#']) if (box[old + end] !== undefined) { const B = R[k] = R[k] || {}; if (B[lv + end] === undefined) B[lv + end] = box[old + end]; delete box[old + end]; }
     for (const q of db.last || []) if (q[0] === 'suitcase' && to[q[1]]) { q[1] = to[q[1]]; q[0] = 'spider'; }

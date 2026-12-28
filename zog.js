@@ -53,7 +53,9 @@ const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
    A level that's off isn't on the menu: it's there for the daily trials, and for boards that were half played when it was still listed. */
 const shown = g => Object.keys(g.levels).filter(lv => !g.levels[lv].off || live(g, lv));
 /** Which of its kinds is switched on. */
-const picked = g => { const lv = db.opt[g.id + '.pick'], L = Object.keys(g.levels).filter(k => !g.levels[k].off); return L.includes(lv) ? lv : L.find(k => live(g, k)) || L[0]; };
+/** The kinds a game's switch offers. shows(level, opt) lets a setting choose between two sets of them. */
+const pickable = g => Object.keys(g.levels).filter(k => !g.levels[k].off && (!g.shows || g.shows(k, q => opt(g, q))));
+const picked = g => { const lv = db.opt[g.id + '.pick'], L = pickable(g), same = lv && g.levels[lv] && L.find(k => g.levels[k].name === g.levels[lv].name); return L.includes(lv) ? lv : same || L.find(k => live(g, k)) || L[0]; };
 /** What a board is called: its level and number, or just its number. */
 const called = (g, lv, num) => g.pick && !g.levels[lv].off ? `${g.unit[0].toUpperCase() + g.unit.slice(1)}\u00a0${num}` : `${g.levels[lv].full}\u00a0${num}`;
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -448,11 +450,12 @@ function menu(g) {
   }
   if (g.main) $('levels').append(rest);
   if (g.pick) { // these have one Play button, and a small switch under it
-    const row = document.createElement('div'); row.className = 'choice'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', g.pick); const kinds = Object.keys(g.levels).filter(lv => !g.levels[lv].off); row.innerHTML = kinds.map(lv => `<button aria-pressed="${lv === first}">${g.levels[lv].name}</button>`).join('');
+    const row = document.createElement('div'); row.className = 'choice'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', g.pick); const kinds = pickable(g); row.innerHTML = kinds.map(lv => `<button aria-pressed="${lv === first}">${g.levels[lv].name}</button>`).join('');
     [...row.children].forEach((b, i) => { b.onclick = () => { db.opt[g.id + '.pick'] = kinds[i]; save(); const y = scrollY; menu(g); scrollTo(0, y); $('levels').querySelector('.choice').children[i].focus({ preventScroll: true }); }; }); $('levels').append(row);
   }
   const many = g.looks || (g.options || []).length > 2, set = many ? document.createElement('details') : $('opts');
-  if (many) { set.innerHTML = '<summary>Settings</summary>'; settings(g, set); } else settings(g, set);
+  const redo = g.shows && (() => { const y = scrollY; menu(g); const d = $('opts').querySelector('details'); if (d) d.open = true; scrollTo(0, y); }); // a setting that changes the switch
+  if (many) { set.innerHTML = '<summary>Settings</summary>'; settings(g, set, redo); } else settings(g, set, redo);
   if (g.rules) {
     const b = document.createElement('button');
     b.className = 'text'; b.textContent = 'How to play'; b.onclick = () => go({ id: g.id, help: 1 });
