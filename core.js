@@ -175,7 +175,7 @@ var ZOG = (function () {
   const brag = p => BRAGS[(p.num * 5 + 3) % 8];
   /** One tick of falling water, lava and gold on a grid with a solid rim. Whole numbers only, so it runs the same everywhere.
       0 air, 1 rock, 2 water, 3 lava, 4 gold, 5 ice, 6 earth, 8 and up are pins. Says whether anything happened. */
-  function flow(g, w, h, t) {
+  function flow(g, w, h, t, met) { // met(where, what) hears about everything that lava ran into
     let busy = false, lava = false;
     for (let y = h - 2; y > 0; y--) for (let q = 1, right = t + y & 1, row = y * w; q < w - 1; q++) {
       const x = right ? q : w - 1 - q, i = row + x, k = g[i]; if (k < 2 || k > 4) continue; const b = i + w; if (k === 3) lava = true;
@@ -186,7 +186,7 @@ var ZOG = (function () {
       if (best) { g[i + best * Math.min(far, 2)] = k; g[i] = 0; busy = true; }
     }
     if (lava) for (let i = w, near = [w, -1, 1, -w]; i < w * (h - 1); i++) if (g[i] === 3) for (let q = 0; q < 4; q++) { const j = i + near[q]; // lava boils away in water, melts ice and ruins gold
-      if (g[j] === 2 || g[j] === 5) { g[j] = 0; g[i] = 0; busy = true; break; } if (g[j] === 4) { g[j] = 0; busy = true; }
+      if (g[j] === 2 || g[j] === 5) { if (met) met(j, g[j]); g[j] = 0; g[i] = 0; busy = true; break; } if (g[j] === 4) { if (met) met(j, 4); g[j] = 0; busy = true; }
     }
     return busy;
   }
