@@ -656,6 +656,10 @@ $('board').addEventListener('touchstart', e => e.target.addEventListener('touchm
 /* Two quick taps make some browsers zoom in, and the board can't be pinched to get back out. So the second one is stopped here, again on the very piece being touched. Buttons keep their quick taps, and the style sheet stops them zooming. */
 let tapped = -1e4; const again = e => { const gap = e.timeStamp - tapped; if (gap > 0 && gap < 500 && e.cancelable && !e.target.closest('button,a,input,label,summary')) e.preventDefault(); tapped = e.timeStamp; };
 document.addEventListener('touchstart', e => e.target.addEventListener('touchend', again, { passive: false }), { passive: true });
+// Pulling the page down at its very top must not load it again in the middle of a game. The style sheet says so too, but not every phone listens.
+let pull = null;
+document.addEventListener('touchstart', e => { let n = e.target, top = scrollY <= 0; for (; top && n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) top = false; pull = top && e.touches.length === 1 && !e.target.closest('input,textarea,select') ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+document.addEventListener('touchmove', e => { if (!pull) return; const x = e.touches[0].clientX - pull[0], y = e.touches[0].clientY - pull[1]; if (y > 0 && y > Math.abs(x) && e.cancelable) e.preventDefault(); else if (y < -4 || Math.abs(x) > 12) pull = null; }, { passive: false });
 /* ---------- On a computer: keys and a mouse ---------- */
 const DIRS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }, LIKE = { a: 'ArrowLeft', d: 'ArrowRight', w: 'ArrowUp', s: 'ArrowDown' }, pressed = new Set();
 const steer = () => { if (G && !G.won && G.view.steer) { let x = 0, y = 0; for (const k of pressed) { x += DIRS[k][0]; y += DIRS[k][1]; } G.view.steer(x, y); } }, click = id => { const b = $(id); if (!b || !b.offsetParent || b.disabled) return false; b.click(); return true; };

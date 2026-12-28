@@ -1,7 +1,7 @@
 :root{--bg:#17151f;--rise:#25212f;--line:#3b3548;--text:#f1ede2;--dim:#aca4bd;--hot:#b4e04a;--ink:#17151f}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
-html{touch-action:manipulation}
+html{touch-action:manipulation;overscroll-behavior:none}
 body{background:var(--bg);color:var(--text);font:16px/1.45 Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
@@ -172,3 +172,4 @@ button:disabled{opacity:.4}
 @media (orientation:landscape) and (max-height:480px){.numpad{grid-template-columns:repeat(6,1fr);max-width:none}.numpad .key{min-height:42px;font-size:19px}.numpad .key[data-k="⏎"]{font-size:13px}}
 /* Letters under 16px in a text box make phones zoom in on it. */
 #keep .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:420px}#keep .pair button{min-height:52px;margin:0}#keep .pair .key{font-weight:700}#keep #code{overflow-wrap:anywhere}
+@media (max-width:350px){.six .key{font-size:15px}.six svg{width:22px;height:22px}}
