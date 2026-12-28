@@ -51,6 +51,7 @@ const stageOf = (g, lv) => { const n = numOf(g, lv), { last } = g.levels[lv]; re
 const lone = L => !!(L.solo || L.best && !L.stages && !L.counted);
 /* Every game has one Play button, for the level you were on, with a small switch under it for its levels. Whatever has a heading of its own (head) waits behind "More ways to play", or what the game calls it (ways).
    Two sorts are a little different. pick: the switch is all there is. main: Play always goes to that level, and all the others wait. list: a game that is a list of different things, so it stays one. off: not on the menu.
+   little: a small start for young players. It's first on the switch, but nobody begins there without picking it.
    A level that's off isn't on the menu: it's there for the daily trials, and for boards that were half played when it was still listed. */
 const shown = g => Object.keys(g.levels).filter(lv => !g.levels[lv].off || live(g, lv));
 /** The kinds a game's switch offers. shows(level, opt) lets a setting choose between two sets of them. */
@@ -59,7 +60,7 @@ const picked = g => { const lv = db.opt[g.id + '.pick'], L = pickable(g), same =
 /** The levels on the switch under Play: everything up to the next heading. */
 const upFront = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !g.levels[lv].daily), k = L.findIndex((lv, i) => i && g.levels[lv].head); return k < 0 ? L : L.slice(0, k); };
 /** The level Play goes to: the one you chose or played last, or else the one you've done the most of. */
-const lastOn = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !g.levels[lv].daily), lv = db.opt[g.id + '.pick'], old = (db.last || []).find(q => q[0] === g.id), N = rec(g).num; return L.includes(lv) ? lv : old && L.includes(old[1]) ? old[1] : L.find(k => live(g, k)) || L.reduce((a, b) => (N[b] || 1) > (N[a] || 1) ? b : a); };
+const lastOn = g => { const L = Object.keys(g.levels).filter(lv => !g.levels[lv].off && !g.levels[lv].daily), lv = db.opt[g.id + '.pick'], old = (db.last || []).find(q => q[0] === g.id), N = rec(g).num; return L.includes(lv) ? lv : old && L.includes(old[1]) ? old[1] : L.find(k => live(g, k)) || [...L.filter(k => !g.levels[k].little), ...L.filter(k => g.levels[k].little)].reduce((a, b) => (N[b] || 1) > (N[a] || 1) ? b : a); };
 /** What a board is called: its level and number, or just its number. */
 const called = (g, lv, num) => g.pick && !g.levels[lv].off ? `${g.unit[0].toUpperCase() + g.unit.slice(1)}\u00a0${num}` : `${g.levels[lv].full}\u00a0${num}`;
 const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -85,7 +86,7 @@ async function warm(g) { for (const lv of shown(g)) await board(g, lv); }
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, PURSE = 30, SPOTLESS = 10;
 const coins = () => db.coins >= 0 ? Math.floor(db.coins) : PURSE, told = () => coins().toLocaleString('en-US'), sack = () => `<span class="sack">${told()}${COIN}</span>`;
 /** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. */
-const pays = (g, lv) => { const n = g.levels[lv].name; return /duo$|^d\d$/.test(lv) ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) ? 1 : 2; };
+const pays = (g, lv) => { const n = g.levels[lv].name; return /duo$|^d\d$/.test(lv) ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
 /** Put coins in the purse, and say so. */
 const earn = n => { if (!n) return ''; db.coins = coins() + n; return ` <span class="sack paid" role="img" aria-label="${ZOG.many(n, 'coin')} earned">+${n}${COIN}</span>`; };
 /** What's written down about the hints on a board: [its number, how many, the last one, where that was]. It's kept apart from the half-played board, so starting over doesn't wipe it. */
@@ -191,10 +192,10 @@ async function brag(D, P) {
   if (!ok) { const t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch (e) { /* no way to copy */ } t.remove(); }
   $('bragged').textContent = ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.';
 }
-/** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
+/** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', miss(day) = whether it was played and missed, tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
 function monthly(box, M, back = 0) {
   const now = new Date(M.day * 864e5), first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1) / 864e5, next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back + 1, 1) / 864e5; let won = 0;
-  const cells = ZOG.range(next - first).map(k => { const d = first + k, m = M.mark(d); if (m) won++; const tag = M.play && !m && d <= M.day && d >= M.start ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${k + 1}${m}</${tag}>`; }).join('');
+  const cells = ZOG.range(next - first).map(k => { const d = first + k, m = M.mark(d), no = !m && !!M.miss && M.miss(d); if (m) won++; const tag = M.play && !m && !no && d <= M.day && d >= M.start ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : no ? ' miss' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${k + 1}${m}</${tag}>`; }).join('');
   box.innerHTML = `<div class="bar"><button class="text" aria-label="Month before" ${M.start < first ? '' : 'disabled'}>Earlier</button><h2>${DATE(first, { month: 'long', year: 'numeric' })}</h2><button class="text" aria-label="Month after" ${back ? '' : 'disabled'}>Later</button></div>
     <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<b>${d}</b>`).join('')}${'<i></i>'.repeat(new Date(first * 864e5).getUTCDay())}${cells}</div><p>${M.say(won, next - first)}</p>`;
   if (M.play) box.querySelector('.cal').onclick = e => { const b = e.target.closest('button'); if (b) M.play(+b.dataset.day); };
@@ -460,7 +461,7 @@ function hush(flip) { if (flip) { db.mute = !db.mute; save(); } ZOG.sounds(!db.m
 /* ---------- Your stats: everything that's been won, in one place ---------- */
 const spent = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 36e3 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 3600).toLocaleString('en-US')} h`;
 /** How many boards of a level have been finished. Endless ones don't count, since they only end when you lose. */
-const doneOf = (g, R, lv) => { const L = g.levels[lv]; return L.daily ? Object.keys(R.days || {}).length : lone(L) ? 0 : Math.max(0, (R.num[lv] || 1) - 1); };
+const doneOf = (g, R, lv) => { const L = g.levels[lv]; return L.daily ? Object.values(R.days || {}).filter(t => t > 0).length : lone(L) ? 0 : Math.max(0, (R.num[lv] || 1) - 1); };
 const record = (g, R, lv) => { const L = g.levels[lv], t = L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R); return t ? t.replace(/^best:? */, '').replace(/^./, c => c.toUpperCase()) : L.stages && starSum(g) ? starSum(g) + ' stars' : R.best[lv] !== undefined && !g.noTime ? time(R.best[lv]) : ''; };
 function statsPage() {
   const D = daily(), wins = Object.values(D.log).map(solved), n = streak(D), long = Math.max(D.best, n), GS = ZOG.games.filter(tried).map(g => { const R = rec(g), L = Object.keys(g.levels).map(lv => [lv, doneOf(g, R, lv), record(g, R, lv)]).filter(e => e[1] || e[2]); return { g, R, L, n: L.reduce((s, e) => s + e[1], 0) }; }).sort((a, b) => b.n - a.n || (b.R.t || 0) - (a.R.t || 0));
@@ -500,8 +501,8 @@ function menu(g) {
   const auto = !g.pick && !g.main && !g.list, front = auto ? upFront(g) : [], first = g.pick ? picked(g) : auto ? lastOn(g) : g.main, all = shown(g).filter(lv => !g.pick || lv === first || g.levels[lv].off); let rest = null;
   const later = () => { if (!rest) { rest = document.createElement('details'); rest.className = 'ways'; const L = all.filter(lv => lv !== first && !front.includes(lv) && live(g, lv)); rest.open = g.main ? !!L.length : !front.includes(first); rest.innerHTML = `<summary>${g.ways || 'More ways to play'}${L.length ? '<small>In progress</small>' : ''}</summary>`; } return rest; };
   const row = (lv, L, main) => {
-    const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num];
-    if (main) b.className = 'main'; b.innerHTML = `<b>${main ? 'Play' : L.name}</b><span>${L.daily ? L.info(num) : main && (g.main && L.stages || auto && (L.stages || !front.includes(lv))) ? `${L.full}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? main ? '' : 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
+    const b = document.createElement('button'), on = live(g, lv), num = numOf(g, lv), did = L.daily && R.days && R.days[num]; // below 0 for a day that was played and missed
+    if (main) b.className = 'main'; b.innerHTML = `<b>${main ? 'Play' : L.name}</b><span>${L.daily ? L.info(num) : main && (g.main && L.stages || auto && (L.stages || !front.includes(lv))) ? `${L.full}. ${L.info}` : L.info}${R.best[lv] !== undefined && !g.noTime && !L.stages ? ' · best ' + time(R.best[lv]) : ''}${L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R) ? ' · ' + L.best(R.peak, R) : ''}</span><span class="num${on ? ' live' : ''}">${did ? did < 0 ? 'Missed' : 'Solved ' + time(did) : L.last && num > L.last ? 'All done' : `${on ? 'Continue' : lone(L) ? main ? '' : 'Play' : L.daily ? '' : L.stages ? 'Stage' : g.unit ? g.unit[0].toUpperCase() + g.unit.slice(1) : 'Puzzle'} ${lone(L) ? '' : L.daily ? DATE(num, { month: 'short', day: 'numeric' }) : num}`}</span>`;
     if (L.stages && starSum(g)) b.firstChild.nextSibling.append(` · ${starSum(g)} stars`); if (won3(g, lv)) b.firstChild.nextSibling.append(` · ${won3(g, lv)} of ${(num - 1) * 3} stars`);
     b.disabled = !!did; b.onclick = () => go(L.stages ? { id: g.id, lv, map: 1 } : { id: g.id, lv }); return b;
   }, title = (t, box) => { const h = document.createElement('h3'); h.textContent = t; box.append(h); };
@@ -528,30 +529,30 @@ function menu(g) {
   if (!db.school) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Feedback'; b.onclick = () => go({ mail: 1, about: g.id }); $('opts').append(b); }
   if (Object.keys(g.levels).some(lv => won3(g, lv))) { const b = document.createElement('button'); b.className = 'text'; b.textContent = olds(g); b.onclick = () => go({ id: g.id, map: 1, past: 1 }); $('opts').append(b); }
   if (many) $('opts').append(set); $('opts').classList.toggle('tall', !!many);
-  if (g.stats) stats(g, R, $('more'));
+  if (g.stats || Object.values(g.levels).some(L => L.daily)) stats(g, R, $('more'));
   setTimeout(() => warm(g), 200);
 }
 /** How it's gone so far: a line for each level, and a calendar if there's a daily one. */
 function stats(g, R, box) {
-  const sum = R.sum || {}, days = Object.keys(R.days || {}).map(Number), day = today(), n = lv => g.levels[lv].daily ? days.length : numOf(g, lv) - 1, all = Object.keys(g.levels).filter(n);
-  if (all.length) { box.innerHTML = `<h2>Your record</h2><table><tr><th>Level</th><th>Solved</th><th>Best</th><th>Average</th></tr>${all.map(lv => `<tr><td>${g.levels[lv].name}</td><td>${n(lv)}</td><td>${R.best[lv] === undefined ? '' : time(R.best[lv])}</td><td>${sum[lv] ? time(Math.round(sum[lv][1] / sum[lv][0])) : ''}</td></tr>`).join('')}</table>`; }
+  const sum = R.sum || {}, days = Object.keys(R.days || {}).map(Number).filter(d => R.days[d] > 0), day = today(), n = lv => g.levels[lv].daily ? days.length : numOf(g, lv) - 1, all = Object.keys(g.levels).filter(n);
+  if (g.stats && all.length) { box.innerHTML = `<h2>Your record</h2><table><tr><th>Level</th><th>Solved</th><th>Best</th><th>Average</th></tr>${all.map(lv => `<tr><td>${g.levels[lv].name}</td><td>${n(lv)}</td><td>${R.best[lv] === undefined ? '' : time(R.best[lv])}</td><td>${sum[lv] ? time(Math.round(sum[lv][1] / sum[lv][0])) : ''}</td></tr>`).join('')}</table>`; }
   if (!Object.values(g.levels).some(L => L.daily)) return;
-  const month = document.createElement('div'); box.append(month); let run = 0; for (let d = R.days && R.days[day] ? day : day - 1; R.days && R.days[d]; d--) run++;
-  const lv = Object.keys(g.levels).find(k => g.levels[k].daily), did = d => R.days && R.days[d], half = d => R.games[lv + d];
-  monthly(month, { day, start: Math.min(day - 365, ...days), mark: d => did(d) ? `<svg viewBox="0 0 20 20"><path d="${STAR}" fill="currentColor"/></svg>` : '', tell: d => did(d) ? 'solved' : half(d) ? 'started' : 'not solved', play: d => go({ id: g.id, lv, n: d }),
-    say: (k, all) => k === all ? `Every single day solved! What a month.` : `${k ? `${k} of ${all} days solved this month.` : 'Tap a day to play its puzzle.'}${run > 1 ? ` You're on a run of ${run} days!` : ''}` });
+  const month = document.createElement('div'); box.append(month); let run = 0; for (let d = days.includes(day) ? day : day - 1; days.includes(d); d--) run++;
+  const lv = Object.keys(g.levels).find(k => g.levels[k].daily), did = d => days.includes(d), miss = d => !!R.days && R.days[d] < 0, half = d => R.games[lv + d];
+  monthly(month, { day, start: Math.min(day - 365, ...days), mark: d => did(d) ? `<svg viewBox="0 0 20 20"><path d="${STAR}" fill="currentColor"/></svg>` : '', tell: d => did(d) ? 'solved' : miss(d) ? 'missed' : half(d) ? 'started' : 'not solved', miss, play: d => go({ id: g.id, lv, n: d }),
+    say: (k, all) => k === all ? `Every single day solved! What a month.` : `${k ? `${k} of ${all} days solved this month.` : `Tap a day to play its ${g.unit || 'puzzle'}.`}${run > 1 ? ` You're on a run of ${run} days!` : ''}` });
 }
 
 /* ---------- Games with stages: a map of stars, plus whatever pages the game adds ---------- */
 const STAR = 'M10 1.500l2.6 5.6 6.1.7-4.5 4.2 1.2 6.1-5.4-3-5.4 3 1.2-6.1-4.5-4.2 6.1-.700z';
 const stars = (n, w) => `<i class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map(k => `<svg viewBox="0 0 20 20" width="${w}" height="${w}"><path class="${k <= n ? 'on' : ''}" d="${STAR}"/></svg>`).join('')}</i>`;
-const starSum = g => ZOG.starsOf(rec(g)), won3 = (g, lv) => { const T = (rec(g).got || {})[lv]; return T && g.rate ? Object.values(T).reduce((a, b) => a + b, 0) : 0; };
+const starSum = g => ZOG.starsOf(rec(g)), won3 = (g, lv) => { const T = (rec(g).got || {})[lv]; return T && g.rate && !g.levels[lv].daily ? Object.values(T).reduce((a, b) => a + b, 0) : 0; };
 const olds = g => `Earlier ${/(s|sh|ch|x)$/.test(g.unit || '') ? g.unit + 'es' : /y$/.test(g.unit || '') && !/[aeo]y$/.test(g.unit) ? g.unit.slice(0, -1) + 'ies' : (g.unit || 'puzzle') + 's'}`;
 /** The boards you've already finished, with the stars you got, to play again for the rest. */
 function past(g) {
   const R = rec(g), box = $('stages'), last = (db.last || []).find(q => q[0] === g.id); $('mapname').textContent = olds(g); $('wallet').innerHTML = $('tabs').innerHTML = ''; box.innerHTML = '<p>Tap one to play it again for more stars.</p>';
   for (const [lv, L] of Object.entries(g.levels)) {
-    const T = (R.got || {})[lv], n = numOf(g, lv) - 1; if (!T || n < 1) continue; const d = document.createElement('details'), row = document.createElement('div'); d.open = last && last[1] === lv; row.className = 'land';
+    const T = (R.got || {})[lv], n = numOf(g, lv) - 1; if (!T || n < 1 || L.daily) continue; const d = document.createElement('details'), row = document.createElement('div'); d.open = last && last[1] === lv; row.className = 'land';
     d.innerHTML = `<summary>${L.full} <small>${won3(g, lv)} of ${n * 3} stars</small></summary>`; for (let k = n; k > 0; k--) { const b = document.createElement('button'); b.innerHTML = `<b>${k}</b>${stars(T[k] || 0, 14)}`; b.setAttribute('aria-label', `${L.full} ${k}, ${T[k] || 0} of 3 stars`); b.onclick = () => go({ id: g.id, lv, n: k }); row.append(b); } d.append(row); box.append(d);
   } if (box.children[1] && !box.querySelector('[open]')) box.children[1].open = true;
 }
@@ -705,12 +706,12 @@ function finish(good) {
   ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const pay = good && fresh1 && !hints ? earn(pays(g, lv)) : '', no = [fresh1 && 'coins', !g.noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs;
   if ((good || !g.arcade && !g.retry) && !g.levels[lv].daily) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
-  if (good && g.levels[lv].daily) (R.days = R.days || {})[G.p.num] = Math.max(1, G.secs);
+  if (g.levels[lv].daily) { const D = R.days = R.days || {}, was = D[num]; D[num] = good ? Math.min(was > 0 ? was : Infinity, Math.max(1, G.secs)) : was || -1; if (was < 0) D[num] = was; }
   if (good && g.stats) { const q = (R.sum = R.sum || {})[lv] = (R.sum || {})[lv] || [0, 0]; q[0]++; q[1] += G.secs; }
   if (mark) { const S = R.got = R.got || {}, T = S[lv] = S[lv] || {}; T[num] = Math.max(T[num] || 0, mark[0]); }
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`;
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime ? '' : `${g.arcade ? 'Won' : 'Solved'} in ${time(G.secs)}. ${best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + (g.unit || 'puzzle')}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`;
   $('next').onclick = () => { if (g.levels[lv].daily) return history.back(); const to = again ? num : num + 1; if (to < numOf(g, lv)) return onto(g, lv, to); history.replaceState({ id: g.id, lv }, ''); nav++; play(g, lv); }; redo(g, lv, num);
   warm(g);
 }
@@ -799,20 +800,23 @@ const onKeys = g => { const L = [g.arcade ? '' : '<b>H</b> gives a hint', g.arca
 /** Games hear about a key first: steer(x, y) for arrows that are held down, key(name) for the rest. W A S D count as arrows unless the game wants those letters itself. */
 const typed = k => { const v = G.view; if (v.steer && DIRS[k]) { pressed.add(k); steer(); return true; } return !!v.key && v.key(k) || cursorKey(k); };
 /* Grid games without keys of their own get a square picked with the arrow keys. view.cursor() says where the grid sits, in board units: cols, rows, its corner x and y,
-   the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it. */
-let K = null;
+   the step from one square to the next (cw, ch, 1 if not given) and the size of a square (gw, gh, the step if not given). Enter or Space taps the square, and X holds it.
+   A grid whose rows aren't all alike also has row(j), which gives the cols and x of row j. */
+let K = null; const lane = (c, j) => c.row ? { ...c, ...c.row(j) } : c, side = (c, i) => (c.x || 0) + i * (c.cw || 1);
+/** One row up or down. In a row that starts somewhere else, that's the square nearest to the one you came from. */
+function climb(c, d) { K.j = Math.min(K.j, c.rows - 1); const a = lane(c, K.j), at = side(a, Math.min(K.i, a.cols - 1)); K.j = (K.j + d + c.rows) % c.rows; const b = lane(c, K.j); K.i = Math.max(0, Math.min(b.cols - 1, Math.round((at - (b.x || 0)) / (b.cw || 1) - .01))); }
 function cursorKey(k) {
   const v = G.view, c = v.cursor && v.cursor(), d = DIRS[k]; if (!c || !c.cols || !c.rows) return false;
-  if (d) { if (!K || K.G !== G) K = { G, i: 0, j: 0 }; else { K.i = (Math.min(K.i, c.cols - 1) + d[0] + c.cols) % c.cols; K.j = (Math.min(K.j, c.rows - 1) + d[1] + c.rows) % c.rows; } }
+  if (d) { if (!K || K.G !== G) K = { G, i: 0, j: 0 }; else if (d[1]) climb(c, d[1]); else { const n = lane(c, K.j = Math.min(K.j, c.rows - 1)).cols; K.i = (Math.min(K.i, n - 1) + d[0] + n) % n; } }
   else if (!K || K.G !== G || !(k === 'Enter' || k === ' ' || /^x$/i.test(k) && v.hold)) return false;
-  else { K.i = Math.min(K.i, c.cols - 1); K.j = Math.min(K.j, c.rows - 1); const cw = c.cw || 1, ch = c.ch || 1, x = (c.x || 0) + K.i * cw + (c.gw || cw) / 2, y = (c.y || 0) + K.j * ch + (c.gh || ch) / 2; if (/^x$/i.test(k)) v.hold(x, y); else if (v.tap) v.tap(x, y); }
+  else { K.j = Math.min(K.j, c.rows - 1); const q = lane(c, K.j), cw = c.cw || 1, ch = c.ch || 1, x = side(q, K.i = Math.min(K.i, q.cols - 1)) + (c.gw || cw) / 2, y = (c.y || 0) + K.j * ch + (c.gh || ch) / 2; if (/^x$/i.test(k)) v.hold(x, y); else if (v.tap) v.tap(x, y); }
   aim(); return true;
 }
 /** Draws the square that the arrow keys picked, over the board. */
 function aim() {
   const box = $('kcur'), c = K && G && K.G === G && !G.won && G.view.cursor && G.view.cursor(); if (!c || !c.cols || !c.rows) { box.hidden = true; return; }
-  const b = G.el, sx = b.offsetWidth / G.view.w, sy = b.offsetHeight / G.view.h, cw = c.cw || 1, ch = c.ch || 1, i = Math.min(K.i, c.cols - 1), j = Math.min(K.j, c.rows - 1);
-  Object.assign(box.style, { left: b.offsetLeft + ((c.x || 0) + i * cw) * sx + 'px', top: b.offsetTop + ((c.y || 0) + j * ch) * sy + 'px', width: (c.gw || cw) * sx + 'px', height: (c.gh || ch) * sy + 'px' }); box.hidden = false;
+  const b = G.el, sx = b.offsetWidth / G.view.w, sy = b.offsetHeight / G.view.h, cw = c.cw || 1, ch = c.ch || 1, j = Math.min(K.j, c.rows - 1), q = lane(c, j), i = Math.min(K.i, q.cols - 1);
+  Object.assign(box.style, { left: b.offsetLeft + side(q, i) * sx + 'px', top: b.offsetTop + ((c.y || 0) + j * ch) * sy + 'px', width: (c.gw || cw) * sx + 'px', height: (c.gh || ch) * sy + 'px' }); box.hidden = false;
 }
 const typing = () => /^(input|textarea|select)$/i.test((document.activeElement || {}).tagName || '');
 const freeKey = k => { // keys that work in every game
