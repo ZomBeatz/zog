@@ -16,6 +16,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Tenants:** ten-ants check out in pairs that match or make ten, as long as nobody stands between them
 - **Sumflower:** a crossword of sums, where every row and column has to add up to the number on its sunflower
 - **Biggerbite:** fill the grid so that every gator opens wide for the bigger number
+- **Foldilocks:** cut a sheet of card into shapes that each fold up into a box, with a bear in every one and no scraps left over
 - **Timestable:** how many times tables can you get right in a row? Every right answer takes your horse over a fence. Pick your own tables to practice, or see how many you can do in a minute
 - **Tumbledye:** roll a wooden block until all six sides are dyed
 - **Marshwalk:** join the huts with boardwalks

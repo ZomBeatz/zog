@@ -125,6 +125,7 @@ const EARS = {
   sumflower: { touch: 'key' },
   kittenbox: { up: [[s => s.b.length, 'place']], down: [[s => s.b.length, 'swish']] },
   tenants: { down: [[s => s.g.length ? s.g.filter(Boolean).length : 0, 'hop']], up: [[s => s.c, 'step']] },
+  foldilocks: { up: [[s => s.b.filter(L => L.length > 5).length, 'merge'], [s => s.b.reduce((n, L) => n + L.length, 0), 'snip']], down: [[s => s.b.reduce((n, L) => n + L.length, 0), 'step']] },
   numbskull: { touch: 'key' }, tallymark: { touch: 'key' }, vaultword: { touch: 'key' }, alphabroth: { touch: 'drip' }, skyspell: { touch: 'chime' }, foglight: { touch: 'key' }, marshwalk: { touch: 'place' }, rootwork: { touch: 'place' }, molehush: { touch: ['dig', .65] }, stitchery: { touch: 'thread' }, tumbledye: { touch: 'place' },
   tombstack: { touch: 'card' }, suitcase: { touch: 'card' }, spider: { touch: 'card', up: [[s => s.f.length, 'chime']], down: [[s => s.st.length, 'swish']] }, wordkin: { touch: 'card' }, cardigan: { touch: 'card', up: [[s => s.n, 'chime']] }, shellmates: { touch: ['clack', .5] }, benchfeud: { touch: 'knock' }, slimeslide: { touch: 'bubble' }, toadstool: { touch: 'hop' }, screwloose: { touch: 'screw' }, wafflock: { touch: 'place', up: [[s => s.eaten, 'crunch']] },
   tugpin: { touch: 'pin' }, knightsum: { touch: 'sword' }, honkout: { touch: 'whoosh' }, breadroll: { touch: 'place' }, tailspin: { touch: 'squeak', up: [[s => s.b, 'bonk']] }, fixflop: { up: [[s => s.d.length, 'chime'], [s => s.x.length, 'clang']], touch: 'tap' }, bubblyak: { touch: 'shot', up: [[s => s.score, 'pop']] },
