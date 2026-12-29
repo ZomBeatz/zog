@@ -1,6 +1,6 @@
 # ZOG: Zom's Offline Games
 
-Endless puzzles and games, made on your device, with three daily trials to win a crown. Finishing without hints earns coins, and coins buy hints when you're stuck. There's nothing to pay for, ever. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
+Endless puzzles and games, made on your device, with three daily trials to win a crown. Your result of the day can be copied as a little drawing of squares, to paste in a message. Finishing without hints earns coins, and coins buy hints when you're stuck. There's nothing to pay for, ever. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
 
 **[Play the demo](https://zombeatz.github.io/zog/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
 
@@ -75,7 +75,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Knightsum:** climb the number towers in the right order until you can beat the dragon
 - **Quackrush:** lead a crowd of ducklings through the ×2 gates and past the geese
 - **Dampduke:** match tiles to drain the room before the water reaches the duke
-- **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time
+- **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time. Or make a rescue of your own and send it to a friend as a link
 - **Finmunch:** eat fish with smaller numbers until you can swallow the shark, or keep going in an endless reef
 - **Honkout:** roll the parked cars aside to get the ice cream van out
 - **Digsplash:** dig through the sand so the water reaches a stranded fish

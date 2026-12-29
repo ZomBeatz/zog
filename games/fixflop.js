@@ -136,15 +136,79 @@ const PLACES = {
 }, SPOTS = Object.keys(PLACES), at = p => PLACES[p.at || 'cottage'], of = (p, tool) => at(p).plan.find(j => at(p).jobs[j].tool === tool);
 const LV = { easy: { n: 5, duds: 3, links: .22 }, medium: { n: 7, duds: 3, links: .5 }, hard: { n: 9, duds: 5, links: .7 }, expert: { n: 10, duds: 5, links: .8 }, master: { n: 99, duds: 6, links: 0, lives: 2 } }, LIVES = 3, lives = p => p.lives || LIVES;
 /** The job that has to come before this one, if any. */
-const early = (p, s, j) => Object.keys(at(p).jobs[j].first).find(k => p.jobs.includes(k) && !s.d.includes(k));
+const early = (p, s, j) => Object.keys(at(p).jobs[j].first).find(k => p.jobs.includes(k) && !s.d.includes(k)) || (p.after && p.after[j] && !s.d.includes(p.after[j][0]) ? p.after[j][0] : undefined);
+/** What goes wrong when job j is done before job k. A rescue somebody made can have rules of its own. */
+const oops = (p, j, k) => at(p).jobs[j].first[k] || (p.after && p.after[j] && p.after[j][0] === k ? p.after[j][1] || `Not yet! The ${at(p).jobs[k].tool.toLowerCase()} has to come first.` : '');
 const start = () => ({ d: [], x: [], bad: 0, m: '' }), won = (p, s) => s.d.length === p.jobs.length;
-function use(p, s, tool) { const { jobs, duds } = at(p), j = of(p, tool); if (!j) { s.x.push(tool); s.bad++; s.m = duds[tool]; return false; } const k = early(p, s, j); if (k) { s.bad++; s.m = jobs[j].first[k]; return false; } s.d.push(j); s.m = jobs[j].yes; return true; }
+function use(p, s, tool) { const { jobs, duds } = at(p), j = of(p, tool); if (!j) { s.x.push(tool); s.bad++; s.m = duds[tool]; return false; } const k = early(p, s, j); if (k) { s.bad++; s.m = oops(p, j, k); return false; } s.d.push(j); s.m = jobs[j].yes; return true; }
 function make(r, level, breathe, num) {
+  if (level === 'own') { const L = ZOG.rescue() || draft(r), { jobs } = PLACES[L.at]; return { at: L.at, jobs: L.jobs, tools: shuffle(r, [...L.jobs.map(j => jobs[j].tool), ...L.duds]), after: L.after, name: L.n, say: L.say, own: 1 }; }
   const L = LV[level], few = num >= 1e6 && num < 1020850 ? SPOTS.slice(0, 4) : SPOTS, spot = num ? few[(num - 1) % few.length] : SPOTS[int(r, SPOTS.length)], // the daily trials until February 2027 stay what they were
     { jobs: J, duds, gate, plan, must } = PLACES[spot], count = L => L.reduce((t, j) => t + Object.keys(J[j].first).filter(k => k !== gate && L.includes(k)).length, 0);
   const jobs = shuffle(r, plan.slice()).slice(0, L.n); // the gate doesn't count, or the hard ones would all have it
   if (count(jobs) < Math.floor(count(plan) * L.links) || Object.keys(must).some(j => !jobs.includes(j) && must[j].some(k => jobs.includes(k)))) return null;
   return { at: spot, jobs, tools: shuffle(r, [...jobs.map(j => J[j].tool), ...shuffle(r, Object.keys(duds)).slice(0, L.duds)]), ...(L.lives ? { lives: L.lives } : {}) };
+}
+
+/* ---------- A rescue of your own ---------- */
+/* { n: its name, at: the place, jobs: what's wrong, in an order that works, duds: the tools that don't help, after: { job: [the one it has to wait for, what goes wrong otherwise] }, say: a word to whoever plays it, got: 1 when somebody sent it } */
+const TITLES = { cottage: 'Cottage', boat: 'Boat', camp: 'Camp', party: 'Party', moon: 'Moon', farm: 'Farm', pizza: 'Pizza place', castle: 'Castle' }, FEWEST = 4, MOSTDUDS = 6;
+const needs = (spot, j, L) => Object.keys(PLACES[spot].jobs[j].first).filter(k => L.includes(k));
+/** These jobs in an order that works: common sense first, then the maker's own rules, then the way they stood. A rule that can't hold is dropped. */
+function sorted(spot, L, after) {
+  const A = { ...after }; for (const j of Object.keys(A)) if (!L.includes(j) || !L.includes(A[j][0]) || A[j][0] === j || needs(spot, j, L).includes(A[j][0])) delete A[j];
+  for (;;) {
+    const left = L.slice(), jobs = []; let i; while ((i = left.findIndex(j => !needs(spot, j, left).length && !(A[j] && left.includes(A[j][0])))) >= 0) jobs.push(...left.splice(i, 1));
+    if (!left.length) return { jobs, after: A }; delete A[left.find(j => A[j])];
+  }
+}
+/** Some things can't be fine while others are wrong: no fire burns in a flood. So those come along. */
+function along(spot, L) { const { must } = PLACES[spot], out = L.slice(); for (let i = 0; i < out.length; i++) for (const j of Object.keys(must)) if (must[j].includes(out[i]) && !out.includes(j)) out.push(j); return out; }
+/** Something to begin with, so that there's never an empty page. */
+function draft(r, spot = SPOTS[int(r, SPOTS.length)]) { const { plan, duds } = PLACES[spot], L = along(spot, shuffle(r, plan.slice()).slice(0, 4)); return { n: '', at: spot, ...sorted(spot, plan.filter(j => L.includes(j)), {}), duds: shuffle(r, Object.keys(duds)).slice(0, 3), say: '' }; }
+/** What a link brings, checked as if somebody had made it here. */
+function tidy([n, spot, jobs, duds, after, say]) {
+  const P = Object.hasOwn(PLACES, spot) && PLACES[spot]; if (!P) return null; const known = [...new Set(jobs)].filter(j => P.plan.includes(j)); if (known.length < FEWEST) return null; const rules = {}; for (const [j, k, t] of after || []) if (P.plan.includes(j) && P.plan.includes(k)) rules[j] = [k, ZOG.clean(t, 90)];
+  return { n: ZOG.clean(n, 40), at: spot, ...sorted(spot, along(spot, known), rules), duds: [...new Set(duds)].filter(t => Object.hasOwn(P.duds, t)).slice(0, MOSTDUDS), say: ZOG.clean(say, 120), got: 1 };
+}
+const packed = L => [L.n, L.at, L.jobs, L.duds, Object.entries(L.after).map(([j, [k, t]]) => [j, k, t]), L.say];
+/** The page where you make one. R.mine holds them all, the one you're at first. */
+function maker(box, R, { save, play, link, take }) {
+  if (!R.mine || !R.mine.length) R.mine = [draft(ZOG.rng(Date.now() % 1e9))]; const held = {}, icon = t => `<svg viewBox="-.62 -.62 1.24 1.24" aria-hidden="true">${ICON[t]}</svg>`, scene = (spot, on) => `<svg viewBox="0 -.45 10 7.45" aria-hidden="true">${SCENES[spot](on, on)}</svg>`, low = t => t.toLowerCase(); let said = '';
+  const show = () => {
+    const L = R.mine[0], P = PLACES[L.at], J = P.jobs, focus = document.activeElement && document.activeElement.dataset.k, others = R.mine.slice(1), name = q => q.n || `${TITLES[q.at]}, ${q.jobs.length} problems`;
+    box.innerHTML = `<div class="fixpic">${scene(L.at, j => L.jobs.includes(j))}</div>${L.got ? `<h1>${name(L)}</h1><p>Somebody made this one for you.${L.say ? ` They say: “${L.say}”` : ''}</p>` : `<label class="wide">What it's called<input type="text" data-k="n" maxlength="40" placeholder="Grandpa's boat" value="${L.n}" autocomplete="off"></label>`}
+      <div class="fixgo"><button class="go" data-k="play">Play it</button><button class="key" data-k="link">Copy the link</button></div><p id="fixsaid" role="status">${said}</p>${L.got ? '' : `
+      <h2>Where is it?</h2><div class="fixspots">${SPOTS.map(k => `<button data-k="at.${k}" aria-pressed="${k === L.at}">${scene(k, () => false)}<span>${TITLES[k]}</span></button>`).join('')}</div>
+      <h2>What's wrong? <small>${L.jobs.length} of ${P.plan.length}</small></h2><div class="fixjobs">${P.plan.map(j => `<button data-k="job.${j}" aria-pressed="${L.jobs.includes(j)}">${icon(J[j].tool)}<span>${J[j].wrong}</span></button>`).join('')}</div>
+      <h2>The right order</h2><p>Common sense already counts. You can move the rest, and make one job wait for another.</p><ol class="fixorder">${L.jobs.map((j, i) => {
+        const up = L.jobs[i - 1], mine = L.after[j], N = needs(L.at, j, L.jobs), can = (a, b) => a && b && !needs(L.at, b, [a]).length && !(L.after[b] && L.after[b][0] === a);
+        return `<li>${icon(J[j].tool)}<span><b>${J[j].tool}</b>${N.length ? `<small>after the ${N.map(k => low(J[k].tool)).join(', ')}</small>` : ''}${mine ? `<label>waits for the ${low(J[mine[0]].tool)}<input type="text" data-k="why.${j}" maxlength="90" placeholder="What goes wrong if it doesn't?" value="${mine[1]}" autocomplete="off"></label><button class="soft" data-k="free.${j}">No need to wait</button>` : up && !N.includes(up) ? `<button class="soft" data-k="wait.${j}">Make it wait for the ${low(J[up].tool)}</button>` : ''}</span><button class="move" data-k="up.${j}" aria-label="Move the ${low(J[j].tool)} up" ${can(up, j) ? '' : 'disabled'}>▲</button><button class="move" data-k="down.${j}" aria-label="Move the ${low(J[j].tool)} down" ${can(j, L.jobs[i + 1]) ? '' : 'disabled'}>▼</button></li>`;
+      }).join('')}</ol>
+      <h2>Tools that don't help <small>${L.duds.length} of ${MOSTDUDS}</small></h2><div class="fixtools">${Object.keys(P.duds).map(t => `<button data-k="dud.${t}" aria-pressed="${L.duds.includes(t)}">${icon(t)}<span>${t}</span></button>`).join('')}</div>
+      <label class="wide">A word to whoever plays it<input type="text" data-k="say" maxlength="120" placeholder="The captain always eats first!" value="${L.say}" autocomplete="off"></label>`}
+      ${others.length ? `<h2>Your other ones</h2><div class="fixmore">${others.map((q, i) => `<button class="text" data-k="old.${i + 1}">${name(q)}</button>`).join('')}</div>` : ''}
+      <div class="fixmore"><button class="text" data-k="new">${L.got ? 'Make one yourself' : 'Start a new one'}</button></div><label class="wide">Got a link from somebody?<input type="text" data-k="paste" placeholder="Paste it here" autocomplete="off"></label>`;
+    const to = focus && box.querySelector(`[data-k="${CSS.escape(focus)}"]`); if (to) to.focus({ preventScroll: true });
+  };
+  const tell = t => { said = t; const n = box.querySelector('#fixsaid'); if (n) n.textContent = t; };
+  box.oninput = async e => {
+    const L = R.mine[0], [k, j] = (e.target.dataset.k || '').split('.'), v = e.target.value; if (k === 'paste') { if (/#\w+[01]\./.test(v) && !await take(v)) tell('That link is broken. Ask for a new one.'); return; }
+    const t = ZOG.clean(v, +e.target.maxLength); tell(v.trim() && !t ? 'Those words stay out of ZOG. Try some others.' : ''); if (k === 'n') L.n = t; if (k === 'say') L.say = t; if (k === 'why' && L.after[j]) L.after[j][1] = t; save();
+  };
+  box.onclick = async e => {
+    const b = e.target.closest('button'); if (!b || !b.dataset.k) return; const L = R.mine[0], P = PLACES[L.at], J = P.jobs, [k, j] = b.dataset.k.split('.'), i = L.jobs.indexOf(j), put = q => Object.assign(L, sorted(L.at, q, L.after)); said = '';
+    if (k === 'play') return play(); if (k === 'link') { const t = await link(L); return tell(t); }
+    if (k === 'at' && j !== L.at) { held[L.at] = { jobs: L.jobs, after: L.after, duds: L.duds }; const { jobs, after, duds } = held[j] || draft(ZOG.rng(Date.now() % 1e9), j); Object.assign(L, { at: j, jobs, after, duds }); }
+    if (k === 'job' && i < 0) { const all = along(L.at, [...L.jobs, j]), more = all.slice(L.jobs.length + 1); put(all); if (more.length) said = `That comes with: ${more.map(q => J[q].wrong).join(' ')}`; }
+    if (k === 'job' && i >= 0) { const hold = (P.must[j] || []).find(q => L.jobs.includes(q)); if (hold) said = `That one goes with another problem: ${J[hold].wrong}`; else if (L.jobs.length <= FEWEST) said = `A rescue needs at least ${FEWEST} problems.`; else put(L.jobs.filter(q => q !== j)); }
+    if (k === 'up' || k === 'down') { const q = L.jobs.slice(), to = i + (k === 'up' ? -1 : 1);[q[i], q[to]] = [q[to], q[i]]; put(q); }
+    if (k === 'wait') { L.after[j] = [L.jobs[i - 1], '']; put(L.jobs); } if (k === 'free') { delete L.after[j]; put(L.jobs); }
+    if (k === 'dud') { if (L.duds.includes(j)) L.duds = L.duds.filter(t => t !== j); else if (L.duds.length < MOSTDUDS) L.duds = [...L.duds, j]; else said = `${MOSTDUDS} is plenty. Take one away first.`; }
+    if (k === 'old') R.mine.unshift(...R.mine.splice(+j, 1)); if (k === 'new') R.mine = [draft(ZOG.rng(Date.now() % 1e9)), ...R.mine].slice(0, 12);
+    save(); show(); if (k === 'old' || k === 'new') scrollTo(0, 0); if (k === 'wait') { const q = box.querySelector(`[data-k="why.${j}"]`); if (q) q.focus({ preventScroll: true }); } if (said) ZOG.noise('tap');
+  };
+  show();
 }
 
 /* ---------- Looks ---------- */
@@ -392,20 +456,21 @@ function names(L, room) { pen = pen || document.createElement('canvas').getConte
 /** Every step of a rescue, in the order you did them, and why each one had to wait or couldn't. */
 function steps(p, s) {
   const { jobs } = at(p), said = L => { const T = L.map(j => jobs[j].tool.toLowerCase()); return T.length > 3 ? `${T.slice(0, 2).join(', ')} and ${T.length - 2} more` : T.length > 1 ? `${T.slice(0, -1).join(', ')} and ${T[T.length - 1]}` : T[0]; };
-  return `<details><summary>Your steps, and why</summary><ol>${s.d.map(j => { const wait = p.jobs.filter(k => jobs[k].first[j]), need = p.jobs.filter(k => jobs[j].first[k]); return `<li><b>${jobs[j].tool}</b> ${wait.length ? `before ${said(wait)}. Otherwise: “${jobs[wait[0]].first[j]}”` : need.length ? `after ${said(need)}. Nothing else had to wait for it.` : 'at any time. It gets in nobody\'s way.'}</li>`; }).join('')}</ol></details>`;
+  return `<details><summary>Your steps, and why</summary><ol>${s.d.map(j => { const wait = p.jobs.filter(k => oops(p, k, j)), need = p.jobs.filter(k => oops(p, j, k)); return `<li><b>${jobs[j].tool}</b> ${wait.length ? `before ${said(wait)}. Otherwise: “${oops(p, wait[0], j)}”` : need.length ? `after ${said(need)}. Nothing else had to wait for it.` : 'at any time. It gets in nobody\'s way.'}</li>`; }).join('')}</ol></details>`;
 }
 ZOG.add({
   id: 'fixflop', name: 'Fixflop', kind: 'Which tool?', noUndo: true, retry: true, unit: 'rescue',
   goal: "A freezing cottage, a leaky boat, a rocket stuck on the moon, a castle with a sneezing dragon: eight places where everything has gone wrong. The ad always picks the wrong tool. Can you fix everything in an order that makes sense?",
   theme: { bg: '#24395f', rise: '#34507f', line: '#5674ab', text: '#f2f7ff', dim: '#bccdea', hot: '#ffb52e', ink: '#1a2745' },
   art: `<g transform="translate(-14 -2) scale(14.8)">${room(j => ['window', 'fire', 'cold', 'soup'].includes(j))}</g>`,
-  rules: ['Tap a tool to use it. Each real problem has one tool that fixes it.', 'The order matters, and common sense gets you there. If it\'s dark, light comes first, because nobody can work indoors in the dark. A bear in the camp comes first too.', 'Mopping is no use while the pipe still leaks, and a match won\'t stay lit in the wind.', 'When two things don\'t get in each other\'s way, either one can go first.', 'Some of the tools are no help at all.', 'Three wrong picks and it\'s over, just like in the ad. On Master it only takes two. The difference is that you can try again.', 'Look closely at the picture. Everything that\'s wrong is in it.', 'There are eight places to rescue, and they take turns.'],
-  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.lives ? 'Everything is wrong, and only one wrong pick' : `${v.n} problems, ${v.n + v.duds} tools` }])),
-  make, start, won, rate: (p, s) => [Math.max(1, 3 - s.bad), 'Not one wrong pick gets you all three stars.'],
+  rules: ['Tap a tool to use it. Each real problem has one tool that fixes it.', 'The order matters, and common sense gets you there. If it\'s dark, light comes first, because nobody can work indoors in the dark. A bear in the camp comes first too.', 'Mopping is no use while the pipe still leaks, and a match won\'t stay lit in the wind.', 'When two things don\'t get in each other\'s way, either one can go first.', 'Some of the tools are no help at all.', 'Three wrong picks and it\'s over, just like in the ad. On Master it only takes two. The difference is that you can try again.', 'Look closely at the picture. Everything that\'s wrong is in it.', 'There are eight places to rescue, and they take turns.', 'In <b>your own rescue</b> you pick the place, what\'s wrong, the right order and the useless tools. Then you send it to somebody as a link.'],
+  levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: v.lives ? 'Everything is wrong, and only one wrong pick' : `${v.n} problems, ${v.n + v.duds} tools` }]).concat([['own', { name: 'Your own rescue', own: 'fix', unpaid: true, unit: 'round', called: (n, p) => p.name || 'Your rescue', info: () => { const L = ZOG.rescue(); return L ? `${L.n || TITLES[L.at]}${L.got ? ', from somebody else' : ''}` : 'Pick what goes wrong and in which order to fix it, and send it to a friend'; } }]])),
+  make, start, won, rate: (p, s) => !p.own && [Math.max(1, 3 - s.bad), 'Not one wrong pick gets you all three stars.'],
+  own: (lv, q, R) => { const L = lv === 'own' && (R.mine || [])[0]; return L ? JSON.stringify(packed(L)) : ''; }, maker, tidy, packed, after: (R, { p, good }) => p.own && good ? { text: (R.mine || [{}])[0].got ? 'Make one yourself' : 'Change it', act: () => ZOG.making('fixflop') } : null,
   extra: (p, s) => (s.bad ? `${ZOG.many(s.bad, 'wrong pick')}. ` : 'Not one wrong pick! ') + brag(p),
   lost: (p, s) => s.bad >= lives(p) && !won(p, s) && `${s.m} That's ${lives(p) === 2 ? 'two' : 'three'} wrong picks, which is exactly how the ad ends.`,
-  status: (p, s) => s.m ? `${s.m}${won(p, s) ? '' : ` ${p.jobs.length - s.d.length} to go.`}` : `${p.jobs.length} things are wrong here. What would you fix first?`,
-  hint(p, s) { const { jobs, plan } = at(p), j = plan.find(j => p.jobs.includes(j) && !s.d.includes(j) && !early(p, s, j)), next = p.jobs.filter(k => !s.d.includes(k) && jobs[k].first[j]).length; return { tool: jobs[j].tool, label: 'Use it', text: `${jobs[j].wrong} Nothing gets in the way of fixing that now${next ? `, and ${next === 1 ? 'another job has' : `${next} other jobs have`} to wait for it` : ''}. Use the ${jobs[j].tool.toLowerCase()}.`, act: s => { use(p, s, jobs[j].tool); } }; },
+  status: (p, s) => s.m ? `${s.m}${won(p, s) ? '' : ` ${p.jobs.length - s.d.length} to go.`}` : `${p.say ? `“${p.say}” ` : ''}${p.jobs.length} things are wrong here. What would you fix first?`,
+  hint(p, s) { const { jobs, plan } = at(p), j = plan.find(j => p.jobs.includes(j) && !s.d.includes(j) && !early(p, s, j)), next = p.jobs.filter(k => !s.d.includes(k) && oops(p, k, j)).length; return { tool: jobs[j].tool, label: 'Use it', text: `${jobs[j].wrong} Nothing gets in the way of fixing that now${next ? `, and ${next === 1 ? 'another job has' : `${next} other jobs have`} to wait for it` : ''}. Use the ${jobs[j].tool.toLowerCase()}.`, act: s => { use(p, s, jobs[j].tool); } }; },
   aside: (p, s, good) => good && steps(p, s),
   keys: 'Number keys use a tool, counting from the top left. Or go to one with the arrow keys or Tab, and press Enter.',
   view(G) {

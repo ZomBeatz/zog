@@ -91,13 +91,13 @@ function board(g, lv, num = numOf(g, lv)) {
   const skip = (rec(g).skip || {})[lv] || 0, m = [k, skip, own].join('+');
   return making[m] = making[m] || ZOG.generate(g, lv, num, () => rush && rush !== k, skip, own).then(p => { delete making[m]; if (((rec(g).skip || {})[lv] || 0) === skip && suits(g, lv, p)) { rec(g).boards[lv] = p; save(); } return p; });
 }
-async function warm(g) { for (const lv of shown(g)) { const own = g.levels[lv].own; if (!own || (own === 'kin' ? ZOG.kin() : ZOG.list())) await board(g, lv); } }
+async function warm(g) { for (const lv of shown(g)) { const own = g.levels[lv].own; if (!own || (own === 'kin' ? ZOG.kin() : own === 'fix' ? ZOG.rescue() : ZOG.list())) await board(g, lv); } }
 
 /* ---------- Coins and hints. A hint costs coins, and finishing something without hints earns them. In the daily trials there's one hint per game, and coins can't buy another. ---------- */
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, PURSE = 30, SPOTLESS = 10, LESSON = 3, WELCOME = 5;
 const coins = () => db.coins >= 0 ? Math.floor(db.coins) : PURSE, told = () => coins().toLocaleString('en-US'), sack = () => `<span class="sack">${told()}${COIN}</span>`;
 /** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. */
-const versus = lv => /duo$|^d\d$/.test(lv), pays = (g, lv) => { const L = g.levels[lv], n = L.name; return L.track ? L.solo ? 0 : LESSON : versus(lv) ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
+const versus = lv => /duo$|^d\d$/.test(lv), pays = (g, lv) => { const L = g.levels[lv], n = L.name; return L.track ? L.solo ? 0 : LESSON : versus(lv) || L.unpaid ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
 /** What a hint costs: nothing where you're only learning, 1 coin on an easy level or early on a map, and the full price anywhere else. */
 const price = (g, lv, num) => { const L = g.levels[lv]; return L.track || L.little ? 0 : /easy|quick/i.test(L.name) || L.stages && num <= 5 ? 1 : PRICE; };
 /** Lessons and starter levels pay hints or not. They're there to learn from. */
@@ -234,8 +234,8 @@ const HEAT = { 0: '\u{1F7E6}', 1: '\u{1F7EA}', 2: '\u{1F7E5}', h: '\u{1F4A1}' },
 /** Today's trials: a crown with a point for each trial you won, a diamond where you needed no hint, and under it how each game went. */
 function bragging(D, P) {
   const L = D.log[D.day], got = solved(L), S = D.pace && D.pace.day === D.day ? D.pace : {}, T = (D.tips || {})[D.day] || {}, n = streak(D), [tip, band] = [[DARK, DARK], ['\u{1F7E4}', '\u{1F7EB}'], ['\u26AA', '\u2B1C'], ['\u{1F7E1}', '\u{1F7E8}']][got];
-  return [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, L.map((v, i) => v === null || v < 0 ? DARK : T[i] && T[i][1] ? tip : '\u{1F48E}').join(DARK), `${band.repeat(5)} ${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'No crown yet'}`,
-    ...P.map(({ g }, i) => { const v = L[i], q = S[i]; return `${v === null ? DARK.repeat(5) : v < 0 ? heat((q || '1111').slice(0, 4)) + BOOM : heat(q || '11111')} ${g.name}${v === null ? '' : v < 0 ? ', missed' : g.noTime ? '' : ' ' + time(v)}`; }), ...n > 1 ? [`\u{1F525} ${ZOG.many(n, 'day')} in a row`] : [], 'zog.zombeatzmedia.com'].join('\n');
+  return [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, ...got ? [L.map((v, i) => v === null || v < 0 ? DARK : T[i] && T[i][1] ? tip : '\u{1F48E}').join(DARK), `${band.repeat(5)} ${CROWNS[got]}${got === 3 ? '!' : ''}`] : [],
+    ...P.map(({ g }, i) => { const v = L[i], q = S[i]; return `${v === null ? DARK.repeat(5) : v < 0 ? heat((q || '1111').slice(0, 4)) + BOOM : heat(q || '11111')} ${g.name}${v === null ? '' : v < 0 ? ', missed' : g.noTime ? '' : ' ' + time(v)}`; }), ...got && n > 1 ? [`\u{1F525} ${ZOG.many(n, 'day')} in a row`] : [], 'zog.zombeatzmedia.com'].join('\n');
 }
 async function brag(D, P) {
   const text = bragging(D, P), ok = await copied(text); $('bragged').innerHTML = `${ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.'}<pre></pre><small>Blue is slow thinking, red is a quick run, and a diamond is a win without a hint.</small>`; $('bragged').querySelector('pre').textContent = text;
@@ -553,6 +553,10 @@ function readList(text) {
 /** Wordkin's groups: { n: the name, f: [[what they have in common, word, word, ...], ...] }. */
 ZOG.kin = () => Array.isArray(db.kin) && db.kin[0] || null;
 ZOG.kinKey = () => { const L = ZOG.kin(); return L ? 'k' + (sum(JSON.stringify(L.f)) >>> 0).toString(36) : ''; };
+/** Fixflop's rescues that people make themselves: the one in use. */
+ZOG.rescue = () => (rec(ZOG.get('fixflop')).mine || [])[0] || null; ZOG.making = id => go({ list: 1, id });
+/** Words somebody typed or sent, without anything that could be code, and none at all if there's a rude one among them. */
+ZOG.clean = (t, n) => { const q = tame(t, n); return q.toLowerCase().split(/[^a-z]+/).some(w => w && ZOG.words.rude(w)) ? '' : q; };
 /** Reads groups as they were typed: a name, a colon, and the words. Gives the groups that can be used, and what's wrong with the others. */
 function readKin(text) {
   const f = [], out = [];
@@ -566,20 +570,27 @@ function useKin(L) { db.kin = [L, ...(db.kin || []).filter(q => !(L.n && q.n ===
 const listText = L => L.w.map(([t, m]) => m ? `${t}: ${m}` : t).join('\n');
 function useList(L) { const same = q => L.n && q.n === L.n || JSON.stringify(q.w) === JSON.stringify(L.w); db.lists = [L, ...(db.lists || []).filter(q => !same(q))].slice(0, 8); for (const id of LISTED) { const R = rec(ZOG.get(id)); delete R.num.own; delete R.boards.own; delete R.games.own; } save(); }
 const url64 = b => { let t = ''; for (const c of b) t += String.fromCharCode(c); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-async function listLink(L, school) {
-  const raw = new TextEncoder().encode(JSON.stringify(L.f ? [L.n, L.f] : [L.n, L.x || 0, L.w.map(([t, m]) => m ? [t, m] : t)])), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw, home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/';
-  return `${home}${school ? '?school' : ''}#${L.f ? 'KIN' : 'WORDS'}${small === raw ? 0 : 1}.${url64(small)}`;
+async function listLink(L, school, tag = L.f ? 'KIN' : 'WORDS') {
+  const raw = new TextEncoder().encode(JSON.stringify(Array.isArray(L) ? L : L.f ? [L.n, L.f] : [L.n, L.x || 0, L.w.map(([t, m]) => m ? [t, m] : t)])), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw, home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/';
+  return `${home}${school ? '?school' : ''}#${tag}${small === raw ? 0 : 1}.${url64(small)}`;
 }
-const LISTLINK = /#(WORDS|KIN)([01])\.([\w-]+)/;
+const LISTLINK = /#(WORDS|KIN|FIX)([01])\.([\w-]+)/;
 /** The list in a link, or null when it's broken. Everything in it is checked as if it had been typed. */
 async function openLink(t) {
   try {
-    const [, what, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), [n, x, W] = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small)); if (what === 'KIN') { const { f } = readKin(x.map(([a, ...w]) => `${a}: ${w.join(',')}`).join('\n')); return f.length > 3 ? { n: tame(n, 40), f } : null; }
+    const [, what, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), all = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small)), [n, x, W] = all; if (what === 'FIX') { const fix = ZOG.get('fixflop').tidy(all); return fix && { fix }; } if (what === 'KIN') { const { f } = readKin(x.map(([a, ...w]) => `${a}: ${w.join(',')}`).join('\n')); return f.length > 3 ? { n: tame(n, 40), f } : null; }
     const { w } = readList(W.map(q => Array.isArray(q) ? `${q[0]}: ${q[1]}` : q).join('\n')); return w.length ? { n: tame(n, 40), w, ...(x ? { x: 1 } : {}) } : null;
   } catch (e) { return null; }
 }
 const PLACES = { list: ['Your word list', 'Spelling, week 12', 'The words, one on each line', 'lagoon\nanchor\nurchin: a spiny sea animal', 'After a word you can put a colon and what it means. ZOG knows about 3,500 words by itself.'], kin: ['Your families', 'Science, unit 3', 'The families, one on each line', 'Planets: Mars, Venus, Saturn, Neptune\nMetals: iron, copper, tin, gold', 'First what they have in common, then a colon and at least four words. You need four families or more. With more than that, every puzzle picks a different four.'], topics: ['Your topics', 'Science, unit 3', 'The topics, one on each line', 'Planets: Mars, Venus, Saturn, Neptune\nMetals: iron, copper, tin, gold', 'First the topic, then a colon and at least four words. You need four topics or more, and up to eight are dealt at a time. A word that fits two of them is left out.'] };
+/** A page where you make something of your own for a game with a maker, and send it as a link. */
+function makerPage(g) {
+  const R = rec(g); $('list').querySelector('h2').textContent = g.levels.own.name; $('listedit').hidden = true; $('listold').innerHTML = '';
+  g.maker($('listnow'), R, { save, play() { history.pushState({ id: g.id }, ''); go({ id: g.id, lv: 'own' }); }, async link(L) { const t = await listLink(g.packed(L), false, 'FIX'); return await copied(t) ? 'Copied! Paste it in a message. Whoever opens it can play right away.' : t; }, async take(t) { const L = await openLink(t); if (!L || !L.fix) return false; useFix(L.fix); makerPage(g); scrollTo(0, 0); return true; } });
+}
+function useFix(L) { const R = rec(ZOG.get('fixflop')), key = q => JSON.stringify(ZOG.get('fixflop').packed(q)); R.mine = [L, ...(R.mine || []).filter(q => key(q) !== key(L))].slice(0, 12); delete R.num.own; delete R.boards.own; delete R.games.own; save(); }
 function listPage(id) {
+  const made = ZOG.get(id); $('listnow').onclick = $('listnow').oninput = null; if (made && made.maker) return makerPage(made); $('listedit').hidden = false;
   const kin = id === 'wordkin' || id === 'cardigan', P = PLACES[id === 'cardigan' ? 'topics' : kin ? 'kin' : 'list']; $('list').querySelector('h2').textContent = P[0]; $('listname').placeholder = P[1]; $('listtext').placeholder = P[3]; $('listtext').previousSibling.textContent = P[2]; $('listhow').textContent = P[4]; if (kin) return kinPage(id);
   const L = ZOG.list(), now = $('listnow'), can = L && L.w.some(([t]) => t.length < 11); $('listsaid').textContent = ''; $('listedit').open = !L; $('listname').value = L ? L.n : ''; $('listtext').value = L ? listText(L) : '';
   const games = [['skyspell', 'Find them in Skyspell', !!L], ['vaultword', 'Crack them in Vaultword', can], ['alphabroth', 'Serve them in Alphabroth', can]].sort((a, b) => (b[0] === id) - (a[0] === id));
@@ -607,7 +618,7 @@ function kinPage(id) {
   };
 }
 /** A list that came along in the link. */
-async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L) { if (L.f) useKin(L); else useList(L); go({ list: 1, ...(L.f ? { id: 'wordkin' } : {}) }); } else { const n = $('toast'); n.textContent = 'That word list link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
+async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L && L.fix) { useFix(L.fix); history.pushState({ id: 'fixflop' }, ''); go({ id: 'fixflop', lv: 'own' }); } else if (L) { if (L.f) useKin(L); else useList(L); go({ list: 1, ...(L.f ? { id: 'wordkin' } : {}) }); } else { const n = $('toast'); n.textContent = 'That link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
 addEventListener('hashchange', takeList);
 
 /* ---------- On paper: a clean page with just the puzzle ---------- */
@@ -617,7 +628,7 @@ ZOG.paper = html => { $('sheet').innerHTML = html; if (window.ZogApp) ZogApp.pri
 /** A puzzle on one sheet of paper, with the answer small and upside down at the bottom. draw(answer) = the inside of the picture, box = [left, top, wide, tall] of it, ask = what to do, how = the rules, more = anything between the two. */
 ZOG.sheet = (G, { ask, how, box, draw, more = '' }) => {
   const { g, lv, p } = G, L = g.levels[lv], [x, y, w, h] = box, pic = (key, size) => `<svg viewBox="${x - .06} ${y - .06} ${w + .12} ${h + .12}" width="${w * size}" height="${h * size}">${draw(key)}</svg>`, name = `${g.name}, ${L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : G.D ? `daily ${L.name.toLowerCase()}` : `${L.name.toLowerCase()} ${p.num}`}`;
-  return `<h1>${name}</h1><p class="who"><span>${ask}</span><span>Name: ______________________</span></p>${pic(false, Math.min(64, 640 / w, 600 / h))}${more}<p>${how}</p><div class="key2">Answers${pic(true, Math.min(30, 200 / w, 170 / h))}</div><p class="foot">Made with ZOG, zog.zombeatzmedia.com</p>`;
+  return `<h1>${name}</h1><p class="who"><span>${ask}</span><span>Name: ______________________</span></p>${pic(false, Math.min(64, 640 / w, 600 / h))}${more}<p>${how}</p>${G.D ? '' : `<div class="key2">Answers${pic(true, Math.min(30, 200 / w, 170 / h))}</div>`}<p class="foot">Made with ZOG, zog.zombeatzmedia.com</p>`;
 };
 $('print').onclick = () => { if (G && G.g.print) ZOG.paper(G.g.print(G.p, G)); };
 
@@ -759,7 +770,7 @@ const olds = g => `Earlier ${/(s|sh|ch|x)$/.test(g.unit || '') ? g.unit + 'es' :
 function past(g) {
   const R = rec(g), box = $('stages'), last = (db.last || []).find(q => q[0] === g.id); $('mapname').textContent = olds(g); $('wallet').innerHTML = $('tabs').innerHTML = ''; box.innerHTML = '<p>Tap one to play it again for more stars.</p>';
   for (const [lv, L] of Object.entries(g.levels)) {
-    const T = (R.got || {})[lv], n = numOf(g, lv) - 1; if (!T || n < 1 || L.daily) continue; const d = document.createElement('details'), row = document.createElement('div'); d.open = last && last[1] === lv; row.className = 'land';
+    const T = (R.got || {})[lv], n = numOf(g, lv) - 1; if (!T || n < 1 || L.daily || L.own) continue; const d = document.createElement('details'), row = document.createElement('div'); d.open = last && last[1] === lv; row.className = 'land';
     d.innerHTML = `<summary>${L.full} <small>${won3(g, lv)} of ${n * 3} stars</small></summary>`; for (let k = n; k > 0; k--) { const b = document.createElement('button'); b.innerHTML = `<b>${k}</b>${stars(T[k] || 0, 14)}`; b.setAttribute('aria-label', `${L.full} ${k}, ${T[k] || 0} of 3 stars`); b.onclick = () => go({ id: g.id, lv, n: k }); row.append(b); } d.append(row); box.append(d);
   } if (box.children[1] && !box.querySelector('[open]')) box.children[1].open = true;
 }
