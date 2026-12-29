@@ -95,6 +95,8 @@ const VOICES = {
   buy: k => { tone(k, 0, 660, 660, .07, .26, 'triangle'); tone(k, .07, 990, 990, .07, .26, 'triangle'); tone(k, .14, 1320, 1320, .2, .26, 'triangle'); },
   merge: k => { tone(k, 0, 390, 780, .11, .34, 'triangle'); tone(k, .08, 780, 790, .16, .26); },
   ding: k => { tone(k, 0, 1175, 1175, .4, .3); tone(k, 0, 2360, 2350, .2, .09); },
+  // the three bells of an old pinball table, low and round
+  bell1: k => { tone(k, 0, 440, 440, .3, .2); tone(k, 0, 1108, 1108, .1, .035); }, bell2: k => { tone(k, 0, 554, 554, .36, .22); tone(k, 0, 1397, 1397, .12, .035); }, bell3: k => { tone(k, 0, 659, 659, .5, .24); tone(k, 0, 1661, 1661, .16, .035); },
   chime: k => tune(k, [784, 1047], .08, .24, .26),
   yay: k => tune(k, [659, 784, 1047], .075, .22, .28, 'triangle'),
   win: k => tune(k, [523, 659, 784, 1047], .1, .34, .32, 'triangle'),
@@ -115,6 +117,7 @@ function noise(name, v = 1, p = 1) {
    A sound is a name, or [name, loudness, pitch], or nothing. watch = this game moves by itself without the shell's help, so it has to be looked at all the time. */
 const num = v => typeof v === 'number' ? v : 0, sum = L => { let n = 0; for (const v of L) n += v; return n; }, count = (L, f) => { let n = 0; for (const v of L) if (f(v)) n++; return n; }, high = n => 2 ** (Math.min(n, 14) / 12);
 const EARS = {
+  tiltapia: { up: [[s => s.c.flip || 0, ['step', .8]], [s => s.c.rubber || 0, ['step', .5]], [s => s.c.wall || 0, ['knock', .3]], [s => s.c.bump || 0, ['bop', .9]], [s => s.c.sling || 0, ['bop', .7]], [s => (s.c.drop || 0) + (s.c.stand || 0), ['knock', .8]], [s => s.c.ten || 0, 'bell1'], [s => s.c.hundred || 0, 'bell2'], [s => s.c.thousand || 0, 'bell3'], [s => s.c.plunge || 0, ['shot', .7]], [s => s.c.clam || 0, 'gulp2'], [s => (s.c.kick || 0) + (s.c.eel || 0) + (s.c.save || 0), 'boing'], [s => s.c.both || 0, 'yay'], [s => s.c.extra || 0, 'chime'], [s => s.c.nudge || 0, ['thud', .6]], [s => s.c.tilt || 0, 'dull'], [s => s.c.drain || 0, ['poof', .9]]] },
   pocketopus: {}, belltoll: {}, hauntback: {}, swapossum: {}, // these see to it themselves
   pigpenny: { touch: 'key' },
   crabacus: { touch: 'place' },
