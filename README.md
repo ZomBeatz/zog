@@ -37,6 +37,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Toadstool:** hop the toads from stool to stool until every stool holds one color, with a new pond every day
 - **Shellmates:** take matching finds off a pile of beach treasure, two by two
 - **Bumpiter:** drop planets into a jar, and bump two of a kind together to make the next bigger one
+- **Catchameleon:** shy critters are out and about, from the Buttercub to the Teapotamus. Flick a ball at one to put it in a bubble, then push back whenever it pushes, until it calms down. 37 of them to find in six places, and a book to keep them in
 - **Baarricade:** tower defense, with haircuts. Sheep are after your cabbages, and a sheep without wool is too embarrassed to go on. Three ways to play: the trail (they follow a path), the maze (an open field, and what you put down is the maze), and the raid, where you're the sheep and send them past somebody else's gadgets.
 - **Raccoonival:** a party with ten quick games, you against three raccoons: pump a balloon, freeze for the owl, dodge boars, bump them off a raft, jump rope, pass the hot potato and more. First to enough stars wins
 - **Slotter:** a slot machine where the math is up to you. Bet a few coins you've earned, spin the wheels, hold what you like, spin the rest again, and turn the numbers into a ticket that pays. The wheels are fair, the chances are on the tickets, and good math comes out ahead. Only the game's own coins, which can't be bought
