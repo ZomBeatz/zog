@@ -1,8 +1,8 @@
-/* Slotter: a slot machine where the math matters. Bet a few coins you've earned, spin the wheels, hold what you like, spin the rest once more, and make one of the four tickets out of all the numbers.
+/* Slotter: a slot machine where the math matters. Spin the wheels, hold what you like, spin the rest once more, and make one of the four tickets out of all the numbers. It's free, unless you'd rather bet a few of the coins you've earned.
    The wheels are fair: every number comes up as often as any other, whatever was bet. The tickets were worked out ahead, so that whoever finds every way and holds well gets about 12 coins back for every 10. */
 'use strict';
 (() => {
-const { range, many, svg } = ZOG, SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' }, FREE = 2, KEEP = 3;
+const { range, many, svg } = ZOG, SIGN = { '+': '+', '-': '−', '*': '×', '/': '÷' }, KEEP = 3;
 const RIG = { easy: { n: 3, top: 6, ops: '+-', pay: [1, 2, 4, 10], max: 3 }, medium: { n: 3, top: 9, ops: '+-*', pay: [1, 2, 5, 15], max: 5 }, hard: { n: 3, top: 12, ops: '+-*', pay: [1, 3, 8, 25], max: 10 }, expert: { n: 4, top: 9, ops: '+-*/', pay: [1, 3, 10, 50], max: 10 } };
 /* Four tickets for a round: each goal, and how often it can be made with the best holds, in a hundred. */
 const TICKETS = {
@@ -32,18 +32,18 @@ function plan(p, s) {
   for (let hold = 0; hold < (1 << n) - 1; hold++) { const free = range(n).filter(i => !(hold >> i & 1)), N = top ** free.length; let sum = 0; for (let q = 0; q < N; q++) { const L = s.n.slice(); let r = q; for (const i of free) { L[i] = r % top + 1; r = Math.floor(r / top); } sum += worth(L); } if (sum / N > best[0] + 1e-9) best = [sum / N, hold]; } return best;
 }
 const book = R => R.slot = R.slot || { n: 0, up: 0, big: 0 };
-const free = R => (R.free || 0) !== ZOG.today(), most = p => Math.max(0, Math.min(RIG[p.lv].max, ZOG.purse() - KEEP));
-/** The bet that counts: the one that was picked, or as much of it as you can spare. The first spin of the day is on the house. */
-const stake = (p, s, R) => free(R) ? FREE : Math.min(s.bet, most(p));
+const most = p => Math.max(0, Math.min(RIG[p.lv].max, ZOG.purse() - KEEP));
+/** The bet that counts: the one that was picked, or as much of it as you can spare. */
+const stake = (p, s) => Math.min(s.bet, most(p));
 
 function spin(p, s, R) {
-  const gift = free(R); s.on = stake(p, s, R); if (gift) { R.free = ZOG.today(); s.gift = 1; } else { delete s.gift; if (s.on) ZOG.pay(-s.on); }
-  const B = book(R); B.n++; if (!gift) B.up -= s.on; s.n = range(RIG[p.lv].n).map(() => 1 + roll(RIG[p.lv].top)); s.hold = 0; s.work = []; s.ph = 'spun'; s.k++; s.c.spin++; s.fresh = (1 << s.n.length) - 1; delete s.end;
+  s.on = stake(p, s); if (s.on) ZOG.pay(-s.on);
+  const B = book(R); B.n++; B.up -= s.on; s.n = range(RIG[p.lv].n).map(() => 1 + roll(RIG[p.lv].top)); s.hold = 0; s.work = []; s.ph = 'spun'; s.k++; s.c.spin++; s.fresh = (1 << s.n.length) - 1; delete s.end;
 }
 function again(p, s) { s.fresh = 0; s.n = s.n.map((v, i) => { if (s.hold >> i & 1) return v; s.fresh |= 1 << i; return 1 + roll(RIG[p.lv].top); }); s.work = []; s.ph = 'again'; s.k++; s.c.spin++; }
 /** The round is over: paid for a ticket, or let go. Whatever was better in there gets shown. */
 function settle(p, s, R, t) {
-  const best = find(p, s.n, cards(p, s)), B = book(R); s.got = t ? t.goal : 0; s.win = t ? t.pay * s.on : 0; if (s.win) { ZOG.pay(s.win); B.up += s.win; if (s.win > B.big) B.big = s.win; if (s.win > ((R.top = R.top || {})[p.lv] || 0)) R.top[p.lv] = s.win; } s.net += s.win - (s.gift ? 0 : s.on);
+  const best = find(p, s.n, cards(p, s)), B = book(R); s.got = t ? t.goal : 0; s.win = t ? t.pay * s.on : 0; if (s.win) { ZOG.pay(s.win); B.up += s.win; if (s.win > B.big) B.big = s.win; if (s.win > ((R.top = R.top || {})[p.lv] || 0)) R.top[p.lv] = s.win; }
   s.end = best && best[0] > (t ? t.pay : 0) ? best : null; s.ph = 'paid'; if (t) s.c[t.pay > 2 ? 'big' : 'win']++; else s.c.lose++;
 }
 const next = (p, s) => { s.ph = 'bet'; s.t = (s.t + 1 + roll(lists(p.lv).length - 1)) % lists(p.lv).length; s.n = []; s.work = []; s.hold = 0; delete s.end; };
@@ -74,13 +74,13 @@ function view(G) {
     if (does(V[a], V[i], o) < 0) { ZOG.shake(el); return note(`${Math.max(V[a], V[i])} ÷ ${Math.min(V[a], V[i])} doesn't come out even.`); } const step = [a, i, o]; a = i; o = ''; auto = true; /* the answer is picked already, and tapping it doesn't unpick it */ G.commit(s => { s.work.push(step); s.c.sum++; }); if (left(now(G.s)).length === 1) a = -1; G.draw();
   };
   const hold = i => { const s = G.s; if (busy() || s.ph !== 'spun') return; ZOG.noise('key', .7); act(s => { s.hold ^= 1 << i; s.work = []; }); };
-  const bet = d => { const s = G.s, m = most(p); if (busy() || free(G.rec)) return; act(s => { s.bet = Math.max(0, Math.min(m, Math.min(s.bet, m) + d)); }); };
+  const bet = d => { const s = G.s, m = most(p); if (busy()) return; act(s => { s.bet = Math.max(0, Math.min(m, Math.min(s.bet, m) + d)); }); };
   const main = () => { const s = G.s, t = made(p, s); if (busy()) return; if (s.ph === 'bet') act(s => spin(p, s, G.rec)); else if (s.ph === 'paid') act(s => next(p, s)); else if (t) act(s => settle(p, s, G.rec, t)); }, other = () => { const s = G.s; if (busy()) return; if (s.ph === 'spun') { if (s.hold === (1 << n) - 1) return; act(s => again(p, s)); } else if (s.ph === 'again') act(s => settle(p, s, G.rec)); }, back = () => { if (busy() || !G.s.work.length) return; act(s => { s.work.pop(); }); };
   const C = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>';
   let was = ''; const buttons = s => { // only built again when something about them changes
-    const t = made(p, s), m = most(p), st = stake(p, s, G.rec), gift = free(G.rec), key = [s.ph, s.hold, t && t.goal, st, m, gift, o, s.work.length > 0, busy(), s.on].join(); if (key === was) return; was = key; const B = (txt, f, on, more = '') => { const b = document.createElement('button'); b.className = 'key ' + more; b.innerHTML = txt; b.disabled = !on; b.onclick = f; return b; };
+    const t = made(p, s), m = most(p), st = stake(p, s), key = [s.ph, s.hold, t && t.goal, st, m, o, s.work.length > 0, busy(), s.on].join(); if (key === was) return; was = key; const B = (txt, f, on, more = '') => { const b = document.createElement('button'); b.className = 'key ' + more; b.innerHTML = txt; b.disabled = !on; b.onclick = f; return b; };
     if (/spun|again/.test(s.ph)) top.replaceChildren(...[...rig.ops].map(k => { const b = B(SIGN[k], () => sign(k), !busy(), o === k ? 'on' : ''); b.setAttribute('aria-label', { '+': 'plus', '-': 'minus', '*': 'times', '/': 'divided by' }[k]); return b; }), (b => { b.setAttribute('aria-label', 'Take back a sum'); return b; })(B('<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5L4 10l5 5M4 10h9a6 6 0 0 1 0 12h-2" transform="translate(0 -2)"/></svg>', back, s.work.length && !busy())));
-    else { const w = document.createElement('span'); w.className = 'slbet'; w.innerHTML = s.ph === 'paid' ? '' : gift ? `Free spin, worth ${FREE}${C}` : st ? `Bet ${st}${C}` : 'Just for fun'; const L = B('−', () => bet(-1), st > 0), R = B('+', () => bet(1), st < m); L.setAttribute('aria-label', 'Bet less'); R.setAttribute('aria-label', 'Bet more'); top.replaceChildren(...s.ph === 'paid' || gift ? [w] : [L, w, R]); }
+    else { const w = document.createElement('span'); w.className = 'slbet'; w.innerHTML = s.ph === 'paid' ? '' : st ? `Bet ${st}${C}` : 'Just for fun'; const L = B('−', () => bet(-1), st > 0), R = B('+', () => bet(1), st < m); L.setAttribute('aria-label', 'Bet less'); R.setAttribute('aria-label', 'Bet more'); top.replaceChildren(...s.ph === 'paid' ? [w] : [L, w, R]); }
     const k = n - range(n).filter(i => s.hold >> i & 1).length, take = t && B(s.on ? `Take ${t.pay * s.on}${C}` : `Make ${t.goal}`, main, !busy(), 'main');
     low.replaceChildren(...s.ph === 'bet' ? [B('Spin', main, !busy(), 'main')] : s.ph === 'paid' ? [B('Next round', main, true, 'main')] : s.ph === 'spun' ? [B(k === n ? 'Spin them again' : k ? `Spin ${k} again` : 'All held', other, k > 0 && !busy(), t ? '' : 'main'), ...take ? [take] : []] : [B('Let it go', other, !busy()), ...take ? [take] : []]);
   };
@@ -114,37 +114,37 @@ function view(G) {
 const info = { easy: 'Three wheels up to 6, plus and minus. Bets up to 3', medium: 'Three wheels up to 9, and times. Bets up to 5', hard: 'Three wheels up to 12, and goals up to 200. Bets up to 10', expert: 'Four wheels and all four signs, with a ticket that pays 50 times your bet' };
 ZOG.add({
   id: 'slotter', name: 'Slotter', kind: 'Slots with sums', unit: 'spin', room: true, noTime: true, noUndo: true, bets: true,
-  goal: 'An otter with a slot machine, and the math is up to you. Spin the wheels, and turn the numbers into a ticket that pays.',
+  goal: 'An otter with a slot machine, and the math is up to you. Spin the wheels, and turn the numbers into one of its tickets.',
   theme: { bg: '#123b46', rise: '#1c5160', line: '#3b8191', text: '#eef8f6', dim: '#a5cdd3', hot: '#ffc93c', ink: '#2b1a00' },
   art: `<rect width="120" height="90" fill="#2b7f8f"/><path d="M0 26q15-5 30 0t30 0 30 0 30 0v64H0z" fill="#1f6577"/><g transform="translate(60 25) scale(15)">${otter(1)}</g><rect x="8" y="42" width="104" height="60" rx="8" fill="#b4452f" stroke="#3a2417" stroke-width="1.500"/><g transform="translate(60 42.500) scale(13)">${paws}</g>${[7, 3, 5].map((v, i) => `<rect x="${17 + i * 30}" y="52" width="26" height="34" rx="4" fill="#fffaf0" stroke="#3a2417" stroke-width="1.500"/><text x="${30 + i * 30}" y="78" font-size="25" fill="#3a2417" ${F}>${v}</text>`).join('')}`,
   keys: 'Enter spins and takes. 1 to 4 pick a number, + - * / are the signs, Q W E R hold a wheel, and Backspace takes back a sum.',
   rules: [
-    'Bet a few of the coins you\'ve earned, and <b>Spin</b>. <b>Hold</b> the numbers you want to keep, and spin the others once more.',
+    '<b>Spin</b>, <b>Hold</b> the numbers you want to keep, and spin the others once more.',
     'Then make one of the four tickets: tap a number, a sign, and another number, until there\'s one number left. <b>All the numbers have to be used.</b> The big number always goes first, so 3 − 8 is 5 too.',
-    'A ticket pays your bet times what it says: ×1 is your bet back, and ×5 is five times your bet. The small number is how often that ticket can be made if you hold well. If you can\'t make any, the bet is gone.',
+    'The harder a ticket is, the bigger the number with the × on it. The small number is how often that ticket can be made if you hold well.', 'Spinning is free. If you like, press + to <b>bet</b> a few of the coins you\'ve earned. Then a ticket pays your bet times what it says: ×1 is your bet back, and ×5 is five times your bet. If you can\'t make any, the bet is gone.',
     'The wheels are fair. Every number comes up as often as any other, and that never changes, whatever you bet and however long you play.',
     'It pays to be good at it. Somebody who finds every way and holds well gets about 12 coins back for every 10. Miss one ticket in five and it\'s about 9. Miss half of them and it\'s only 6.',
-    'The first spin of the day is free. You always keep 3 coins for a hint, and you can spin just for fun when you\'d rather not bet. ZOG\'s coins can\'t be bought, and they aren\'t worth any money.'
+    'You always keep 3 coins for a hint. ZOG\'s coins can\'t be bought, and they aren\'t worth any money.'
   ],
   levels: Object.fromEntries(['Easy', 'Medium', 'Hard', 'Expert'].map(name => { const lv = name.toLowerCase(); return [lv, { name, info: info[lv], unpaid: true, noTime: true, best: (v, R) => R.top && R.top[lv] ? `Best: ${many(R.top[lv], 'coin')}` : '' }]; })),
   make: (r, lv) => ({ lv, t: r.int ? r.int(24) : 0 }),
-  start: p => ({ ph: 'bet', bet: 1, t: p.t || 0, n: [], hold: 0, work: [], k: 0, net: 0, c: { spin: 0, sum: 0, win: 0, big: 0, lose: 0 } }),
+  start: p => ({ ph: 'bet', bet: 0, t: p.t || 0, n: [], hold: 0, work: [], k: 0, c: { spin: 0, sum: 0, win: 0, big: 0, lose: 0 } }),
   view, won: () => false, brag: 0,
   status(p, s, G) {
     const v = G && G.view && G.view.say && G.view.say(); if (v) return v; const l = s.work[s.work.length - 1], t = made(p, s), V = s.n.length && s.work.length ? (W => { for (const [i, j, o] of s.work.slice(0, -1)) { W[j] = does(W[i], W[j], o); W[i] = null; } return W; })(s.n.slice()) : null, line = l ? says(V[l[0]], V[l[1]], l[2]) + '. ' : '';
-    if (s.ph === 'bet') return G && !free(G.rec) && most(p) < 1 ? 'You keep your last 3 coins for a hint. Spin for fun, or earn some more first.' : s.k ? `${s.net ? `You're ${Math.abs(s.net)} ${s.net > 0 ? 'up' : 'down'} so far. ` : ''}Here are four new tickets.` : 'Make one of these four numbers and it pays that many times your bet.';
-    if (s.ph === 'paid') { const more = s.end ? `${s.got ? 'There was more in it' : 'There was a way'}: ${story(s.n, s.end[2])}. That's the ×${s.end[0]}.` : s.got ? '' : 'There was nothing to make with these.'; return `${s.got ? s.on ? `${s.got}! That's ${many(s.win, 'coin')}. ` : `${s.got}! ` : ''}${more}`.trim(); }
+    if (s.ph === 'bet') return s.k ? 'Here are four new tickets.' : 'Spin, and turn the numbers into one of these four. The bigger the ×, the harder it is.';
+    if (s.ph === 'paid') { const more = s.end ? `${s.got ? 'There was more in it' : 'There was a way'}: ${story(s.n, s.end[2])}. That's the ×${s.end[0]}.` : s.got ? '' : 'There was nothing to make with these.'; return `${s.got ? s.on ? `${s.got}! That's ${many(s.win, 'coin')}. ` : `${s.got}! That's a ×${cards(p, s).find(t => t.goal === s.got).pay} ticket. ` : ''}${more}`.trim(); }
     if (t) return `${line}${s.ph === 'spun' ? 'Take it, or spin again for more.' : 'That\'s a ticket!'}`; if (l && left(now(s)).length === 1) return `${line}There's no ticket for ${left(now(s))[0]}. Take a step back and try something else.`; if (l) return line + 'Keep going until there\'s one number left.';
     return s.ph === 'spun' ? 'Hold what you want to keep and spin the rest again, or make a ticket now.' : 'Use all of the numbers to make a ticket.';
   },
   hint(p, s) {
-    const T = cards(p, s); if (s.ph === 'bet') return { text: 'Every round is worth about the same, so bet what you like. Spin first, and then a hint can help.' }; if (s.ph === 'paid') return { text: 'This round is over. On to the next one!' };
+    const T = cards(p, s); if (s.ph === 'bet') return { text: 'Spin first, and then a hint can help.' }; if (s.ph === 'paid') return { text: 'This round is over. On to the next one!' };
     const V = now(s), here = find(p, V, T), any = s.work.length ? find(p, s.n, T) : here, step = (V, b, wipe) => { const [i, j, o] = b[2][0]; return { text: `Make ${b[1]} for ×${b[0]}. Start with ${says(V[i], V[j], o)}.`, label: 'Do it', a: i, b: j, act: s => { if (wipe) s.work = []; s.work.push([i, j, o]); } }; };
     if (s.ph === 'spun') { const [w, hold] = plan(p, s); if (hold >= 0) { const L = s.n.filter((v, i) => hold >> i & 1), t = hold ? `Hold ${L.length > 1 ? L.slice(0, -1).join(', ') + ' and ' + L[L.length - 1] : L[0]}, and spin the rest again.` : 'Spin them all again. Nothing here is worth keeping.'; return { text: `${t} ${any ? 'You could make a ticket right now, but this is worth more on average.' : 'That gives you the best chance.'}`, label: hold ? 'Hold them' : 'Hold nothing', act: s => { s.hold = hold; s.work = []; }, nudge: { text: any ? 'You could make a ticket right now. But is it worth more to spin again?' : 'There\'s no ticket in these yet. Which numbers go well with the goals?' } }; } }
     if (left(V).length === 1 && made(p, s)) return { text: 'That\'s a ticket. Take it!' }; if (here && any && here[0] === any[0]) return { ...step(V, here), nudge: { text: 'There\'s a ticket in these numbers. Try them in another order, or with another sign.' } }; if (any) return { ...step(s.n, any, true), nudge: { text: s.work.length ? 'There\'s a better way. Take back your sums and look again.' : 'There\'s a ticket in these numbers.' } };
     return { text: 'None of the tickets can be made with these. Let it go, and better luck next round.' };
   },
-  page(R, box) { const B = R.slot; if (!B || !B.n) return; box.className = 'slsum'; box.innerHTML = `<p>${many(B.n, 'round')} so far${B.big ? `, and the biggest win was <b>${many(B.big, 'coin')}</b>` : ''}. ${B.up ? `All in all you're <b>${many(Math.abs(B.up), 'coin')} ${B.up > 0 ? 'ahead' : 'behind'}</b>.` : 'All in all you\'re even.'}</p>`; }
+  page(R, box) { const B = R.slot; if (!B || !B.n) return; box.className = 'slsum'; box.innerHTML = `<p>${many(B.n, 'round')} so far${B.big ? `, and the biggest win was <b>${many(B.big, 'coin')}</b>` : ''}. ${B.up ? `All in all you're <b>${many(Math.abs(B.up), 'coin')} ${B.up > 0 ? 'ahead' : 'behind'}</b>.` : B.big ? 'All in all you\'re even.' : ''}</p>`; }
 });
 ZOG.get('slotter').parts = { RIG, lists, cards, does, find, plan, now, made, spin, again, settle, next, stake };
 })();

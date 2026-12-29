@@ -150,14 +150,17 @@ function* think(p, s, who, r) {
 const run = g => { let q; do q = g.next(); while (!q.done); return q.value; };
 
 /* ---------- Tables to clear in a set number of shots ---------- */
-const SWAY = .0055, STRONG = .06;
+const SWAY = .0055, STRONG = .06, TWINS = 200; // TWINS = how long to look for two balls in one shot before trying another table
 /** Does a shot still work when it's a little off? Then a person can make it too. */
 function sure(p, T, s, shot, want) { for (const [a, f] of [[SWAY, 1], [-SWAY, 1], [0, 1 + STRONG], [0, 1 - STRONG]]) { const [x, y] = turned(shot[0], shot[1], a), o = judge(p, s, shoot(T, s.b, [x, y, shot[2] * f, shot[3], shot[4]])); if (o.foul || !want.every(i => o.got.includes(i))) return false; } return true; }
+/** Every way to hit one of the balls in `can` head on or off to a side, without a cushion first: a shot that a person would think of. */
+function aims(b, can) { const [x, y] = b[0], out = []; for (const i of can) { const dx = b[i][0] - x, dy = b[i][1] - y, c = Math.hypot(dx, dy), a = Math.atan2(dy, dx); for (let k = -11; k <= 11; k++) { const off = k / 12 * D, w = Math.asin(off / c), far = c * Math.cos(w) - Math.sqrt(D * D - off * off); if (clear(b, x, y, x + Math.cos(a + w) * far, y + Math.sin(a + w) * far, i, 0)) out.push(a + w); } } return out; }
 /** Looks for shots that clear the table in time, playing `spare` shots at the most without potting anything. Null when there's no safe way. */
 function* solve(p, s, budget = { n: 900 }) {
   const T = table(p.wide), balls = rest(s.b); if (!balls) return []; if (s.left <= 0 || budget.n <= 0) return null; const can = legal(p, s), L1 = pots(T, s.b, can).filter(m => m.tol > SWAY), next = [];
   if (s.left < balls) { // two have to go in one shot at some point
-    for (let i = 0; i < 360 && budget.n > 0; i++) for (const v of [14, 24, 38]) { const a = i / 360 * 6.2832, shot = [Math.cos(a), Math.sin(a), v, 0, 0]; budget.n -= .25; const o = judge(p, s, shoot(T, s.b, shot)); if (!o.foul && o.got.length > 1 && sure(p, T, s, shot, o.got)) next.push({ o, shot, z: 5 + o.got.length }); if (i % 8 === 7) yield; }
+    const A = budget.all ? Array.from({ length: 360 }, (_, i) => i / 360 * 6.2832) : aims(s.b, can);
+    for (let i = 0; i < A.length && budget.n > 0; i++) { for (const v of [14, 24, 38]) { const shot = [Math.cos(A[i]), Math.sin(A[i]), v, 0, 0]; budget.n -= .25; const o = judge(p, s, shoot(T, s.b, shot)); if (!o.foul && o.got.length > 1 && sure(p, T, s, shot, o.got)) next.push({ o, shot, z: 5 + o.got.length }); } if (i % 4 === 3) yield; }
   }
   for (const m of L1.slice(0, 7)) for (const f of [1, 1.5, 2.3]) for (const [a, e] of [[0, 0], [0, .8], [0, -.8]]) {
     const v = m.need * f; if (v > 50 || budget.n <= 0) continue; const shot = [m.dx, m.dy, v, a, e]; budget.n--; const o = judge(p, s, shoot(T, s.b, shot)); yield; if (o.foul || !o.got.includes(m.i)) continue;
@@ -219,7 +222,7 @@ async function make(r, lv, breathe, num) {
   const v = LV[lv], p = { k: v.k, wit: v.wit || 0, wide: v.wide, line: v.line, seed: Math.floor(r() * 1e9) }; if (v.k !== 's') { p.b = rack(v.k, r); p.first = num % 2 ? 0 : 1; return p; }
   const [n, shots] = v.set, b = [0]; Object.assign(p, { left: shots, order: v.order, twin: v.twin || 0 }); for (let i = 0; i <= n; i++) { let x, y, t = 0; do { x = +(R + .15 + r() * (W - D - .3)).toFixed(2); y = +(R + .15 + r() * (L - D - .3)).toFixed(2); if (v.twin && i > 1 && r() < .5) { const q = b[1 + Math.floor(r() * (i - 1))]; x = +(q[0] + (r() - .5) * 3).toFixed(2); y = +(q[1] + (r() - .5) * 3).toFixed(2); } } while (!free(b, x, y) && t++ < 200); if (t >= 200) return null; b[i] = [x, y]; }
   p.b = b; const T = table(p.wide); if (n < 5 && !v.twin && b.slice(1).some((q, i) => pots(T, b, [i + 1])[0] && pots(T, b, [i + 1])[0].tol > .09)) return null; // no balls that fall in by themselves
-  const g = solve(p, start(p)); for (;;) { const q = g.next(); if (q.done) { if (!q.value) return null; p.way = q.value.map(z => z.map(u => +u.toFixed(6))); return p; } await breathe(); }
+  const g = solve(p, start(p), { n: v.twin ? TWINS : 900 }); for (;;) { const q = g.next(); if (q.done) { if (!q.value) return null; p.way = q.value.map(z => z.map(u => +u.toFixed(6))); return p; } await breathe(); }
 }
 const start = p => ({ b: p.b.map(q => q && q.slice()), n: 0, t: p.first || 0, g: null, brk: p.k !== 's', hand: 0, go: null, left: p.left, foul: '', got: [] });
 
@@ -284,9 +287,11 @@ function lost(p, s) { if (p.k === 's') return s.over === 1 ? `Out of shots, with
 let book = null; const tally = p => book ? ` That's ${book[0]} for you, ${book[1]} for the ${who(p)}.` : '';
 
 const ME = { hand: .004, arm: 0, looks: 10, ahead: 1, safe: .06, sure: 1 };
+/** The next shot of the way that the table was checked with, as long as it's still followed. */
+function onWay(p, s) { if (p.k !== 's' || !p.way) return null; let z = start(p); for (const w of p.way) { if (z.left === s.left && JSON.stringify(z.b) === JSON.stringify(s.b)) return w; if (z.left <= s.left || z.over !== undefined) return null; z = judge(p, z, shoot(table(p.wide), z.b, w)); } return null; }
 function hint(p, s) {
   if (s.go) return { text: 'Wait until the balls stop.', label: '' }; if (p.wit && s.t) return { text: `It's the ${who(p)}'s turn. Watch where the white ball ends up.`, label: '' };
-  let shot = null, at = null, good = false; if (p.learn && s.left === p.left) { shot = p.way[0]; good = true; } else if (p.k === 's') { const w = run(solve(p, s, { n: 500 })); if (w && w.length) { shot = w[0]; good = true; } else { const L1 = pots(table(p.wide), s.b, legal(p, s)); if (L1.length) shot = [L1[0].dx, L1[0].dy, Math.min(TOP, L1[0].need * 1.2), 0, 0]; } }
+  let shot = null, at = null, good = false, known; if (known = onWay(p, s)) { shot = known; good = true; } else if (p.k === 's') { const w = run(solve(p, s, { n: 500 })) || s.left < rest(s.b) && run(solve(p, s, { n: 500, all: 1 })); if (w && w.length) { shot = w[0]; good = true; } else { const L1 = pots(table(p.wide), s.b, legal(p, s)); if (L1.length) shot = [L1[0].dx, L1[0].dy, Math.min(TOP, L1[0].need * 1.2), 0, 0]; } }
   if (!shot) { const q = run(think(p, s, ME, rng(p.seed + s.n * 31 >>> 0))); shot = q.shot; at = q.at; }
   const b = s.b.slice(); if (at) b[0] = at; const q = shoot(table(p.wide), b, shot), got = q.down.filter(i => i), u = push(shot[2]), how = s.brk ? 'Hit it hard.' : `${u < .3 ? 'Softly' : u < .5 ? 'At medium strength' : u < .75 ? 'Firmly' : 'Hard'}${shot[4] > .3 ? ', hitting the white ball high' : shot[4] < -.3 ? ', hitting the white ball low' : ''}${Math.abs(shot[3]) > .3 ? `, ${shot[3] > 0 ? 'right' : 'left'} of the middle` : ''}.`;
   const text = s.brk ? 'Break them up from here. ' + how : got.length ? `${got.length > 1 ? `The ${got.join(' and the ')} can go in together.` : `The ${got[0]} can go in here.`} ${how}` : q.first > 0 ? `There's no good pot. Just hit the ${q.first} and leave nothing easy.` : 'Tricky! Try it off a cushion.';

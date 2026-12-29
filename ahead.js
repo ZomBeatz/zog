@@ -45,7 +45,7 @@ ZOG.ahead = {
   'pigpenny/expert': '5je 4kw xm 0 m1 18h 0 4py 0 45k 28i 24i 0 3rz 1m3 az 1mv 48u xj arn b4 b5 0 0 xn 5g9 4wx 27v 2gq b7 0 14f 0 13m 0 b4 24g 1db b2 i6 0 1pn 0 m5 2u3 33k 3ue 0 0 qh k9 10r m0 33e 112 ma 1cq 19f 14b uz',
   'pigpenny/hard': 'eq 2d8 at 0 u5 1f9 fv 0 fn z6 du 13t 4u0 c4 eu 4ll 0 he 18n 23l 0 2vu 0 3ro',
   'pigpenny/master': 'ywq 0 78s 5du ivp gsu 1bi mq mq 0 22v 8r7 0 0 2wi hdu 28g 6on 29w 0 mv 28q 0 8sy 0 mq av3 0 1pd 5nf 3lz 7y6 322 2ca 0 nu1 74l 8st 4du c2q d3p 3se 1dq 4lf 430 0 nb 1x3 mn jol 6os 4h0 a7m 4lr 1oh 823 8eb mo 0 3h2',
-  'pocketopus/s3': 't 2g 17 29 2b 23 2q 2h 7w 14 33 3o 0 e 42 33 0 33 0 3r 1g t 2t q 2k 1c 20 2e 6j 1i y 1i 0 1i 0 5c 1d k h 0 0 e n p 0 22 23 0 0 h 5j 11 e 2f 3g 2k z 0 2d q',
+  'pocketopus/s3': 't e 17 29 2b 2t 2q 1j 5u 14 33 1a 0 56 42 3k 0 33 0 3r 3a t 2t q 2k 1c 3a 0 53 0 y e 0 1i 0 5c 1d k 7f 3j 67 7x n 53 1l 4p 0 0 17 h 83 5y e 2f 3g 2k z h 2d q 8i 0 0 1u 4q 1r 3m 0 5z 0 q 3d 34 14 13 17 0 4a 0 14 0 11 h y 1r 3q 0 82 0 k h 4g 2o 8x 17 v 2e 2k h 97 4v 1l 1i 1i 0 3x h q 2q 1x 0 0 t 5l 7l 0 k k 1d 2n',
   'rootwork/expert': 'op 5g 1d5 2r 2qc 5h 1im gf 17p ay 36q gf u1 r9 1qn j6 ok 5g 5g 2q 2r 0 88 ge 31g 151 1qs lv 1im 0 1z2 3kb 12a 24f 3hk 3kg 36r 24k 88 5g 87 ay 87 rc gf 2qa zi 1o9 2co j4 5h 2r ax u0 0 dn 1tl 0 u2 1fw',
   'screwloose/dark1': 'yqr mpa rac da7 0 0 16t5 0 0 1eyv 3rtg 0 1ec1 4ro ai2 8nb 214w 0 82y 11am wty 10pb d6e bha 47b 0 6zz te6 1817 lnb 0 1691 0 0 4v7 5tf 26pv 0 0 72m',
   'screwloose/dark2': '4kpy 1iyo 3ezz bpu ws3 a0c 1exi 60sa 377h c79 0 wcu 0 68i3 2owl p9l cro 0 8pl 1j38 1hpd 4cbb 4eqf a4pp a69 tb4 1y3y 858 2llc 1j83 13bs 0 3xiw 12v6 3whk 1oba 0 7ci6 0 mp3',
