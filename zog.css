@@ -40,7 +40,7 @@ h1{font:800 34px/1.1 Roboto,system-ui,sans-serif;letter-spacing:-.5px}
 .pick small{display:block;font-weight:400;font-size:14px;margin-top:3px}.pick i{display:inline-block;margin-top:6px;background:var(--hot);color:var(--ink);border-radius:6px;padding:2px 8px;font:700 13px/1.4 Roboto,system-ui,sans-serif}.pick em{font-style:normal;font-weight:700;font-size:15px}
 .pick:disabled{opacity:1}.pick:disabled svg{opacity:.45}
 .tile{border-radius:14px;overflow:hidden;text-align:left;display:flex;flex-direction:column}
-.tile{position:relative}.tile em{position:absolute;top:8px;left:8px;z-index:1;border-radius:12px;padding:0 10px;font:800 14px/24px Roboto,system-ui,sans-serif;background:#ffc62e;color:#2b1a00;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.tile{position:relative}.tile em{position:absolute;top:8px;left:8px;z-index:1;border-radius:12px;padding:0 10px;font:800 14px/24px Roboto,system-ui,sans-serif;background:#ffc62e;color:#2b1a00;box-shadow:0 1px 4px rgba(0,0,0,.3)}.tile em.up{background:#bfe6ff;color:#0b2b45}
 .tile svg{width:100%;aspect-ratio:4/3}.tile .liked{position:absolute;top:7px;right:7px;z-index:1;width:28px;height:28px;padding:5px;aspect-ratio:1;border-radius:50%;background:rgba(23,21,31,.72);fill:#ffc62e}
 .tile span{padding:10px 14px 14px;font-weight:700;font-size:18px;line-height:1.2}
 .tile small{display:block;font-weight:400;font-size:14px;margin-top:3px}

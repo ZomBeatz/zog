@@ -347,8 +347,10 @@ document.querySelectorAll('.back').forEach(b => { b.innerHTML = BACK; b.onclick 
 const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; return !!old && fresh(g, rec(g).boards[lv]) && suits(g, lv, rec(g).boards[lv]) && old.num === numOf(g, lv); };
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
-/* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
-const FRESH = 'jackpotamus trapdormouse catchameleon baarricade raccoonival reelephant tiltapia swapossum shatterpillar foldilocks tenants kittenbox sumflower biggerbite timestable pearweight addergator guesstimoose crabacus pigpenny congaroo spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
+/* What's new, last one first: a game that was added, as [id], or something big in a game that was already there, as [id, version, what].
+   A game is new until you've played it, and an update shows only in a game you knew already, until you play it again. Neither stays forever: DAYS says how long at most, counted from the day this device got it. db.news = that day for each of them, or 0 once it's over.
+   Take the last ones out when the list gets longer than about ten. */
+const NEWS = [['cardigan', '7.6', 'New cards and drawers'], ['jackpotamus'], ['raccoonival', '7.5', 'Eight new party games'], ['trapdormouse'], ['catchameleon'], ['baarricade'], ['raccoonival'], ['reelephant'], ['tiltapia'], ['swapossum']], DAYS = [21, 14];
 const KINDS = { // Math first, so the learning games are easy to find
   Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny crabacus guesstimoose addergator pearweight timestable biggerbite sumflower kittenbox tenants foldilocks',
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke fixflop tailspin breadroll snipmunk souperball pigpenny crabacus addergator pearweight biggerbite sumflower kittenbox tenants foldilocks swapossum trapdormouse',
@@ -399,22 +401,32 @@ function openKind(k) {
 let newer = false; // a newer version is on the device and only needs opening
 function hub() {
   if (newer && !query) return location.reload();
-  schoolBits(); const stars = starred(); if (!['All', 'Every', 'New', ...stars.length ? ['Favorites'] : [], ...kindsShown()].includes(kind)) kind = 'All'; todayCard(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
-  const n = unseen().length; $('kinds').innerHTML = ['All', ...stars.length ? ['Favorites'] : [], 'New', ...kindsShown()].map(k => `<button data-k="${k}"${k === 'Favorites' ? ' aria-label="Favorites"' : ''} aria-pressed="${k === (kind === 'Every' ? 'All' : kind) && !query}">${k === 'Favorites' ? `<svg viewBox="0 0 20 20"><path d="${STAR}"/></svg>` : k}${k === 'New' && n ? `<i aria-label="${n} not played yet">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
+  schoolBits(); const stars = starred(); const badges = news(), some = newToYou(badges).length ? ['New'] : []; if (!['All', 'Every', ...some, ...stars.length ? ['Favorites'] : [], ...kindsShown()].includes(kind)) kind = 'All'; todayCard(); $('purse').innerHTML = told() + COIN; $('purse').setAttribute('aria-label', `You have ${ZOG.many(coins(), 'coin')}`);
+  const n = badges.size; $('kinds').innerHTML = ['All', ...stars.length ? ['Favorites'] : [], ...some, ...kindsShown()].map(k => `<button data-k="${k}"${k === 'Favorites' ? ' aria-label="Favorites"' : ''} aria-pressed="${k === (kind === 'Every' ? 'All' : kind) && !query}">${k === 'Favorites' ? `<svg viewBox="0 0 20 20"><path d="${STAR}"/></svg>` : k}${k === 'New' && n ? `<i aria-label="${n} new or updated">${n}</i>` : ''}</button>`).join('') + `<button id="seek" aria-label="Find a game" aria-expanded="${!$('find').hidden}">${GLASS}</button>`;
   $('kinds').querySelectorAll('[data-k]').forEach(b => { b.onclick = () => openKind(b.dataset.k); }); $('seek').onclick = () => seek($('find').hidden);
   tiles();
 }
-const unseen = () => FRESH.filter(id => allowed(ZOG.get(id)) && !tried(ZOG.get(id)));
+/** The games with a badge now, last one first, each with what's new in it: '' for a whole new game. */
+function news() {
+  const old = db.news || {}, now = today(), days = {}, L = new Map();
+  for (const [id, v, what] of NEWS) { const k = v ? id + ' ' + v : id, knew = tried(ZOG.get(id)), from = k in old ? Math.min(old[k], now) : knew === !!v ? now : 0; days[k] = from && (v || !knew) && now - from < DAYS[v ? 1 : 0] ? from : 0; if (days[k] && allowed(ZOG.get(id))) L.set(id, what || ''); }
+  if (JSON.stringify(days) !== JSON.stringify(old)) { db.news = days; save(); } return L;
+}
+/** Everything that's new to you: the games with a badge, and then a few that have been here for longer but that you haven't tried. Those are others every week. */
+function newToYou(L = news()) {
+  const more = lately().length ? ZOG.shuffle(ZOG.rng(Math.floor(today() / 7) * 7919 + 5), ZOG.games.slice()).filter(g => allowed(g) && !L.has(g.id) && !tried(g)) : [];
+  return [...[...L.keys()].map(id => ZOG.get(id)), ...more.slice(0, Math.max(3, 8 - L.size))];
+}
 /** One game's picture and name. lv = the level it was left on, to go straight back to it. */
 function tile(g, fresh, lv) {
-  const b = document.createElement('button'), L = lv && g.levels[lv]; b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
-  b.innerHTML = `${fresh.includes(g.id) ? '<em>New</em>' : ''}${liked().includes(g.id) ? `<svg class="liked" viewBox="0 0 20 20" role="img" aria-label="Favorite"><path d="${STAR}"/></svg>` : ''}${art(g)}<span>${g.name}<small>${L ? L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : called(g, lv, numOf(g, lv)) : Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind}</small></span>`;
+  const b = document.createElement('button'), L = lv && g.levels[lv], what = fresh.get(g.id); b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
+  b.innerHTML = `${what === undefined ? '' : what ? '<em class="up">Updated</em>' : '<em>New</em>'}${liked().includes(g.id) ? `<svg class="liked" viewBox="0 0 20 20" role="img" aria-label="Favorite"><path d="${STAR}"/></svg>` : ''}${art(g)}<span>${g.name}<small>${L ? L.daily ? L.name : L.stages ? stageOf(g, lv) : lone(L) ? L.full : called(g, lv, numOf(g, lv)) : what || (Object.keys(g.levels).some(lv => live(g, lv)) ? 'In progress' : g.kind)}</small></span>`;
   b.onclick = () => L ? carryOn(g, lv) : go({ id: g.id }); return b;
 }
 /** The games on the home screen: a row for each kind, or a list of one kind or of whatever fits the words in the search box. Favorites have a row and a list of their own, and come first in every other list. */
 function tiles() {
-  const box = $('tiles'), rows = !query && kind === 'All', fresh = unseen(); box.innerHTML = ''; box.classList.toggle('rows', rows); if (rows) { $('none').hidden = true; return shelves(box, fresh); }
-  const some = KINDS[kind] && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : kind === 'Favorites' ? starred().map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
+  const box = $('tiles'), rows = !query && kind === 'All', fresh = news(); box.innerHTML = ''; box.classList.toggle('rows', rows); if (rows) { $('none').hidden = true; return shelves(box, fresh); }
+  const some = KINDS[kind] && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? newToYou(fresh) : kind === 'Favorites' ? starred().map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
   $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school && !(db.play > 0) ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
   for (const g of [...top, ...L.filter(g => !top.includes(g))]) box.append(tile(g, fresh));
 }
@@ -434,8 +446,8 @@ function shelves(box, fresh) {
   const once = new Set(); // some games are of two kinds. They sit in the first of those rows, and See all has them in both
   for (const k of ['New', ...kindsShown()]) {
     if (k === 'Fake ads') continue; // all of these are in another row too
-    const all = games(k === 'New' ? FRESH : KINDS[k].split(' ')), more = all.filter(g => !once.has(g.id)), mine = more.length > 2 ? more : all, L = k === 'New' ? all.filter(g => fresh.includes(g.id)) : [...mine.filter(g => !seen.has(g.id)), ...mine.filter(g => seen.has(g.id))]; if (k !== 'New' || L.length) L.slice(0, 3).forEach(g => seen.add(g.id));
-    if (k !== 'New') L.slice(0, ROW).forEach(g => once.add(g.id)); row(k, L.slice(0, ROW).map(g => tile(g, fresh)), k, all.length);
+    const all = k === 'New' ? newToYou(fresh) : games(KINDS[k].split(' ')), more = all.filter(g => !once.has(g.id)), mine = more.length > 2 ? more : all, L = k === 'New' ? all.filter(g => !seen.has(g.id)) : [...mine.filter(g => !seen.has(g.id)), ...mine.filter(g => seen.has(g.id))]; L.slice(0, 3).forEach(g => seen.add(g.id));
+    if (k !== 'New') L.slice(0, ROW).forEach(g => once.add(g.id)); row(k === 'New' ? 'New to you' : k, L.slice(0, ROW).map(g => tile(g, fresh)), k, all.length);
   }
   const every = document.createElement('button'); every.id = 'every'; every.textContent = `All ${ZOG.games.filter(allowed).length} games in one list`; every.onclick = () => openKind('Every'); box.append(every);
 }
@@ -829,7 +841,7 @@ async function play(g, lv, d, n) {
   if (me !== nav) return; // backed out while waiting
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
-  const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
+  const R = rec(g), old = R.games[slot(g, lv, num)], kept = D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old; R.met = 1; for (const k in db.news) if (k.split(' ')[0] === g.id) db.news[k] = 0; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
   $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · ${L.own === 'kin' ? g.levels.own.name : 'Your words'}` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
