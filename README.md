@@ -37,6 +37,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Toadstool:** hop the toads from stool to stool until every stool holds one color, with a new pond every day
 - **Shellmates:** take matching finds off a pile of beach treasure, two by two
 - **Bumpiter:** drop planets into a jar, and bump two of a kind together to make the next bigger one
+- **Reelephant:** go fishing with an elephant and its trunk, in five ways: reel them in without snapping the line, keep them inside a rising and sinking bubble, drop a hook to the deep, wait at holes in the ice, or scoop goldfish with paper. Forty stops at five waters, endless rounds, and a book of 44 fish to fill
 - **Tiltapia:** old-school pinball on a coral reef, with two fish for flippers, three grumpy sea urchins, score wheels that roll and soft bells. Fill your net, open the clam for two balls at once, and don't tilt. Four slopes with a goal, a high score table to beat, and turns with a friend
 - **Swapossum:** a possum trading at the night market. Swap neighbors to line up three, make brooms, moths, popcorn and lanterns, and finish each stall's order before you're out of moves. Eighty stalls on eight streets, and endless new ones from easy to brutal
 - **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out

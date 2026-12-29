@@ -109,11 +109,11 @@ function far(g, p, s) { const q = g.miles && g.miles(p, s); if (!q) return null;
 /** A game's own way to pay a coin, like Alphabroth's jar of extra words. */
 /** True the very first time that something with this name comes up, and never again: for tips that are said once. */
 ZOG.first = key => { const M = db.met = db.met || {}; if (M[key]) return false; M[key] = 1; save(); return true; };
-ZOG.pay = n => { db.coins = coins() + n; save(); };
+ZOG.pay = n => { if (G && fun(G.g)) return; db.coins = coins() + n; save(); };
 /** Put coins in the purse, and say so. */
 const earn = n => { if (!n) return ''; db.coins = coins() + n; return ` <span class="sack paid" role="img" aria-label="${ZOG.many(n, 'coin')} earned">+${n}${COIN}</span>`; };
 /** The line about coins under a finished board: what it brought in, and what comes after that on a run. n = what the level pays, run = what far() says. */
-function payday(g, lv, n, run) { const w = !run || run.k ? welcome(g, lv) : 0; return earn((run ? run.k : n) + w) + (w ? (run ? run.k : n) ? ` ${w} of them are a welcome from ${g.name}.` : ` A welcome from ${g.name}, for the first one you finish.` : '') + (run ? ` The ${run.k ? 'next' : 'first'} coin comes ${run.say}.` : ''); }
+function payday(g, lv, n, run) { if (fun(g)) return ''; const w = !run || run.k ? welcome(g, lv) : 0; return earn((run ? run.k : n) + w) + (w ? (run ? run.k : n) ? ` ${w} of them are a welcome from ${g.name}.` : ` A welcome from ${g.name}, for the first one you finish.` : '') + (run ? ` The ${run.k ? 'next' : 'first'} coin comes ${run.say}.` : ''); }
 /** What's written down about the hints on a board: [its number, how many, the last one, where that was]. It's kept apart from the half-played board, so starting over doesn't wipe it. */
 const tips = () => { const [B, k] = G.D ? [(G.D.tips || {})[G.day], G.d] : [G.rec.tips, G.slot], q = B && B[k]; return q && q[0] === G.p.num ? q : [G.p.num, 0, 0, 0]; };
 const tipped = q => { if (G.D) { const T = G.D.tips = G.D.tips || {}; (T[G.day] = T[G.day] || {})[G.d] = q; } else (G.rec.tips = G.rec.tips || {})[G.slot] = q; };
@@ -124,7 +124,7 @@ function tag() { const left = 1 - Math.min(1, tips()[1]), cost = price(G.g, G.lv
 /** What's in the purse, small, under the clock. On a run that pays by how far it gets, it's what the run has brought in so far. */
 let brought = 0;
 function pocket() {
-  const { g, lv, p, s, D } = G, q = $('pocket'), run = !D && !G.pair && far(g, p, s), total = !D && !$('hint').hidden || !D && !!$('play').querySelector('.pens .cost'), t = `${total ? told() : ''}${run && (run.k || !total) ? `${total ? ' ' : ''}+${run.k}` : ''}`; q.hidden = !t; q.disabled = !total; if (!t || q.dataset.t === t) return;
+  const { g, lv, p, s, D } = G, q = $('pocket'), run = !D && !G.pair && !fun(g) && far(g, p, s), total = !D && !$('hint').hidden || !D && !!$('play').querySelector('.pens .cost'), t = `${total ? told() : ''}${run && (run.k || !total) ? `${total ? ' ' : ''}+${run.k}` : ''}`; q.hidden = !t; q.disabled = !total; if (!t || q.dataset.t === t) return;
   q.dataset.t = t; q.innerHTML = `${t}${COIN}`; q.setAttribute('aria-label', [total && `You have ${ZOG.many(coins(), 'coin')}`, run && `${ZOG.many(run.k, 'coin')} from this run`].filter(Boolean).join(', ')); if (run && run.k > brought && !G.won) { ZOG.noise('coin', .6); q.classList.remove('up'); void q.offsetWidth; q.classList.add('up'); } brought = run ? run.k : 0;
 }
 function askHint() {
@@ -148,10 +148,10 @@ function follow(act) { const q = tips(); if (q[1]) tipped([q[0], q[1], 0, q[3]])
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo', 'pigpenny', 'crabacus', 'guesstimoose', 'addergator', 'pearweight', 'timestable', 'biggerbite', 'sumflower', 'kittenbox', 'tenants', 'foldilocks', 'shatterpillar', 'swapossum', 'tiltapia']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo', 'pigpenny', 'crabacus', 'guesstimoose', 'addergator', 'pearweight', 'timestable', 'biggerbite', 'sumflower', 'kittenbox', 'tenants', 'foldilocks', 'shatterpillar', 'swapossum', 'tiltapia', 'reelephant']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
 const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark', 'pigpenny', 'biggerbite', 'sumflower'], ['kittenbox', 'tenants'], ['tombstack', 'suitcase', 'cardigan', 'spider']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }, { n: 59, from: 20822, mix: true }, { n: 60, from: 20829, mix: true }, { n: 66, from: 20836, mix: true }, { n: 70, from: 20843, mix: true }, { n: 71, from: 20850, mix: true }, { n: 72, from: 20857, mix: true }, { n: 73, from: 20864, mix: true }, { n: 74, from: 20871, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }, { n: 59, from: 20822, mix: true }, { n: 60, from: 20829, mix: true }, { n: 66, from: 20836, mix: true }, { n: 70, from: 20843, mix: true }, { n: 71, from: 20850, mix: true }, { n: 72, from: 20857, mix: true }, { n: 73, from: 20864, mix: true }, { n: 74, from: 20871, mix: true }, { n: 75, from: 20878, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -332,7 +332,7 @@ function show(st) {
   ZOG.tilt.stop(); if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') { kind = st && st.kind || 'All'; hub(); }
   if (page === 'daily') dailyPage();
-  if ($('card').open) $('card').close(); if (page === 'stats') statsPage();
+  if ($('card').open) { $('card').onclose = null; $('card').close(); } if (page === 'stats') statsPage();
   if (page === 'mail') mailPage(st.about);
   if (page === 'list') listPage(st.id);
   if (page === 'menu') menu(g);
@@ -348,12 +348,12 @@ const live = (g, lv) => { const old = rec(g).games[slot(g, lv, numOf(g, lv))]; r
 const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g.art}</svg>`;
 /* Kinds of games to show on the home screen. A game can be in more than one. */
 /* The newest games, last one first. They have a badge until they've been opened once, and a group of their own. */
-const FRESH = 'tiltapia swapossum shatterpillar foldilocks tenants kittenbox sumflower biggerbite timestable pearweight addergator guesstimoose crabacus pigpenny congaroo spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
+const FRESH = 'reelephant tiltapia swapossum shatterpillar foldilocks tenants kittenbox sumflower biggerbite timestable pearweight addergator guesstimoose crabacus pigpenny congaroo spider cabbage slothquake flingdom hippocopter souperball snipmunk javalanche routerunner flapjackal armadodge breadroll pocketopus llamaslam tailspin quillpop'.split(' ');
 const KINDS = { // Math first, so the learning games are easy to find
   Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny crabacus guesstimoose addergator pearweight timestable biggerbite sumflower kittenbox tenants foldilocks',
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery slimeslide wafflock toadstool shellmates bubblyak screwloose honkout tugpin digsplash knightsum dampduke fixflop tailspin breadroll snipmunk souperball pigpenny crabacus addergator pearweight biggerbite sumflower kittenbox tenants foldilocks swapossum',
   Words: 'vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase cardigan', Brain: 'benchfeud hauntback batwatch belltoll brewswitch nogginfair',
-  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo shatterpillar tiltapia', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo shatterpillar tiltapia reelephant', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 /* School mode: only the games that teach something, no daily trials (they deal action games too), no feedback form, and the sounds off to start.
    A teacher turns it on for a class with a link that ends in ?school. The same link with ?school=off, or Leave school mode on the home screen, turns it off. */
@@ -363,12 +363,25 @@ const FAIR = location.search; { const q = new URLSearchParams(FAIR).get('school'
 { const q = new URLSearchParams(FAIR || '').get('fair'), all = ZOG.get('nogginfair'); if (q !== null && db.school && all) { const L = Object.keys(all.parts.TESTS), on = q.split(',').filter(k => L.includes(k)); if (on.length) { db.shut = L.filter(k => !on.includes(k)); save(); } } }
 ZOG.fair = L => { if (L === null) return !!db.school; if (L) { db.shut = L; save(); } return db.school && db.shut || []; };
 ZOG.fairLink = async on => { const home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/', t = `${home}?school&fair=${on.join(',')}`; return await copied(t) ? 'Copied! Whoever opens it gets school mode with just these booths.' : t; };
-const allowed = g => !!g && (!db.school || SCHOOL.includes(g.id)), kindsShown = () => Object.keys(KINDS).filter(k => !db.school || !NOT_AT_SCHOOL.includes(k));
-let leaving = false;
+/* Earn your play, for home or for the end of a lesson: the fun games are back in school mode, and coins from the learning games buy time with them. ?school&play=2 turns it on, with the coins that TREAT minutes cost, and play=0 turns it off.
+   db.play = the price, and db.fun = the seconds that are left. A game that was already started can always be finished. */
+const TREAT = 10, PLAYS = 2; { const q = new URLSearchParams(FAIR || '').get('play'); if (q !== null && db.school) treat(Math.max(0, Math.min(20, parseInt(q, 10) || 0))); }
+function treat(n) { db.play = n; if (n && db.coins === undefined) db.coins = 6; save(); } // the purse a new player starts with would buy hours of it
+const learns = g => SCHOOL.includes(g.id), fun = g => !!db.school && db.play > 0 && !learns(g), left_ = () => { const m = Math.ceil((db.fun || 0) / 60); return m ? `${ZOG.many(m, 'minute')} left` : ''; };
+const allowed = g => !!g && (!db.school || db.play > 0 || learns(g)), kindsShown = () => Object.keys(KINDS).filter(k => !db.school || db.play > 0 || !NOT_AT_SCHOOL.includes(k));
+/** Asks for the coins before a new fun game. What's bought is time, so a run that ends after ten seconds doesn't cost as much as a long one. */
+function toll(g, then) {
+  const d = $('card'), n = db.play, can = coins() >= n, off = () => { d.onclose = null; if (history.length > 1) history.back(); else go(null); };
+  d.innerHTML = `<h2 id="cardname">${can ? 'Time for some fun?' : 'Earn some coins first'}</h2><p>${can ? `${ZOG.many(n, 'coin')} buy ${TREAT} minutes with all the fun games. A game you've started can always be finished.` : `${TREAT} minutes with the fun games cost ${ZOG.many(n, 'coin')}, and you have ${coins() || 'none'}. Every puzzle you finish in a learning game earns some.`}</p><div class="row">${can ? `<button class="go">Play for ${n}${COIN}</button>` : '<button class="go">Find a learning game</button>'}<button class="text">Not now</button>${sack()}</div>`;
+  const [yes, no] = d.querySelectorAll('button'); d.onclick = e => { if (e.target === d) d.close(); }; d.onclose = off; no.onclick = () => d.close();
+  yes.onclick = () => { d.onclose = null; d.close(); if (!can) { history.replaceState({ kind: 'Math' }, ''); return show({ kind: 'Math' }); } db.coins = coins() - n; db.fun = (db.fun || 0) + TREAT * 60; save(); ZOG.noise('coin', .6); then(); };
+  d.showModal(); d.scrollTop = 0;
+}
+let leaving = 0;
 function schoolBits() {
-  const on = !!db.school, b = $('classroom'); b.hidden = !on; $('today').hidden = on; $('tell').hidden = on; if (!on) { leaving = false; return; }
-  b.innerHTML = `<b>School mode</b><span>${leaving ? 'Tap again to leave school mode and show every game.' : 'Only the games that teach something, and no feedback form. Tap here to leave school mode.'}</span>`;
-  b.onclick = () => { if (!leaving) { leaving = true; return schoolBits(); } db.school = false; leaving = false; save(); kind = 'All'; hub(); };
+  const on = !!db.school, b = $('classroom'); b.hidden = !on; $('today').hidden = on; $('tell').hidden = on; if (!on) { leaving = 0; return; } const n = db.play > 0 && db.play, sure = 'Sure? Tap again';
+  b.innerHTML = `<b>School mode</b><span>${n ? `Learning games earn coins. ${TREAT} minutes with the fun games cost ${n}.${left_() ? ` You have ${left_()}.` : ''}` : 'Only the games that teach something, and no feedback form.'}</span><div><button>${leaving === 1 ? sure : n ? 'Hide the fun games' : 'Add fun games'}</button><button>${leaving === 2 ? sure : 'Leave school mode'}</button></div>`;
+  b.querySelectorAll('button').forEach((q, i) => { q.onclick = () => { if (leaving !== i + 1) { leaving = i + 1; return schoolBits(); } leaving = 0; if (i) db.school = false; else treat(n ? 0 : PLAYS); save(); kind = 'All'; hub(); }; });
 }
 let kind = 'All', query = ''; // All is the home screen with a row for each kind of game, and Every is one long list of them all
 /** The last few games played, and the level each was left on. */
@@ -402,7 +415,7 @@ function tile(g, fresh, lv) {
 function tiles() {
   const box = $('tiles'), rows = !query && kind === 'All', fresh = unseen(); box.innerHTML = ''; box.classList.toggle('rows', rows); if (rows) { $('none').hidden = true; return shelves(box, fresh); }
   const some = KINDS[kind] && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? FRESH.map(id => ZOG.get(id)) : kind === 'Favorites' ? starred().map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
-  $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
+  $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school && !(db.play > 0) ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
   for (const g of [...top, ...L.filter(g => !top.includes(g))]) box.append(tile(g, fresh));
 }
 const slid = {}, ROW = 10; // how far each row has been swiped, and the most games in one
@@ -429,7 +442,7 @@ function shelves(box, fresh) {
 /** The games with a puzzle of the day: the ones you do most often first, then the ones you know. They stay where they are when they're done. */
 const didDay = (g, day = today()) => ((rec(g).days || {})[day] || 0), did = g => didDay(g) > 0;
 function todays() {
-  const n = new Map(ZOG.games.filter(g => g.levels.daily && allowed(g)).map(g => [g, Object.keys(rec(g).days || {}).filter(d => d < today() && d > today() - 30).length * 2 + (tried(g) ? 1 : 0)])); return [...n.keys()].sort((a, b) => n.get(b) - n.get(a));
+  const n = new Map(ZOG.games.filter(g => g.levels.daily && allowed(g) && !fun(g)).map(g => [g, Object.keys(rec(g).days || {}).filter(d => d < today() && d > today() - 30).length * 2 + (tried(g) ? 1 : 0)])); return [...n.keys()].sort((a, b) => n.get(b) - n.get(a));
 }
 /** One of them as a small picture, with a tick once it's done. A game you haven't met yet opens on its own page. */
 function dot(g) {
@@ -451,7 +464,7 @@ const ALSO = {
   slimeslide: 'numbers double tiles', gravegulp: 'black hole city', hordeline: 'zombies war strategy', hauntback: 'memory parrot', batwatch: 'memory fish', belltoll: 'memory music repeat', brewswitch: 'sorting reaction', nogginfair: 'brain tests memory reaction iq', crumbguard: 'tower defense plants zombies bugs', bobblebrawl: 'gun fight shooting', fizzbluff: 'roulette soda dare', wafflock: 'blocks shapes', toadstool: 'frogs sort water bottles', bumpiter: 'planets space jar', shellmates: 'mahjong pairs', bubblyak: 'bubbles balls', benchfeud: 'checkers four in a row dots and boxes board', screwloose: 'nuts bolts screws',
   tugpin: 'pins lava gold', knightsum: 'tower dragon', quackrush: 'ducks gates math', dampduke: 'match three king emperor water', fixflop: 'tools house cottage boat ship camping bear birthday party cake', finmunch: 'fish shark', honkout: 'cars parking', digsplash: 'sand water', snowvolley: 'penguins snow', dinomerge: 'dinosaurs robots', quillpop: 'bubbles balloons hedgehog', tailspin: 'cube arrows mice cat 3d', llamaslam: 'pinata punch hit', pocketopus: 'billiards snooker eight ball nine ball cue', breadroll: 'block bridge toast', armadodge: 'maze armadillo', flapjackal: 'bird flying flappy wings pancakes',
   routerunner: 'dino offline endless running', javalanche: 'bricks paddle coffee', snipmunk: 'rope cut acorn physics', souperball: 'balls chains soup physics', hippocopter: 'flying launch', flingdom: 'castle crabs throw', slothquake: 'temple running', cabbage: 'taxi driving car highway lanes traffic', congaroo: 'marbles balls line shooter kangaroo animals cake dance', tumbledye: 'dice cube paint',
-  tiltapia: 'pinball flipper arcade table bumpers balls fish reef old school retro', swapossum: 'match three candy swap line up cherries market possum opossum limited moves', shatterpillar: 'glass breaking smashing throwing balls apples caterpillar greenhouse ride', pigpenny: 'numbers sums plus minus times divide cages pigs calculator', crabacus: 'cross math crossword sums equations numbers plus minus times divide crab', guesstimoose: 'guess equation hidden sum numbers plus minus times moose', addergator: 'make the number target sums plus minus times divide numbers gator alligator 24', pearweight: 'balance scales weigh fruit weights numbers algebra pear apple', timestable: 'times tables multiplication multiply divide math practice horse streak in a row 99', biggerbite: 'futoshiki greater less than inequality signs alligator gator crocodile bigger smaller compare numbers latin square', sumflower: 'kakuro cross sums sum crossword add addition plus numbers garden flower', kittenbox: 'make ten fruit box sum cats cat kittens add addition ten boxes rectangle drag number', tenants: 'ten ants number match pairs make ten numbers cross out seeds take ten ant hotel add addition', foldilocks: 'box boxes cube net nets fold folding cut paper card scissors origami bears goldilocks geometry shapes doors moving belt conveyor assembly line memo'
+  reelephant: 'fishing fish rod reel line hook catch bobber ice pond river sea goldfish scoop elephant minigames collection', tiltapia: 'pinball flipper arcade table bumpers balls fish reef old school retro', swapossum: 'match three candy swap line up cherries market possum opossum limited moves', shatterpillar: 'glass breaking smashing throwing balls apples caterpillar greenhouse ride', pigpenny: 'numbers sums plus minus times divide cages pigs calculator', crabacus: 'cross math crossword sums equations numbers plus minus times divide crab', guesstimoose: 'guess equation hidden sum numbers plus minus times moose', addergator: 'make the number target sums plus minus times divide numbers gator alligator 24', pearweight: 'balance scales weigh fruit weights numbers algebra pear apple', timestable: 'times tables multiplication multiply divide math practice horse streak in a row 99', biggerbite: 'futoshiki greater less than inequality signs alligator gator crocodile bigger smaller compare numbers latin square', sumflower: 'kakuro cross sums sum crossword add addition plus numbers garden flower', kittenbox: 'make ten fruit box sum cats cat kittens add addition ten boxes rectangle drag number', tenants: 'ten ants number match pairs make ten numbers cross out seeds take ten ant hotel add addition', foldilocks: 'box boxes cube net nets fold folding cut paper card scissors origami bears goldilocks geometry shapes doors moving belt conveyor assembly line memo'
 }, plain = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f']/g, '').split(/[^a-z0-9]+/).filter(Boolean);
 /** How many slips of the finger set two words apart: a letter too many, one missing, one wrong, or two the wrong way around. */
 const slips = (a, b) => { let up = [], row = b.split('').reduce((L, c, i) => [...L, i + 1], [0]); for (let i = 1; i <= a.length; i++) { const now = [i]; for (let k = 1; k <= b.length; k++) now[k] = Math.min(row[k] + 1, now[k - 1] + 1, row[k - 1] + (a[i - 1] !== b[k - 1]), i > 1 && k > 1 && a[i - 1] === b[k - 2] && a[i - 2] === b[k - 1] ? up[k - 2] + 1 : 99); up = row; row = now; } return row[b.length]; };
@@ -645,12 +658,12 @@ const spent = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 36e
 const doneOf = (g, R, lv) => { const L = g.levels[lv]; return L.daily ? Object.values(R.days || {}).filter(t => t > 0).length : lone(L) ? 0 : Math.max(0, (R.num[lv] || 1) - 1 - ((R.past || {})[lv] || 0)); };
 const record = (g, R, lv) => { const L = g.levels[lv], t = L.best && (R.peak || R.tests || R.top) && L.best(R.peak, R); return t ? t.replace(/^best:? */, '').replace(/^./, c => c.toUpperCase()) : L.stages && starSum(g) ? starSum(g) + ' stars' : R.best[lv] !== undefined && !g.noTime && !L.noTime ? time(R.best[lv]) : ''; };
 /** For a game's rules: where its endless runs pay. */
-const marks = g => { if (!g.miles) return []; const q = g.miles({ endless: true, lv: 'easy' }, {}); if (!q) return []; return [`An endless run pays <b>coins</b> by how far you get. The first comes ${q[2](q[1][0])}, then ${q[1].slice(1, 4).map(q[2]).join(', ')} and so on.`]; };
+const marks = g => { if (!g.miles || fun(g)) return []; const q = g.miles({ endless: true, lv: 'easy' }, {}); if (!q) return []; return [`An endless run pays <b>coins</b> by how far you get. The first comes ${q[2](q[1][0])}, then ${q[1].slice(1, 4).map(q[2]).join(', ')} and so on.`]; };
 function statsPage() {
   const D = daily(), wins = Object.values(D.log).map(solved), n = streak(D), long = Math.max(D.best, n), GS = ZOG.games.filter(tried).map(g => { const R = rec(g), L = Object.keys(g.levels).map(lv => [lv, doneOf(g, R, lv), record(g, R, lv)]).filter(e => e[1] || e[2]); return { g, R, L, n: L.reduce((s, e) => s + e[1], 0) }; }).sort((a, b) => b.n - a.n || (b.R.t || 0) - (a.R.t || 0));
   const all = GS.reduce((s, e) => s + e.n, 0) + wins.reduce((a, b) => a + b, 0), secs = ZOG.games.reduce((s, g) => s + (rec(g).t || 0), 0), big = (v, t) => `<div><b>${v}</b><span>${t}</span></div>`;
   $('sums').innerHTML = big(all.toLocaleString('en-US'), all === 1 ? 'game finished' : 'games finished') + big(`${GS.length}<small> of ${ZOG.games.length}</small>`, 'games tried') + big(secs < 60 ? '0 min' : spent(secs), db.since ? `played since ${DATE(db.since, { month: 'short', day: 'numeric' }).replace(' ', '\u00a0')}` : 'played');
-  $('riches').innerHTML = `${COIN}<p><b>${told()} ${coins() === 1 ? 'coin' : 'coins'}</b>A hint costs ${PRICE}, or 1 on Easy. Finishing without hints pays 1 to 5, and endless runs pay by how far you get. All three daily trials without a hint pay ${SPOTLESS} extra.</p>`; sureCoins();
+  $('riches').innerHTML = `${COIN}<p><b>${told()} ${coins() === 1 ? 'coin' : 'coins'}</b>A hint costs ${PRICE}, or 1 on Easy. Finishing without hints pays 1 to 5, and endless runs pay by how far you get. ${db.school ? db.play > 0 ? `${TREAT} minutes with the fun games cost ${db.play}.` : '' : `All three daily trials without a hint pay ${SPOTLESS} extra.`}</p>`; sureCoins();
   $('crowns').innerHTML = `<h2>Daily crowns</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 48)}<b>${wins.filter(v => v === k).length}</b><small>${['', 'Rusty', 'Silver', 'Golden'][k]}</small></span>`).join('')}</div><p>${n ? `You're on a ${days(n)}.` : 'Win a daily trial to start a streak.'}${long > n ? ` Your longest was ${long} ${long === 1 ? 'day' : 'days'}.` : n > 1 ? ' That\'s your longest yet!' : ''}</p>`;
   $('each').innerHTML = `<h2>Your games</h2>${GS.length ? '' : '<p>Every game you play shows up here, with what you finished and your best times.</p>'}`;
   for (const { g, R, L, n } of GS) {
@@ -662,7 +675,7 @@ function statsPage() {
 }
 /** Coins that don't depend on doing without hints, for people who need some: lessons, starter levels, and each game's welcome. Everything in the list goes straight there. */
 function sureCoins() {
-  const box = $('sure'), all = ZOG.games.filter(allowed), row = (name, what, L, open) => {
+  const box = $('sure'), all = ZOG.games.filter(g => allowed(g) && !fun(g)), row = (name, what, L, open) => {
     if (!L.length) return; const d = document.createElement('details'), few = 8; d.className = 'ways'; d.open = open; d.innerHTML = `<summary><span>${name}<small>${what}</small></span></summary><div class="chips"></div>`; const c = d.lastChild;
     const put = L => L.forEach(([g, to, n]) => { const b = document.createElement('button'); b.innerHTML = `${g.name}${n ? `<small>${n}</small>` : ''}`; if (n) b.setAttribute('aria-label', `${g.name}, ${n} to go`); b.onclick = () => go(to); c.append(b); }); put(L.slice(0, few));
     if (L.length > few) { const b = document.createElement('button'); b.className = 'text'; b.textContent = `${L.length - few} more`; b.onclick = () => { b.remove(); put(L.slice(few)); }; c.append(b); } box.append(d);
@@ -805,6 +818,7 @@ const TRAILS = new WeakMap(); // the moves behind each half-played board, so Und
 async function play(g, lv, d, n) {
   const D = d === undefined ? null : daily();
   if (D && D.log[D.day][d] !== null) return history.back(); // already finished
+  if (!D && fun(g) && !(db.fun > 0)) { const k = n || numOf(g, lv), old = rec(g).games[slot(g, lv, k)], at = nav; if (!old || old.num !== undefined && old.num !== k) return toll(g, () => { if (at === nav) play(g, lv, d, n); }); } // a game that's under way costs nothing
   const me = nav, slow = setTimeout(() => { if (me === nav) $('wait').hidden = false; }, 120);
   const L = g.levels[lv], num = n || numOf(g, lv), urgent = rush = D ? 'daily' + d : [g.id, lv, num].join(), p = await (D ? dailyBoard(D, d) : board(g, lv, num));
   clearTimeout(slow); if (rush === urgent) rush = null;
@@ -936,7 +950,7 @@ function finish(good) {
   if (G.D) return finishDaily(good);
   if (G.stage) return finishStage(good); if (G.pair) return finishTurn();
   const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), act = runs(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (act || g.retry || G.slot === lv + '#');
-  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime && !g.levels[lv].noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const run = far(g, p, s), paid = !hints || sure(g, lv), pay = run ? hints ? '' : payday(g, lv, 0, run) : good && !s.nil ? payday(g, lv, !paid ? 0 : fresh1 ? pays(g, lv) : g.bonus && g.bonus(R, { lv, p, s }) ? 1 : 0) : '', no = [(fresh1 || run) && !sure(g, lv) && 'coins', !g.noTime && !g.levels[lv].noTime && 'best time'].filter(Boolean).join(' or ');
+  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime && !g.levels[lv].noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const run = far(g, p, s), paid = !hints || sure(g, lv), pay = run ? hints ? '' : payday(g, lv, 0, run) : good && !s.nil ? payday(g, lv, !paid ? 0 : fresh1 ? pays(g, lv) : g.bonus && g.bonus(R, { lv, p, s }) ? 1 : 0) : '', no = [(fresh1 || run) && !sure(g, lv) && !fun(g) && 'coins', !g.noTime && !g.levels[lv].noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs; tally(good); dropped = null;
   if ((good || !act && !g.retry) && !g.levels[lv].daily && num <= numOf(g, lv)) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
   if (g.levels[lv].daily) { const D = R.days = R.days || {}, was = D[num]; D[num] = good ? Math.min(was > 0 ? was : Infinity, Math.max(1, G.secs)) : was || -1; if (was < 0) D[num] = was; }
@@ -945,7 +959,7 @@ function finish(good) {
   if (g.log) g.log(R, { lv, p, s, good, fresh: fresh1, hints, secs: G.secs, num }); if (g.levels[lv].daily) R.share = [num, share(g, p, s, good, G.secs, hints)];
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   const aside = g.aside && g.aside(p, s, good, R); G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}${pay}${run && hints ? ' No coins with a hint.' : ''}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime || g.levels[lv].noTime ? '' : `${act ? 'Won' : 'Solved'} in ${time(G.secs)}. ${g.levels[lv].track && g.levels[lv].off ? '' : best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}${pay}${run && hints && !fun(g) ? ' No coins with a hint.' : ''}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime || g.levels[lv].noTime ? '' : `${act ? 'Won' : 'Solved'} in ${time(G.secs)}. ${g.levels[lv].track && g.levels[lv].off ? '' : best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
   if (aside) $('note').querySelector('.row').insertAdjacentHTML('beforebegin', `<div class="aside">${aside}</div>`); // a quieter word under the result
   const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { if (more.act) return more.act(b); if (more.show) return card(...more.show); more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
   if (g.levels[lv].track) { const over = num >= g.levels[lv].last; $('next').textContent = over ? 'All done' : 'Next lesson'; $('next').onclick = () => over ? history.back() : onto(g, lv, num + 1); warm(g); return; }
@@ -1121,6 +1135,7 @@ document.addEventListener('click', e => { const b = e.detail && e.target.closest
 setInterval(() => {
   if (G && G.g.rest && opt(G.g, 'rest') && Date.now() - touched > IDLE) pause();
   if (G && !G.rest && !document.hidden && Date.now() - touched < IDLE) { G.rec.t = (G.rec.t || 0) + 1; if (!db.since) db.since = today(); }
+  if (db.fun > 0 && G && !G.won && !G.rest && !document.hidden && fun(G.g)) { db.fun--; if (db.fun % 15 === 0) save(); }
   if (paced() && !G.rest && !document.hidden) second();
   if (G && !G.won && !G.rest && !document.hidden && !runs(G.g, G.lv)) { G.secs++; $('clock').textContent = clock(); if (G.secs % 5 === 0) store(); }
 }, 1000);
