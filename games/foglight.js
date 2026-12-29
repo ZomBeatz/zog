@@ -144,7 +144,8 @@ ZOG.add({
       dark: () => k.lamp === k.from ? 'Nothing else can light this spot, so it needs its own lamp.' : 'The outlined spot is dark, and only a lamp here can reach it.',
       no: () => k.tier === 2 ? `With a lamp here, ${stuck}.` : `Imagine a lamp here and follow it through: ${stuck}.`,
       must: () => `Imagine no lamp here and follow it through: ${stuck}. So it needs one.` }[k.kind]();
-    return k.lamp !== undefined ? { text, aim: k.lamp, look: k.from, label: 'Hang a lamp', act: s => { s[k.lamp] = 1; } } : { text, aim: k.no, look: k.from, label: 'Mark it empty', act: s => { s[k.no] = 2; } };
+    const nudge = post ? { aim: -1, look: k.from, text: `Look at this ${p.wall[k.from]} post, and count the sides where a lamp could still go.` } : { aim: -1, look: k.from, text: 'Look at the outlined spot. Which spots could still light it?' };
+    return k.lamp !== undefined ? { nudge, text, aim: k.lamp, look: k.from, label: 'Hang a lamp', act: s => { s[k.lamp] = 1; } } : { nudge, text, aim: k.no, look: k.from, label: 'Mark it empty', act: s => { s[k.no] = 2; } };
   },
   view(G) {
     const { p, el } = G, { w, h } = p, L = layout(p), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
@@ -163,7 +164,7 @@ ZOG.add({
           else if (s[c] === 1) o += `<g ${T}><g class="${old && old[c] !== 1 ? 'pop' : ''}">${LAMP}</g></g>` + (bad.has(c) ? ring(c, '#d22a1c') : '');
           else if (s[c] === 2) o += `<circle ${T} r=".09" fill="#1d2733" opacity=".65"/>`;
         });
-        if (H) o += (H.look !== undefined && H.look !== H.aim ? ring(H.look, '#fff') : '') + ring(H.aim, '#7a2be0');
+        if (H) o += (H.look !== undefined && H.look !== H.aim ? ring(H.look, H.aim < 0 ? '#7a2be0' : '#fff') : '') + (H.aim >= 0 ? ring(H.aim, '#7a2be0') : '');
         old = s.slice(); g.innerHTML = o;
       },
       tap(x, y) { const c = at(x, y); if (c >= 0 && p.wall[c] === OPEN) G.commit(s => { s[c] = (s[c] + 1) % 3; }); },

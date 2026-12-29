@@ -82,7 +82,8 @@ ZOG.add({
     const n = p.n, w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };
     const S = fresh(n); s.v.forEach((d, c) => { if (d) place(n, S, c, d); }); let k; do k = step(n, S, p.signs, 2); while (k === true); if (!k) { const c = s.v.indexOf(0); k = { c, d: p.v[c], why: 'only', look: [] }; }
     const near = p.signs.filter(q => q.includes(k.c)).map(q => q[0] === k.c ? q[1] : q[0]);
-    return { text: k.why !== 'only' ? `In ${k.why}, this is the only square that can hold ${k.d}.` : near.length ? `Look at the gators around this square, and at what's taken in its row and column. Only ${k.d} fits here.` : `Look at what its row and column still need. Only ${k.d} fits here.`, aim: k.c, look: k.why === 'only' ? near : k.look, label: 'Fill it in', act: s => write(p, s, k.c, k.d) };
+    const y = Math.floor(k.c / n), nudge = { aim: -1, look: k.why !== 'only' ? [...new Set([...k.look, k.c])] : near.length ? [...near, k.c] : Array.from({ length: n }, (_, x) => y * n + x), text: k.why !== 'only' ? `Look at ${k.why}. There's a number that only has one place left to go there.` : near.length ? 'Look at these squares and the gators between them. One of them can only hold one number.' : 'Look along this row. One of its squares can only hold one number.' };
+    return { nudge, text: k.why !== 'only' ? `In ${k.why}, this is the only square that can hold ${k.d}.` : near.length ? `Look at the gators around this square, and at what's taken in its row and column. Only ${k.d} fits here.` : `Look at what its row and column still need. Only ${k.d} fits here.`, aim: k.c, look: k.why === 'only' ? near : k.look, label: 'Fill it in', act: s => write(p, s, k.c, k.d) };
   },
   view(G) {
     const { p } = G, n = p.n, S = p.signs.map(q => ({ q, ...spot(n, q) })), z = n > 7 ? .36 : n > 6 ? .37 : .38, WATER = '#2f8f94';

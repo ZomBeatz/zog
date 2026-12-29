@@ -141,7 +141,8 @@ ZOG.add({
     const n = p.n, w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };
     const S = fresh(n), list = pensOf(p); list.forEach(renew); s.v.forEach((d, c) => { if (d) place(n, S, c, d); }); let k; do k = step(n, S, list, 2); while (k === true); list.forEach(renew);
     if (!k) { const c = s.v.indexOf(0); k = { c, d: p.v[c], why: 'only', look: [] }; } const pen = p.pens.find(q => q.c.includes(k.c));
-    return { text: k.why !== 'only' ? `In ${k.why}, this is the only square that can hold ${k.d}.` : pen.c.length === 1 ? `This pen is a single square, so it's ${k.d}.` : `Think of the ways this pen can make ${signOf(p, pen)}, and what's already taken in its rows and columns. Only ${k.d} fits here.`, aim: k.c, look: k.why === 'only' ? pen.c : k.look, label: 'Fill it in', act: s => write(p, s, k.c, k.d) };
+    const nudge = { aim: -1, look: [...new Set([...k.why === 'only' ? pen.c : k.look, k.c])], text: k.why !== 'only' ? `Look at ${k.why}. There's a number that only has one place left to go there.` : pen.c.length === 1 ? 'Look at this pen. It has room for only one number.' : `Look at this pen. How can it make ${signOf(p, pen)}?` };
+    return { nudge, text: k.why !== 'only' ? `In ${k.why}, this is the only square that can hold ${k.d}.` : pen.c.length === 1 ? `This pen is a single square, so it's ${k.d}.` : `Think of the ways this pen can make ${signOf(p, pen)}, and what's already taken in its rows and columns. Only ${k.d} fits here.`, aim: k.c, look: k.why === 'only' ? pen.c : k.look, label: 'Fill it in', act: s => write(p, s, k.c, k.d) };
   },
   view(G) {
     const { p } = G, n = p.n, of = []; p.pens.forEach((k, i) => k.c.forEach(c => { of[c] = i; })); let edge = `M0 0H${n}V${n}H0z`; const posts = new Set(['0,0', `0,${n}`, `${n},0`, `${n},${n}`]), big = n > 7 ? .27 : n > 5 ? .24 : .22, col = n > 6 ? 3 : 3;

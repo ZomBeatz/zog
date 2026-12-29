@@ -168,7 +168,8 @@ ZOG.add({
     const text = k.why !== 'only' ? `${k.why === 'this box' ? 'In this box' : 'In ' + k.why}, this is the only cell that can hold ${k.d}.`
       : k.rule45 ? `Every ${k.rule45.split(' ')[0] === 'this' ? 'box' : k.rule45.split(' ')[0]} adds up to ${n * (n + 1) / 2}. Compare that with the group totals around ${k.rule45}, and only ${k.d} fits here.`
         : `Check the ways this group can make ${p.sums[p.cages.indexOf(comb)]}, along with its row, column and box. Only ${k.d} fits here.`;
-    return { text, aim: k.c, look: k.why === 'only' ? comb : k.look, label: 'Fill it in', act: s => write(p, s, k.c, k.d) };
+    const near = [...new Set([...k.why === 'only' ? comb : k.look, k.c])], nudge = { aim: -1, look: near, text: k.why !== 'only' ? `Look at ${k.why}. There's a number that only has one place left to go there.` : k.rule45 ? `Look at this group, and remember that every row, column and box adds up to ${n * (n + 1) / 2}.` : `Look at this group of ${p.sums[p.cages.indexOf(comb)]}. ${comb.length > 1 ? 'One of its cells can only hold one number.' : 'It has only one cell.'}` };
+    return { nudge, text, aim: k.c, look: k.why === 'only' ? comb : k.look, label: 'Fill it in', act: s => write(p, s, k.c, k.d) };
   },
   view(G) {
     const { p } = G, n = p.n, { bh, bw } = houses(n), of = []; p.cages.forEach((a, i) => a.forEach(c => { of[c] = i; })); let walls = '';

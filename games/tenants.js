@@ -51,7 +51,7 @@ function tens(s) {
 function hint(p, s) {
   const way = plan(p, s); if (!way) return { text: 'I can\'t find a way to empty the hill from here.', lost: true }; const q = way[0]; kept = { id: '', way: null };
   const go = s => { act(p, s, q); kept = { id: JSON.stringify([p.w, s.g, s.c]), way: way.slice(1) }; }; if (!q) return { text: `Time to let more ants in. Everyone who's left brings a friend with the same number.`, label: 'Let them in', act: go };
-  const [a, b] = q.map(c => s.g[c]); return { text: `${a === b ? `These two are both ${a}.` : `${a} and ${b} make ten.`} ${sight(p.w, s.g, q)}`, a: q[0], b: q[1], label: 'Check them out', act: go };
+  const [a, b] = q.map(c => s.g[c]); return { nudge: { a: q[0], text: `Look at this ${a}. One of the ants it can see makes ten with it, or has the same number.` }, text: `${a === b ? `These two are both ${a}.` : `${a} and ${b} make ten.`} ${sight(p.w, s.g, q)}`, a: q[0], b: q[1], label: 'Check them out', act: go };
 }
 const T = 'font-family="Roboto,system-ui,sans-serif" font-weight="800"', BUG = '#43180f', LIT = '#ffe09a', DARK = '#6b3020', WALL = '#b85c33';
 const LEGS = 'M.27.45L.12.36M.22.6H.06M.27.76L.13.87M.73.45L.88.36M.78.6H.94M.73.76L.87.87M.44.13Q.4.04.32.05M.56.13Q.6.04.68.05';

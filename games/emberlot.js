@@ -369,9 +369,12 @@ ZOG.add({
       whatif: () => trial.chain.length === 1 ? `A fire here would leave ${nameOf(p, trial.v)} with no open spot.`
         : `Say you lit a fire at 1. That forces ${trial.chain.length === 2 ? 'a fire at 2' : `fires at 2 to ${trial.chain.length}`}, and then ${nameOf(p, trial.v)} has no open spot. So 1 is ruled out.`
     }[k.kind]();
+    /* The first push is free: only where to look, not what's there. */
+    const nudge = k.kind === 'whatif' ? { look: trial.v.cells, aim: [], text: `Look at ${nameOf(p, trial.v)}. There's a spot somewhere, in it or near it, where a fire would leave it with nowhere to go.` }
+      : { look: cellsOf(u), aim: [], text: `Look at ${who}. ${k.kind === 'last' ? `Count the spots ${u.length > 1 ? 'they' : 'it'} still ${u.length > 1 ? 'have' : 'has'} open.` : `Wherever ${u.length > 1 ? 'their fires go' : 'its fire goes'}, it rules out something else.`}` };
     return k.place !== undefined
-      ? { text, look: cellsOf(u), aim: [k.place], label: 'Light it', act: s => { s[k.place] = 2; } }
-      : { text, look: trial ? trial.v.cells.filter(c => s[c] === 1) : left, steps: trial && trial.chain.length > 1 ? trial.chain : [], aim: k.remove, label: 'Rule out', act: s => { k.remove.forEach(c => { s[c] = 1; }); } };
+      ? { nudge, text, look: cellsOf(u), aim: [k.place], label: 'Light it', act: s => { s[k.place] = 2; } }
+      : { nudge, text, look: trial ? trial.v.cells.filter(c => s[c] === 1) : left, steps: trial && trial.chain.length > 1 ? trial.chain : [], aim: k.remove, label: 'Rule out', act: s => { k.remove.forEach(c => { s[c] = 1; }); } };
   },
   view(G) {
     const { p, el } = G, n = p.n, g = geo(p);

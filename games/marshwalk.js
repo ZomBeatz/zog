@@ -161,7 +161,8 @@ ZOG.add({
       const n = lo[k], many = n === 1 ? 'at least one boardwalk' : 'two boardwalks';
       const text = t.hut !== undefined ? (t.rest ? `This hut needs ${p.huts[t.hut][2]}, and its other directions can take ${t.rest} at most. So it needs ${many} this way.` : `This is the only way left for this hut, so it needs ${many} here.`)
         : t.tier === 2 ? `Without ${s.b[k] ? 'a second boardwalk' : 'a boardwalk'} here, some huts would be cut off from the rest.` : `Imagine leaving this ${s.b[k] ? 'at one' : 'empty'} and follow it through: a hut ends up stuck. So it needs ${many}.`;
-      return { text, k, hut: t.hut, label: 'Build it', act: s => { s.b[k] = n; } };
+      const nudge = t.hut !== undefined ? { k: -1, hut: t.hut, text: 'Look at this hut. Count how many boardwalks its other directions can still take.' } : t.tier === 2 ? { k: -1, text: 'You have to be able to walk from any hut to any other. Which huts could still end up cut off?' } : undefined;
+      return { nudge, text, k, hut: t.hut, label: 'Build it', act: s => { s.b[k] = n; } };
     }
   },
   view(G) {
@@ -177,7 +178,7 @@ ZOG.add({
       w, h, cursor: () => ({ cols: p.w, rows: p.h, x: pad, y: pad }),
       draw() {
         const s = G.s, H = G.hint; let o = '';
-        if (H) { const e = L.E[H.k]; o += `<path d="M${e.x0 + .5} ${e.y0 + .5}L${e.x1 + .5} ${e.y1 + .5}" stroke="#ffcf5a" stroke-width=".62" stroke-linecap="round" opacity=".55"/>`; }
+        if (H && H.k < 0 && H.hut !== undefined) { const [x, y] = p.huts[H.hut]; o += `<circle cx="${x + .5}" cy="${y + .5}" r=".62" fill="#ffcf5a" opacity=".55"/>`; } else if (H && H.k >= 0) { const e = L.E[H.k]; o += `<path d="M${e.x0 + .5} ${e.y0 + .5}L${e.x1 + .5} ${e.y1 + .5}" stroke="#ffcf5a" stroke-width=".62" stroke-linecap="round" opacity=".55"/>`; }
         L.E.forEach((e, k) => {
           const n = s.b[k]; if (!n) return;
           const at = n === 2 ? [-.13, .13] : [0];

@@ -389,13 +389,14 @@ const slid = {}, ROW = 10; // how far each row has been swiped, and the most gam
 /** A row for each kind: favorites and the last games you played first, then the new ones. A game that's in view in one row waits further back in the next. */
 function shelves(box, fresh) {
   const last = lately(), stars = starred(), left = id => (last.find(l => l[0] === id) || [])[1], mine = [...last.map(l => l[0]).filter(id => stars.includes(id)), ...stars.filter(id => !left(id))], seen = new Set([...last.map(l => l[0]), ...stars]), games = ids => ids.map(id => ZOG.get(id)).filter(allowed), many = n => `See all ${n}`;
-  const row = (name, list, k, n) => {
-    if (!list.length) return; const s = document.createElement('section'); s.className = 'shelf'; s.setAttribute('aria-label', name); s.innerHTML = `<div class="head"><h2>${name}</h2>${['back', 'on'].map(w => `<button class="slide" tabindex="-1" aria-hidden="true">${w === 'on' ? '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'}</button>`).join('')}</div><div class="line"></div>`;
+  const row = (name, list, k, n, small) => {
+    if (!list.length) return; const s = document.createElement('section'); s.className = small ? 'shelf small' : 'shelf'; s.setAttribute('aria-label', name); s.innerHTML = `<div class="head"><h2>${name}${small ? ` <small>${small}</small>` : ''}</h2>${['back', 'on'].map(w => `<button class="slide" tabindex="-1" aria-hidden="true">${w === 'on' ? '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>'}</button>`).join('')}</div><div class="line"></div>`;
     const line = s.lastChild, [back, on] = s.querySelectorAll('.slide'), ends = () => { back.disabled = line.scrollLeft < 2; on.disabled = line.scrollLeft > line.scrollWidth - line.clientWidth - 2; }; line.append(...list);
-    if (k) { const all = document.createElement('button'); all.className = 'all'; all.textContent = many(n); all.setAttribute('aria-label', `See all ${n} games in ${name}`); all.onclick = () => openKind(k); s.firstChild.append(all); if (n > list.length) { const end = document.createElement('button'); end.className = 'end'; end.textContent = many(n); end.tabIndex = -1; end.setAttribute('aria-hidden', true); end.onclick = all.onclick; line.append(end); } }
+    if (k && n) { const all = document.createElement('button'); all.className = 'all'; all.textContent = many(n); all.setAttribute('aria-label', `See all ${n} games in ${name}`); all.onclick = () => openKind(k); s.firstChild.append(all); if (n > list.length) { const end = document.createElement('button'); end.className = 'end'; end.textContent = many(n); end.tabIndex = -1; end.setAttribute('aria-hidden', true); end.onclick = all.onclick; line.append(end); } }
     [back, on].forEach((b, i) => { b.onclick = () => line.scrollBy({ left: (i ? 1 : -1) * line.clientWidth * .8, behavior: ZOG.still() ? 'auto' : 'smooth' }); }); line.onscroll = () => { if ($('hub').hidden) return; if (k) slid[k] = line.scrollLeft; ends(); };
     box.append(s); if (slid[k]) line.scrollLeft = slid[k]; ends();
   };
+  const each = todays(); if (last.length) row('Today\'s puzzles', each.map(dot), 'today', 0, `${each.filter(did).length} of ${each.length} done`); // small, and only once you've played something
   row('Favorites', mine.slice(0, ROW).map(id => tile(ZOG.get(id), fresh, left(id))), mine.length > 3 && 'Favorites', mine.length); row('Keep playing', last.filter(l => !stars.includes(l[0])).map(([id, lv]) => tile(ZOG.get(id), fresh, lv)));
   const once = new Set(); // some games are of two kinds. They sit in the first of those rows, and See all has them in both
   for (const k of ['New', ...kindsShown()]) {
@@ -404,6 +405,17 @@ function shelves(box, fresh) {
     if (k !== 'New') L.slice(0, ROW).forEach(g => once.add(g.id)); row(k, L.slice(0, ROW).map(g => tile(g, fresh)), k, all.length);
   }
   const every = document.createElement('button'); every.id = 'every'; every.textContent = `All ${ZOG.games.filter(allowed).length} games in one list`; every.onclick = () => openKind('Every'); box.append(every);
+}
+/** The games with a puzzle of the day: the ones you do most often first, then the ones you know. They stay where they are when they're done. */
+const didDay = (g, day = today()) => ((rec(g).days || {})[day] || 0), did = g => didDay(g) > 0;
+function todays() {
+  const n = new Map(ZOG.games.filter(g => g.levels.daily && allowed(g)).map(g => [g, Object.keys(rec(g).days || {}).filter(d => d < today() && d > today() - 30).length * 2 + (tried(g) ? 1 : 0)])); return [...n.keys()].sort((a, b) => n.get(b) - n.get(a));
+}
+/** One of them as a small picture, with a tick once it's done. A game you haven't met yet opens on its own page. */
+function dot(g) {
+  const b = document.createElement('button'), v = didDay(g), half = !v && !!rec(g).games['daily' + today()]; b.className = `dot${v > 0 ? ' done' : v ? ' miss' : half ? ' half' : ''}`; b.style.background = g.theme.rise; b.title = g.name; b.setAttribute('aria-label', `${g.name}: ${g.levels.daily.full.toLowerCase()}${v > 0 ? ', done' : v ? ', missed' : half ? ', in progress' : ''}`);
+  b.innerHTML = `${art(g)}${v > 0 ? '<i><svg viewBox="0 0 20 20"><path d="M4.500 10.500l3.700 3.700 7.300-8"/></svg></i>' : v ? '<i><svg viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8"/></svg></i>' : half ? '<i></i>' : ''}`;
+  b.onclick = () => tried(g) ? carryOn(g, 'daily') : go({ id: g.id }); return b;
 }
 /* ---------- Favorites, and the search box ---------- */
 const liked = () => (Array.isArray(db.fav) ? db.fav : []).filter(id => ZOG.get(id)), starred = () => liked().filter(id => allowed(ZOG.get(id)));

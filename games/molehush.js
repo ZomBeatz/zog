@@ -149,7 +149,8 @@ ZOG.add({
     const text = { full: `This ${n} already has ${n === 1 ? 'its mole' : 'all its moles'} marked, so the other spots around it are safe.`, all: k.moles.length === 1 ? `Only one covered spot is left around this ${n}, and it still needs ${n === 1 ? 'its mole' : 'one more mole'}. So that's where it is.` : `This ${n} has only just enough covered spots left, so they're all moles.`,
       none: 'Every mole is marked, so the rest of the lawn is safe.', pair: `Compare the two outlined numbers. The spots they share settle the ones they don't.`,
       fit: 'Try every way the moles could sit around these numbers: the marked spots come out the same each time.', count: 'Count the moles that are left. Only some layouts use exactly that many.', gift: 'This spot is safe.' }[k.why];
-    return { text, aim: dg ? k.safe : k.moles, look: k.from.length < 5 ? k.from : [], label: dg ? 'Dig' : 'Put up signs',
+    const nudge = !k.from.length || k.from.length > 4 ? undefined : { aim: [], look: k.from, text: k.from.length === 1 ? `Look at this ${n}, and count the covered spots and signs around it.` : k.from.length === 2 ? 'Compare these two numbers. They share some of their spots.' : 'Look at these numbers together. The moles can\'t sit just anywhere around them.' };
+    return { nudge, text, aim: dg ? k.safe : k.moles, look: k.from.length < 5 ? k.from : [], label: dg ? 'Dig' : 'Put up signs',
       act: s => { if (dg) k.safe.forEach(c => { if (s.d[c] !== 1) dig(p, s.d, c); }); else k.moles.forEach(c => { s.d[c] = 2; }); } };
   },
   view(G) {
@@ -184,7 +185,7 @@ ZOG.add({
         });
         if (spot >= 0 && s.d[spot] === 1 && !G.won) o += A[spot].map(c => `<rect x="${c % w}" y="${Math.floor(c / w)}" width="1.01" height="1.01" fill="${s.d[c] === 1 ? '#fff' : '#ffef9a'}" opacity="${s.d[c] === 1 ? .3 : .42}"/>`).join('') + `<rect x="${spot % w + .05}" y="${Math.floor(spot / w) + .05}" width=".9" height=".9" rx=".12" fill="none" stroke="#fff8ea" stroke-width=".07"/>`;
         const ring = (c, col) => `<rect x="${c % w + .06}" y="${Math.floor(c / w) + .06}" width=".88" height=".88" rx=".1" fill="none" stroke="${col}" stroke-width=".11"/>`;
-        if (H) o += H.look.map(c => ring(c, '#6b3d1c')).join('') + H.aim.map(c => ring(c, '#fff')).join('');
+        if (H) o += H.look.map(c => ring(c, H.aim.length ? '#6b3d1c' : '#fff')).join('') + H.aim.map(c => ring(c, '#fff')).join('');
         old = s.d.slice(); g.innerHTML = o;
         [...pad.children].forEach((b, i) => { b.classList.toggle('on', signs === (i === 1)); b.disabled = G.won; });
       },

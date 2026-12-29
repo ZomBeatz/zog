@@ -113,7 +113,8 @@ ZOG.add({
     }
     const text = { sides: 'Given the edges and the settled pieces around it, this one can only sit one way.', whole: 'Any other way, this piece would make a loop, cut roots off from the well, or leave a neighbor stuck.',
       whatif: 'Try this piece the other ways and follow each through: they all end up stuck.' }[last[c]] || 'This piece can only sit one way.';
-    return { text, c, label: 'Set and pin it', act: s => { const k = toGo(p, s.r, c, way()); s.r[c] += k * way(); s.n = (s.n || 0) + k; s.k[c] = 1; } };
+    const x0 = Math.min(Math.floor(c % p.w / 3) * 3, Math.max(0, p.w - 3)), y0 = Math.min(Math.floor(c / p.w / 3) * 3, Math.max(0, p.h - 3)), nudge = { area: [x0, y0, Math.min(3, p.w), Math.min(3, p.h)], text: `Look at this part of the garden. One of its pieces can only sit one way${last[c] === 'whole' ? ', or the roots would go around in a loop or lose the well' : last[c] === 'whatif' ? ', but you have to try the others to see it' : ''}.` };
+    return { nudge, text, c, label: 'Set and pin it', act: s => { const k = toGo(p, s.r, c, way()); s.r[c] += k * way(); s.n = (s.n || 0) + k; s.k[c] = 1; } };
   },
   view(G) {
     const { p, el } = G, { w, h } = p, M = p.wrap ? .5 : .06, B = p.wrap ? .5 : 0, xy = c => [c % w, Math.floor(c / w)];
@@ -132,7 +133,7 @@ ZOG.add({
           const [c, a, b] = spots[i], x = xy(c)[0] + a, y = xy(c)[1] + b; e.setAttribute('class', 'cell' + (g.has(c) ? ' wet' : '') + (s.k[c] ? ' pinned' : ''));
           e.children[1].style.transform = `translate(${x + .5}px,${y + .5}px) rotate(${s.r[c] * 90}deg)`;
         });
-        mark.innerHTML = G.hint ? (([x, y]) => `<rect x="${x + .04}" y="${y + .04}" width=".92" height=".92" rx=".08" fill="none" stroke="#fff" stroke-width=".08"/>`)(xy(G.hint.c)) : '';
+        mark.innerHTML = G.hint && G.hint.area ? (([x, y, a, b]) => `<rect x="${x + .04}" y="${y + .04}" width="${a - .08}" height="${b - .08}" rx=".08" fill="none" stroke="#fff" stroke-width=".08" stroke-dasharray=".22 .14"/>`)(G.hint.area) : G.hint && G.hint.c !== undefined ? (([x, y]) => `<rect x="${x + .04}" y="${y + .04}" width=".92" height=".92" rx=".08" fill="none" stroke="#fff" stroke-width=".08"/>`)(xy(G.hint.c)) : '';
       },
       tap(x, y) { const c = at(x - B, y - B); if (c >= 0 && !p.stakes.includes(c) && !G.s.k[c]) G.commit(s => { s.r[c] += way(); s.n = (s.n || 0) + 1; }); },
       hold(x, y) { const c = at(x - B, y - B); if (c >= 0 && !p.stakes.includes(c)) G.commit(s => { s.k[c] ^= 1; }); }

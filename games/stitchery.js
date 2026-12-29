@@ -262,7 +262,7 @@ ZOG.add({
     const need = !q.length ? 'has no stitches' : `needs ${q.length === 1 ? q[0] : q.slice(0, -1).join(', ') + ' and ' + q[q.length - 1]}`;
     const say = !q.length ? 'so all of it stays empty.' : !on && k.L.cells.filter(c => s[c] === 1).length === q.reduce((a, b) => a + b) ? 'and has them all, so the rest is empty.'
       : `and every way to fit ${q.length === 1 ? 'that' : 'them'} ${on && off ? 'agrees on the outlined squares.' : on ? 'stitches the outlined squares.' : 'leaves the outlined squares empty.'}`;
-    return { text: `${who} ${need}, ${say}`, aim: k.set.map(e => e[0]), look: k.L, label: 'Fill in', act: s => { k.set.forEach(([c, x]) => { s[c] = x; }); } };
+    return { nudge: { aim: [], look: k.L, text: `Look at ${who.toLowerCase()}. ${!q.length ? 'What does a 0 mean?' : 'Its numbers settle some squares, wherever the groups go.'}` }, text: `${who} ${need}, ${say}`, aim: k.set.map(e => e[0]), look: k.L, label: 'Fill in', act: s => { k.set.forEach(([c, x]) => { s[c] = x; }); } };
   },
   /* On the biggest boards a square is smaller than a fingertip, so there's a closer look: the numbers stay at the edges, and a small copy of the picture in the corner shows where you are. */
   view(G) {
