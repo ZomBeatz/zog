@@ -90,10 +90,10 @@ function step(p, k, max) {
   return null;
 }
 
-/* Lessons on a 5 by 5 lawn with three moles: what each one teaches, where digging starts, the moles, signs that are already up, and what to say. */
+/* Lessons on a 5 by 5 lawn with three moles: what each one teaches, where digging starts, the moles, flags that are already up, and what to say. */
 const LESSONS = [
-  ['A number with just enough spots', 0, [13, 14, 17], [], 'The 1 in the second row touches only one covered spot, so that\'s where its mole is. Hold that spot to put up a sign. The 2s next to it have just enough spots too.'],
-  ['A number that has all its moles', 23, [3, 9, 11], [11], 'One mole is already marked. The 1 to the right of the sign touches it, so it has its one mole, and the other spots around it are safe. Tap that 1 to dig them all at once.'],
+  ['A number with just enough spots', 0, [13, 14, 17], [], 'The 1 in the second row touches only one covered spot, so that\'s where its mole is. Tap that 1 to flag it. The 2s next to it have just enough spots too.'],
+  ['A number that has all its moles', 23, [3, 9, 11], [11], 'One mole already has a flag. The 1 to the right of the flag touches it, so it has its one mole, and the other spots around it are safe. Tap that 1 to dig them all at once.'],
   ['Comparing two numbers', 1, [8, 18, 19], [], 'The top 1 touches two covered spots, and one of them has the mole. The 1 below it touches the same two, and one more. So that one more is safe.']
 ];
 const LEARN = ZOG.lessons(LESSONS.map(q => q[0]));
@@ -122,76 +122,77 @@ async function make(r, level, breathe, num) {
 
 const INK = ['', '#7a4a1f', '#b8391f', '#7b2a86', '#1d4f9c', '#0d6b62', '#8f1546', '#222', '#222'];
 const mole = awake => `<ellipse cy=".25" rx=".43" ry=".15" fill="#5c3a20"/><path d="M-.3.24C-.33-.2-.18-.36 0-.36S.33-.2.3.24z" fill="#4a3b45"/><ellipse cy=".07" rx=".17" ry=".12" fill="#7d6572"/><ellipse cy=".02" rx=".07" ry=".05" fill="#ff9db0"/>${awake ? '<circle cx="-.12" cy="-.13" r=".075" fill="#fff"/><circle cx=".12" cy="-.13" r=".075" fill="#fff"/><circle cx="-.12" cy="-.13" r=".035"/><circle cx=".12" cy="-.13" r=".035"/><ellipse cy=".13" rx=".05" ry=".04" fill="#2a1a20"/>' : '<path d="M-.18-.12q.06.06.12 0M.06-.12q.06.06.12 0" fill="none" stroke="#fff" stroke-width=".04" stroke-linecap="round"/>'}<path d="M-.33.2l.1-.08.06.1zM.33.2l-.1-.08-.06.1z" fill="#ffb7a8"/>`;
-const sign = '<path d="M-.03-.05h.08v.42h-.08z" fill="#6b431f"/><rect x="-.3" y="-.33" width=".6" height=".38" rx=".06" fill="#fff3d0" stroke="#6b431f" stroke-width=".05"/><path d="M-.17-.22h.13l-.13.16h.13M.05-.2h.1l-.1.13h.1" fill="none" stroke="#b8391f" stroke-width=".05" stroke-linejoin="round" stroke-linecap="round"/>';
+const flag = '<path d="M-.2-.38h.075v.74h-.075z" fill="#6b431f"/><path d="M-.3.38q.14-.1.28 0z" fill="#6b431f"/><path d="M-.125-.37q.11-.07.22 0t.22 0v.34q-.11.07-.22 0t-.22 0z" fill="#d8392b" stroke="#7d1a12" stroke-width=".035" stroke-linejoin="round"/><path d="M-.05-.27h.12l-.12.15h.12M.14-.24h.1l-.1.12h.1" fill="none" stroke="#fff" stroke-width=".04" stroke-linejoin="round" stroke-linecap="round"/>', spade = '<path d="M-.05-.42h.1v.4h-.1z" fill="#8a5a2c"/><path d="M-.15-.45h.3v.09h-.3z" fill="#6b431f"/><path d="M-.19-.04h.38v.24q-.02.17-.19.26-.17-.09-.19-.26z" fill="#c3cbd2" stroke="#5c6670" stroke-width=".035" stroke-linejoin="round"/>';
 
 ZOG.add({
-  id: 'molehush', name: 'Molehush', kind: 'Careful digging',
-  keys: 'Arrow keys pick a spot, Enter or Space digs it, and X puts up a sign.',
+  id: 'molehush', name: 'Molehush', kind: 'Careful digging', noBack: true, room: true, unit: 'lawn',
+  keys: 'Arrow keys pick a spot, Enter or Space digs it, and X puts up a flag. With a mouse, the right button does that too.',
   goal: 'Dig up the whole lawn without waking a mole. Each number tells how many sleeping moles touch that spot. You never have to guess.',
   theme: { bg: '#9ad873', rise: '#bdea9f', line: '#6db548', text: '#17330f', dim: '#2f5722', hot: '#6b3d1c', ink: '#fff8ea' },
-  art: `<rect width="120" height="90" fill="#57a33f"/><path d="M0 0h30v30H0zM60 0h30v30H60zM30 30h30v30H30zM90 30h30v30H90zM0 60h30v30H0z" fill="#65b54a"/><path d="M60 30h30v30h30v30H30V60h30z" fill="#ecd3a8"/><path d="M60 60h30v30H60z" fill="#e3c594"/><g font-family="Roboto,system-ui,sans-serif" font-size="21" font-weight="800" text-anchor="middle"><text x="75" y="53" fill="${INK[3]}">3</text><text x="45" y="83" fill="${INK[2]}">2</text><text x="105" y="83" fill="${INK[1]}">1</text></g><g transform="translate(46 44) scale(33)">${mole(false)}</g><g transform="translate(105 45) scale(28)">${sign}</g><g transform="translate(75 16) scale(28)">${sign}</g><g fill="none" stroke="#fff" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M20 24h8l-8 9h8M9 10h6l-6 7h6"/></g>`.replace('2.500', '2.5'),
-  rules: ["Dig up every spot that has no mole.", "A number is how many moles are asleep in the eight spots around it. A dug spot with no number has none.", "Hold a covered spot, or switch to Put up signs, to mark a mole.", "Tap a number that has all its moles marked to dig the rest around it.", "<b>Shade the spots a number touches</b> shows them when you tap a number, or point at it.", "You never have to guess. If you wake a mole, tap Undo."],
+  art: `<rect width="120" height="90" fill="#57a33f"/><path d="M0 0h30v30H0zM60 0h30v30H60zM30 30h30v30H30zM90 30h30v30H90zM0 60h30v30H0z" fill="#65b54a"/><path d="M60 30h30v30h30v30H30V60h30z" fill="#ecd3a8"/><path d="M60 60h30v30H60z" fill="#e3c594"/><g font-family="Roboto,system-ui,sans-serif" font-size="21" font-weight="800" text-anchor="middle"><text x="75" y="53" fill="${INK[3]}">3</text><text x="45" y="83" fill="${INK[2]}">2</text><text x="105" y="83" fill="${INK[1]}">1</text></g><g transform="translate(46 44) scale(33)">${mole(false)}</g><g transform="translate(105 45) scale(28)">${flag}</g><g transform="translate(75 16) scale(28)">${flag}</g><g fill="none" stroke="#fff" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M20 24h8l-8 9h8M9 10h6l-6 7h6"/></g>`.replace('2.500', '2.5'),
+  rules: ["Dig up every spot that has no mole. Wake one, and the lawn is lost.", "A number is how many moles are asleep in the eight spots around it. A dug spot with no number has none.", "<b>Flags:</b> hold a covered spot for a moment to put up a flag. Or tap <b>Flag</b> under the lawn, and every tap puts one up. A spot with a flag can't be dug by accident.", "<b>Tap a number</b> that has just enough covered spots left, and they all get their flags at once.", "<b>Tap a number</b> that has all its flags to dig the rest around it. If a flag is wrong, that wakes a mole!", "<b>Shade the spots a number touches</b> shows them when you tap a number, or point at it.", "You never have to guess. Think it through before you dig, because you can't take it back."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}, ${v.moles} moles` }]).concat([['daily', ZOG.daily('Daily lawn')], ['learn', LEARN.level]])),
   options: [{ key: 'near', label: 'Shade the spots a number touches', def: false, school: true }], log: LEARN.log, page: LEARN.page,
   make,
-  start(p) { const d = Array(p.w * p.h).fill(0); dig(p, d, p.first); for (const c of p.signs || []) d[c] = 2; return { d, hit: -1 }; }, // 0 covered, 1 dug, 2 signposted
+  start(p) { const d = Array(p.w * p.h).fill(0); dig(p, d, p.first); for (const c of p.signs || []) d[c] = 2; return { d, hit: -1 }; }, // 0 covered, 1 dug, 2 flagged. hit = the mole that woke up
+  lost: (p, s) => s.hit >= 0 && 'You woke a mole! It looks quite cross.',
+  after: (R, { lv, p, good, again }) => good || p.lesson !== undefined ? null : again ? { text: 'New lawn', go() {}, lv } : { text: 'Same lawn again', go() {}, lv, n: p.num },
   won: (p, s) => s.hit < 0 && numbers(p).every((n, c) => n < 0 || s.d[c] === 1),
   status(p, s) {
-    if (s.hit >= 0) return 'You woke a mole! Tap Undo to tuck it back in.';
     const n = p.moles.length - s.d.filter(v => v === 2).length; if (p.lesson !== undefined && n >= 0) return LESSONS[p.lesson][4];
-    return n < 0 ? 'More signs than moles. One of them is wrong.' : `${n} ${n === 1 ? 'mole' : 'moles'} left to mark. Tap to dig, hold to put up a sign.`;
+    return n < 0 ? 'More flags than moles. One of them is wrong.' : `${n} ${n === 1 ? 'mole' : 'moles'} left to flag. Tap to dig, hold to put up a flag.`;
   },
   hint(p, s) {
     const N = numbers(p), w = s.d.findIndex((v, c) => v === 2 && N[c] >= 0);
-    if (s.hit >= 0) return { text: 'Shh! Tuck the mole back in and carry on.', aim: [s.hit], look: [], label: 'Tuck it in', act: s => { s.d[s.hit] = 2; s.hit = -1; } };
-    if (w >= 0) return { text: "There's no mole under this sign.", aim: [w], look: [], label: 'Take it down', act: s => { s.d[w] = 0; } };
+    if (w >= 0) return { text: "There's no mole under this flag.", aim: [w], look: [], label: 'Take it down', act: s => { s.d[w] = 0; } };
     const k = step(p, s.d.slice(), 3) || { safe: [N.findIndex((v, c) => v >= 0 && s.d[c] !== 1)], moles: [], from: [], why: 'gift' }, n = k.from.length ? N[k.from[0]] : 0, dg = k.safe.length > 0;
-    const text = { full: `This ${n} already has ${n === 1 ? 'its mole' : 'all its moles'} marked, so the other spots around it are safe.`, all: k.moles.length === 1 ? `Only one covered spot is left around this ${n}, and it still needs ${n === 1 ? 'its mole' : 'one more mole'}. So that's where it is.` : `This ${n} has only just enough covered spots left, so they're all moles.`,
-      none: 'Every mole is marked, so the rest of the lawn is safe.', pair: `Compare the two outlined numbers. The spots they share settle the ones they don't.`,
+    const text = { full: `This ${n} already has ${n === 1 ? 'its mole' : 'all its moles'} flagged, so the other spots around it are safe.`, all: k.moles.length === 1 ? `Only one covered spot is left around this ${n}, and it still needs ${n === 1 ? 'its mole' : 'one more mole'}. So that's where it is.` : `This ${n} has only just enough covered spots left, so they're all moles.`,
+      none: 'Every mole has a flag, so the rest of the lawn is safe.', pair: `Compare the two outlined numbers. The spots they share settle the ones they don't.`,
       fit: 'Try every way the moles could sit around these numbers: the marked spots come out the same each time.', count: 'Count the moles that are left. Only some layouts use exactly that many.', gift: 'This spot is safe.' }[k.why];
-    const nudge = !k.from.length || k.from.length > 4 ? undefined : { aim: [], look: k.from, text: k.from.length === 1 ? `Look at this ${n}, and count the covered spots and signs around it.` : k.from.length === 2 ? 'Compare these two numbers. They share some of their spots.' : 'Look at these numbers together. The moles can\'t sit just anywhere around them.' };
-    return { nudge, text, aim: dg ? k.safe : k.moles, look: k.from.length < 5 ? k.from : [], label: dg ? 'Dig' : 'Put up signs',
+    const nudge = !k.from.length || k.from.length > 4 ? undefined : { aim: [], look: k.from, text: k.from.length === 1 ? `Look at this ${n}, and count the covered spots and flags around it.` : k.from.length === 2 ? 'Compare these two numbers. They share some of their spots.' : 'Look at these numbers together. The moles can\'t sit just anywhere around them.' };
+    return { nudge, text, aim: dg ? k.safe : k.moles, look: k.from.length < 5 ? k.from : [], label: dg ? 'Dig' : k.moles.length > 1 ? 'Put up flags' : 'Put up a flag',
       act: s => { if (dg) k.safe.forEach(c => { if (s.d[c] !== 1) dig(p, s.d, c); }); else k.moles.forEach(c => { s.d[c] = 2; }); } };
   },
   view(G) {
-    const { p, el, pad } = G, { w, h } = p, N = numbers(p), A = around(p), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? -1 : Math.floor(y) * w + Math.floor(x);
-    let signs = false, old = null, spot = -1; // spot = the number whose neighbors are shaded
+    const { p, el, pad } = G, big = (a, b) => Math.min(1 / a, G.tall / b), turn = G.tall > 0 && big(p.h, p.w) > 1.05 * big(p.w, p.h), w = turn ? p.h : p.w, h = turn ? p.w : p.h, N = numbers(p), A = around(p); // the lawn lies on its side when that makes the spots bigger
+    const X = c => turn ? Math.floor(c / p.w) : c % p.w, Y = c => turn ? p.w - 1 - c % p.w : Math.floor(c / p.w), at = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= w || y >= h ? -1 : turn ? x * p.w + p.w - 1 - y : y * p.w + x; };
+    let flags = !!G.flags, old = null, spot = -1; // spot = the number whose neighbors are shaded
     const point = c => { const to = c >= 0 && G.s.d[c] === 1 && N[c] > 0 && !G.won && G.opt('near') ? c : -1; if (to !== spot) { spot = to; return true; } return false; };
     el.innerHTML = `<svg viewBox="-.06 -.06 ${w + .12} ${h + .12}"><rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".14" fill="#3c7a2a"/><g></g></svg>`; const seat = el.firstChild; seat.onpointermove = e => { if (e.pointerType !== 'mouse') return; const b = seat.getBoundingClientRect(); if (point(at((e.clientX - b.left) / b.width * (w + .12) - .06, (e.clientY - b.top) / b.height * (h + .12) - .06))) G.draw(); }; seat.onpointerleave = e => { if (e.pointerType === 'mouse' && point(-1)) G.draw(); };
     const g = el.querySelector('g');
     pad.style.gridTemplateColumns = '1fr 1fr';
-    pad.innerHTML = '<button class="key">Dig</button><button class="key">Put up signs</button>';
-    pad.onclick = e => { const i = [...pad.children].indexOf(e.target.closest('button')); if (i >= 0) { signs = i === 1; G.draw(); } };
+    if (G.s.hit >= 0) { G.s.d[G.s.hit] = 2; G.s.hit = -1; } // from when you could still tuck a mole back in
+    pad.innerHTML = [['Dig', spade], ['Flag', flag]].map(([t, q]) => `<button class="key lawnkey"><svg viewBox="-.5 -.5 1 1" aria-hidden="true">${q}</svg>${t}</button>`).join('');
+    pad.onclick = e => { const i = [...pad.children].indexOf(e.target.closest('button')); if (i >= 0) { flags = G.flags = i === 1; ZOG.noise('tap', .6); G.draw(); } };
     const open = (s, c) => { if (N[c] < 0) s.hit = c; else dig(p, s.d, c); };
-    const act = (c, sign) => {
-      if (c < 0 || G.s.hit >= 0) return; const news = point(c);
-      const v = G.s.d[c];
-      if (v === 1) { // tap a finished number to dig the rest around it
-        if (N[c] && A[c].filter(d => G.s.d[d] === 2).length === N[c]) G.commit(s => { for (const d of A[c]) if (!s.d[d] && s.hit < 0) open(s, d); }); else if (news) G.draw();
-      } else if (sign) G.commit(s => { s.d[c] = v ? 0 : 2; }); else if (!v) G.commit(s => open(s, c));
+    const act = (c, up) => {
+      if (c < 0 || G.won) return; const news = point(c), v = G.s.d[c];
+      if (v === 1) { // tap a number with just enough covered spots to flag them all, and one with all its flags to dig the rest
+        const U = A[c].filter(d => !G.s.d[d]), n = N[c] - A[c].filter(d => G.s.d[d] === 2).length; if (N[c] && U.length && !n) G.commit(s => { for (const d of U) if (!s.d[d] && s.hit < 0) open(s, d); }); else if (N[c] && U.length && n === U.length) { ZOG.noise('place', .7); G.commit(s => { for (const d of U) s.d[d] = 2; }); } else if (news) G.draw();
+      } else if (up) { ZOG.noise(v ? 'tap' : 'place', .7); G.commit(s => { s.d[c] = v ? 0 : 2; }); } else if (!v) G.commit(s => open(s, c));
     };
     return {
-      w, h, cursor: () => ({ cols: w, rows: h }),
+      w, h, at: c => [X(c) + .5, Y(c) + .5], cursor: () => ({ cols: w, rows: h }),
       draw() {
         const s = G.s, H = G.hint; let o = '';
         s.d.forEach((v, c) => {
-          const x = c % w, y = Math.floor(c / w), T = `transform="translate(${x + .5} ${y + .5})"`, alt = (x + y) & 1;
+          const x = X(c), y = Y(c), T = `transform="translate(${x + .5} ${y + .5})"`, alt = (x + y) & 1;
           o += `<rect x="${x}" y="${y}" width="1.01" height="1.01" fill="${v === 1 ? (alt ? '#e6ca9b' : '#efd8b0') : alt ? '#58a540' : '#66b64b'}"/>`;
           if (v === 1) { if (N[c]) o += `<text ${T} dy=".23" font-size=".64" font-weight="800" text-anchor="middle" fill="${INK[N[c]]}">${N[c]}</text>`; }
           else if (c === s.hit) o += `<rect x="${x}" y="${y}" width="1.01" height="1.01" fill="#ffb09a"/><g ${T}><g class="pop">${mole(true)}</g></g>`;
-          else if (G.won) o += `<g ${T}>${mole(false)}</g>`;
-          else if (v === 2) o += `<g ${T}><g class="${old && old[c] !== 2 ? 'pop' : ''}">${sign}</g></g>`;
+          else if (G.won && N[c] < 0 && (s.hit < 0 || v !== 2)) o += `<g ${T}>${mole(false)}</g>`;
+          else if (v === 2) o += `<g ${T}><g class="${old && old[c] !== 2 ? 'pop' : ''}"><g transform="scale(1.16)">${flag}</g></g>${s.hit >= 0 && N[c] >= 0 ? '<path d="M-.34-.34L.34.34M.34-.34L-.34.34" stroke="#17330f" stroke-width=".1" stroke-linecap="round"/>' : ''}</g>`;
           else o += `<path d="M${x + .3} ${y + .66}l.05-.16.05.16M${x + .6} ${y + .4}l.05-.16.05.16" fill="none" stroke="#3f8a2b" stroke-width=".04" stroke-linejoin="round" stroke-linecap="round"/>`;
         });
-        if (spot >= 0 && s.d[spot] === 1 && !G.won) o += A[spot].map(c => `<rect x="${c % w}" y="${Math.floor(c / w)}" width="1.01" height="1.01" fill="${s.d[c] === 1 ? '#fff' : '#ffef9a'}" opacity="${s.d[c] === 1 ? .3 : .42}"/>`).join('') + `<rect x="${spot % w + .05}" y="${Math.floor(spot / w) + .05}" width=".9" height=".9" rx=".12" fill="none" stroke="#fff8ea" stroke-width=".07"/>`;
-        const ring = (c, col) => `<rect x="${c % w + .06}" y="${Math.floor(c / w) + .06}" width=".88" height=".88" rx=".1" fill="none" stroke="${col}" stroke-width=".11"/>`;
+        if (spot >= 0 && s.d[spot] === 1 && !G.won) o += A[spot].map(c => `<rect x="${X(c)}" y="${Y(c)}" width="1.01" height="1.01" fill="${s.d[c] === 1 ? '#fff' : '#ffef9a'}" opacity="${s.d[c] === 1 ? .3 : .42}"/>`).join('') + `<rect x="${X(spot) + .05}" y="${Y(spot) + .05}" width=".9" height=".9" rx=".12" fill="none" stroke="#fff8ea" stroke-width=".07"/>`;
+        const ring = (c, col) => `<rect x="${X(c) + .06}" y="${Y(c) + .06}" width=".88" height=".88" rx=".1" fill="none" stroke="${col}" stroke-width=".11"/>`;
         if (H) o += H.look.map(c => ring(c, H.aim.length ? '#6b3d1c' : '#fff')).join('') + H.aim.map(c => ring(c, '#fff')).join('');
         old = s.d.slice(); g.innerHTML = o;
-        [...pad.children].forEach((b, i) => { b.classList.toggle('on', signs === (i === 1)); b.disabled = G.won; });
+        [...pad.children].forEach((b, i) => { b.classList.toggle('on', flags === (i === 1)); b.setAttribute('aria-pressed', flags === (i === 1)); b.disabled = G.won; });
       },
-      aimed(i, j) { if (point(j * w + i)) G.draw(); },
-      tap(x, y) { act(at(x, y), signs); },
-      hold(x, y) { const c = at(x, y); if (c >= 0 && G.s.d[c] !== 1) act(c, !signs); }
+      aimed(i, j) { if (point(at(i + .5, j + .5))) G.draw(); },
+      tap(x, y) { act(at(x, y), flags); }, wait: 240,
+      hold(x, y) { const c = at(x, y); if (c >= 0 && G.s.d[c] !== 1) act(c, true); } // always a flag, so a slow finger never digs
     };
   }
 });

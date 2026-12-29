@@ -2,7 +2,7 @@
 
 Endless puzzles and games, made on your device, with three daily trials to win a crown. Your result of the day can be copied as a little drawing of squares, to paste in a message. Finishing without hints earns coins, and coins buy hints when you're stuck. There's nothing to pay for, ever. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
 
-**[Play the demo](https://zombeatz.github.io/zog/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
+**[Play the demo](https://zog.zombeatzmedia.com/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
 
 - **Emberlot:** one campfire per row, column and lot, never touching
 - **Numbskull:** classic sudoku with notes, a pause button and a new daily puzzle, from 4 by 4 boards with pictures up to Nightmare. Short lessons teach the tricks
@@ -30,14 +30,14 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Tombstack:** spooky solitaire where every deal can be won, or shuffled at random if you like
 - **Spider:** the classic Spider solitaire with one, two or four suits. Every deal can be won
 - **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won, and has a number to share
-- **Cardigan:** word solitaire. File word cards by topic, with as many moves as you like or a set number
+- **Cardigan:** word solitaire. File word cards by topic, from about 30 cards up to 100, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families, or make families of your own and share them
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
 - **Wafflock:** fit funny-shaped fillings into a waffle, and get every strawberry eaten
 - **Toadstool:** hop the toads from stool to stool until every stool holds one color, with a new pond every day
 - **Shellmates:** take matching finds off a pile of beach treasure, two by two
 - **Bumpiter:** drop planets into a jar, and bump two of a kind together to make the next bigger one
-- **Trapdormouse:** a dormouse is asleep at the top of a hollow tree, and heroes want to climb up and wake it. Fill the tree with rooms that scare them off: what comes after what makes all the difference. 30 puzzles, and whole runs with a new room every night
+- **Trapdormouse:** a dormouse is asleep at the top of a hollow tree, and heroes run up through it to wake it. Every room has a trap, and you set it off by tapping it at the right moment. Chain them, drop heroes on each other's heads, and wake nobody. 32 nights, and whole runs with a new room after every night
 - **Catchameleon:** it's bath day, and nobody wants one, from the Buttercub to the Teapotamus. Blow a soap bubble, steer it around the thistles to a muddy critter, and wash it in there while it pushes to get out. 37 of them in six places, each with its own habits, and a bath book to fill
 - **Baarricade:** tower defense, with haircuts. Sheep are after your cabbages, and a sheep without wool is too embarrassed to go on. Three ways to play: the trail (they follow a path), the maze (an open field, and what you put down is the maze), and the raid, where you're the sheep and send them past somebody else's gadgets.
 - **Raccoonival:** a party with eighteen quick games, you against three raccoons: race to blow up a balloon till it goes bang, freeze for the owl, bump them off a raft, find a stump when the music stops, keep your eyes on the acorn, hop over lily pads, throw water balloons, stack pancakes and more. First to enough stars wins

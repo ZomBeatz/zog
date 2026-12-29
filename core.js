@@ -99,7 +99,7 @@ var ZOG = (function () {
     };
     (function loop(now) {
       if (!G.el.contains(node)) return; requestAnimationFrame(loop); // stops once another screen takes over
-      if (!G.alive()) { o.going = false; return; } if (o.going && last && now - last > 1500) { o.going = false; paused(); }
+      if (!G.alive()) { if (o.going) { o.going = false; if (document.hidden) paused(); } return; } if (o.going && last && now - last > 1500) { o.going = false; paused(); }
       const on = o.going && !G.won; let dt = last ? Math.min(.1, (on ? steady(now - last) : now - last) / 1000) : 0; last = now; if (on) { lively = now; if (first) { first = false; dt = 1 / 120; } o.n = dt * 60; step(dt); o.n = 0; ZOG.hear(G); } // begins halfway between two ticks, so a hair more or less never matters
     })(0);
     return o;
@@ -323,7 +323,7 @@ var ZOG = (function () {
     /** Things a player can switch off. */
     const options = [
       { key: 'clash', label: 'Point out numbers that repeat', def: true }, { key: 'same', label: 'Shade the same number everywhere', def: true }, { key: 'near', label: boxes ? 'Shade the row, column and box' : 'Shade the row and column', def: true },
-      { key: 'rub', label: 'Rub out notes that stop being possible', def: true }, { key: 'left', label: 'Show how many of each number are left', def: true }, { key: 'rest', label: 'Pause by itself', def: true }, { key: 'time', label: 'Show the timer', def: true }
+      { key: 'rub', label: 'Erase notes that stop being possible', def: true }, { key: 'left', label: 'Show how many of each number are left', def: true }, { key: 'rest', label: 'Pause by itself', def: true }, { key: 'time', label: 'Show the timer', def: true }
     ];
     const PEN = 'M4 20l1.2-4.6L15.8 4.8a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.6 18.8z', PENS = { u: '<path d="M9 5L3.5 10.5 9 16v-3.7c5-.3 8.7 1.2 11.5 5.2C19.5 11.5 15.5 8.8 9 8.7z" fill="currentColor"/>', 0: '<path d="M13.5 4.3l6.2 6.2a1.5 1.5 0 0 1 0 2.1L13 19.3H8.2l-4-4a1.5 1.5 0 0 1 0-2.1l7.2-8.9a1.5 1.5 0 0 1 2.1 0z" fill="currentColor"/><path d="M7.7 9.8l6.7 6.7" stroke="var(--bg)" stroke-width="1.6"/>', f: `<path d="${PEN}" fill="currentColor" transform="translate(-2 -1)"/><path d="M14 15h8M14 18.5h8M14 22h8" stroke="currentColor" stroke-width="1.9"/>`, n: `<path d="${PEN}" fill="currentColor"/>`, h: '<path d="M12 2.5a6.7 6.7 0 0 1 3.9 12.1c-.7.6-1 1.2-1 2H9.1c0-.8-.3-1.4-1-2A6.7 6.7 0 0 1 12 2.5zM9.2 18.2h5.6v1.4H9.2zM10 20.7h4c-.3.9-1 1.4-2 1.4s-1.7-.5-2-1.4z" fill="currentColor"/>' };
     /** The board. o has: back and lines = drawings under and over the selected cell, given = cells you can't change, bad(s) = cells to show in red, top(s) = anything drawn with the numbers, put(s, c, d, rub), marks(k) = [across, down, size] of a pencil mark, more(c) = other cells that must differ from c, and colors = [given, written in, notes, repeated]. */

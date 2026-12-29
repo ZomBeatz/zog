@@ -211,7 +211,7 @@ ZOG.add({
   art: `<rect width="120" height="90" fill="#8fd3f0"/><path d="M0 72H120V90H0z" fill="#6cbf6a"/><path d="M26 34H94V80H26z" fill="#fff3df"/><path d="M26 58H94V80H26z" fill="#7a55d6"/><path d="M60 6L100 32H20z" fill="${PINK}"/>${range(8).map(i => `<path d="M${20 + i * 10} 32h10v7a5 5 0 0 1-10 0z" fill="${i % 2 ? '#fff' : PINK}"/>`).join('')}<path d="M60 6V1l9 3-9 3" fill="#ffc72e"/><g transform="translate(62 54) scale(9)">${DUCK(0)}</g><circle cx="106" cy="50" r="8" fill="#ffc72e"/><path d="M106 58v16" stroke="${INK}"/><circle cx="13" cy="44" r="8" fill="#e23b3b"/><path d="M13 52v22" stroke="${INK}"/>`,
   rules: ['Pick a booth. Each one is a short game based on a well-known test, and your scores stay on this device.', '<b>High Striker</b> (reaction time): tap the moment the light turns green. Your score is the middle one of five times.', '<b>Ticket Booth</b> (digit span): remember a number and type it back. It gets one digit longer until you miss twice in a row.', '<b>Balloon Pop</b> (trail making): pop balloons in order, first 1, 2, 3, then 1, A, 2, B. Faster is better.', '<b>Paint Booth</b> (Stroop test): say what color the paint is, not what the word says. 30 seconds.',
     '<b>Hook a Duck</b> (go or no-go): tap every duck, but leave the ones in top hats.', '<b>Mirror Maze</b> (mental rotation): is it the same shape turned around, or a mirror image? 45 seconds.', '<b>Light Board</b> (visual memory): remember which lights were on. Three misses use up a chance, and you have three chances.', '<b>Bullseye</b> (aim): hit 30 targets. Your score is the average time for each one.', '<b>Guest List</b> (verbal memory): say if each word is new or one you\'ve already seen. Three mistakes and it\'s over.', '<b>Cup Trick</b> (the chimp test): find where the numbers are, then tap 1 and they all hide. Tap the rest in order.', '<b>Sign Painter</b> (typing): type the sentence. Only the right letter moves you on.', '<b>Copycat</b> (sequence memory): copy the lights in order. It gets one longer each time, and one slip ends it.',
-    'In Paint Booth and Mirror Maze, a wrong answer takes away a point, so guessing doesn\'t help.', 'Compare your scores with your own, not with other people\'s. Phones differ, and so do days: sleep and noise matter.', 'These are for fun. They can\'t diagnose anything, so talk to a doctor if you\'re worried about your memory or thinking.', '<b>Try it out first</b> gives you a few easy goes with other questions. They aren\'t written down, and neither is a try that ends at zero.', 'A <b>fair day</b> is four booths in a row, with all your scores on one ticket.', 'If you leave in the middle, that try starts again.'],
+    'In Paint Booth and Mirror Maze, a wrong answer takes away a point, so guessing doesn\'t help.', 'Compare your scores with your own, not with other people\'s. Phones differ, and so do days: sleep and noise matter.', 'These are for fun. They can\'t diagnose anything, so talk to a doctor if you\'re worried about your memory or thinking.', '<b>Try it out first</b> gives you a few easy goes with other questions. They aren\'t written down, and neither is a try that ends at zero.', 'A <b>fair day</b> is four booths in a row, with all your scores on one ticket. There\'s a short rest before each one.', 'If you leave in the middle, that try starts again.'],
   keys: 'Space or Enter starts, and P is for a practice try. Then type numbers and letters as they are, use the left and right arrows or the number keys for the answers, and the arrow keys and Enter to pick something on the board. Space is for tapping.',
   levels: Object.fromEntries([['day', { name: 'Fair day', info: 'Four booths in a row', solo: true, get off() { return open().length < 4; } }]].concat(Object.entries(TESTS).map(([k, T]) => [k, { name: T.name, info: T.info, solo: true, get off() { return closed().includes(k); }, best: (n, R) => record(R, k).length ? 'best ' + T.unit(top(T, record(R, k))) : '' }]))),
   async make(r, level) {
@@ -221,7 +221,7 @@ ZOG.add({
   start: p => p.four ? { i: 0, got: [], b: fresh(p.ps[0]), done: 0 } : fresh(p), won: (p, s) => !!s.done && !s.try, lost: () => false,
   clock: (p, s) => s.done ? '' : p.four ? `Booth ${s.i + 1} of 4` : s.try ? 'Practice' : TESTS[p.test].clock(s), extra: (p, s) => p.four ? 'That was your day at the fair!' : s.nil ? 'Not yet! Have another go.' : TESTS[p.test].detail(s),
   aside: (p, s) => p.four ? '' : REAL[p.test],
-  status(p, s) { if (!p.four) return (s.try ? s.cool ? 'That\'s how it goes! ' : 'Practice. ' : '') + (s.cool ? '' : TESTS[p.test].say(s)); const last = s.i && !s.b.began && s.got[s.i - 1], T = TESTS[p.four[s.i]]; return last ? `${TESTS[p.four[s.i - 1]].name}: ${last[0] === null ? 'not yet' : TESTS[p.four[s.i - 1]].unit(last[0])}. Next up: ${T.name}.` : T.say(s.b); },
+  status(p, s) { if (!p.four) return (s.try ? s.cool ? 'That\'s how it goes! ' : 'Practice. ' : '') + (s.cool ? '' : TESTS[p.test].say(s)); const last = s.i && !s.b.began && s.got[s.i - 1], T = TESTS[p.four[s.i]]; return last ? `${TESTS[p.four[s.i - 1]].name}: ${last[0] === null ? 'not yet' : TESTS[p.four[s.i - 1]].unit(last[0])}. Next up: ${T.name}.` : s.b.began ? T.say(s.b) : 'Four booths in a row. Press Start when you\'re ready.'; },
   /** At school, a teacher can choose which booths are open, and pass that on as a link. */
   page(R, box, { redo }) {
     if (!ZOG.fair || !ZOG.fair(null)) return; const d = document.createElement('details'), all = Object.keys(TESTS); d.className = 'ways'; d.innerHTML = `<summary>Which booths are open<small>${open().length} of ${all.length}</small></summary>${all.map(k => `<label><input type="checkbox" value="${k}" ${closed().includes(k) ? '' : 'checked'}>${TESTS[k].name}<small>${TESTS[k].info}</small></label>`).join('')}<button class="key" style="width:100%">Copy a link for the class</button><p role="status"></p>`;
@@ -229,18 +229,24 @@ ZOG.add({
     d.ontoggle = () => { if (!d.open) redo(); }; d.querySelector('button').onclick = async () => { d.querySelector('p').textContent = await ZOG.fairLink(all.filter(k => !closed().includes(k))); }; box.append(d);
   },
   view(G) {
-    const { p, el } = G; let T, tq = null, lit = 0, tall = 0, keys = null, warmed = 0; // T = the booth that's open, tq = the questions of a practice try, keys = the booth whose buttons are up
+    const { p, el } = G; let T, tq = null, lit = 0, tall = 0, keys = null, warmed = 0, rest = 0, count = 0; // rest = until when taps don't count, count = how long until a booth opens. T = the booth that's open, tq = the questions of a practice try, keys = the booth whose buttons are up
     const S = () => p.four ? G.s.b : G.s, Q = () => S().try ? tq : p.four ? p.ps[Math.min(3, G.s.i)] : p, put = s => { if (p.four) G.s.b = s; else G.s = s; };
     el.innerHTML = `<svg viewBox="0 0 ${W} 11"><g class="scene"></g>${AWNING}<g class="veil"></g></svg>`; const svg = el.firstChild, scene = el.querySelector('.scene'), veil = el.querySelector('.veil');
     const booth = () => { T = TESTS[p.four ? p.four[Math.min(3, G.s.i)] : p.test]; return T; }, height = () => G.won ? 11 : booth().h, gate = () => T.h / 2 + .35, reset = () => put(fresh(p.four ? p.ps[Math.min(3, G.s.i)] : p));
     /** The sign over a booth that hasn't started: play, or try it out first. */
-    const sign = () => { const y = gate(), on = !p.four && !warmed; return `<rect y="${y - 1.75}" width="${W}" height="${on ? 4 : 3.1}" fill="${INK}"/>${p.four ? text(5, y - 1.02, .52, `Booth ${G.s.i + 1} of 4`, '#ffc72e') : ''}${text(5, y - (p.four ? .02 : .5), .95, warmed ? 'Now for real!' : p.four ? T.name : 'Tap to start', '#fff')}${text(5, y + (p.four ? .85 : .4), .5, T.how, '#ffdfb5')}${on ? `<rect x="2.2" y="${y + .8}" width="5.6" height="1.15" rx=".575" fill="#4a3c66"/>${text(5, y + 1.54, .5, 'Try it out first', '#fff')}` : ''}`; };
+    const sign = () => {
+      const y = gate(), on = !p.four && !warmed, wait = performance.now() < rest;
+      if (p.four) return `<rect y="${y - 2.35}" width="${W}" height="4.9" fill="${INK}"/>${text(5, y - 1.6, .52, `Booth ${G.s.i + 1} of 4`, '#ffc72e')}${text(5, y - .55, .95, T.name, '#fff')}${text(5, y + .25, .5, T.how, '#ffdfb5')}${count ? text(5, y + 1.95, 1.4, count, '#ffc72e') : `<rect x="2.6" y="${y + .85}" width="4.8" height="1.25" rx=".625" fill="${wait ? '#4a3c66' : '#ffc72e'}"/>${text(5, y + 1.68, .6, 'Start', wait ? '#a99cc4' : INK)}`}`;
+      return `<rect y="${y - 1.75}" width="${W}" height="${on ? 4 : 3.1}" fill="${INK}"/>${text(5, y - .5, .95, warmed ? 'Now for real!' : 'Tap to start', '#fff')}${text(5, y + .4, .5, T.how, '#ffdfb5')}${on ? `<rect x="2.2" y="${y + .8}" width="5.6" height="1.15" rx=".575" fill="#4a3c66"/>${text(5, y + 1.54, .5, 'Try it out first', '#fff')}` : ''}`;
+    };
+    /** A short rest, so a tap that was meant for the last booth doesn't open the next one. */
+    const breathe = ms => { rest = performance.now() + ms; setTimeout(() => { if (el.contains(svg) && !run.going && !G.won) look(); }, ms + 30); };
     function look() {
       const s = S(), h = height(); if (tall !== h) { tall = h; svg.setAttribute('viewBox', `0 0 ${W} ${tall}`); }
       scene.innerHTML = G.won ? p.four ? stub(p, G.s) : card(T, record(G.rec, p.test), G.s.nil) : run.going ? T.draw(Q(), s) : ''; veil.innerHTML = run.going || G.won ? '' : sign();
       if (G.won || !T.keys) { G.pad.innerHTML = ''; keys = null; } else if (keys !== T) {
         let n = 0; keys = T; G.pad.innerHTML = T.rows ? T.rows.map(q => `<div class="keys">${T.keys.slice(n, n += q).map(k => `<button class="key${k.length > 1 ? ' wide' : ''}">${k}</button>`).join('')}</div>`).join('') : `<div class="booth" style="--n:${T.columns}">${T.keys.map((k, i) => `<button class="key" ${k ? '' : 'style="visibility:hidden"'} ${T.names ? `aria-label="${T.names[i]}"` : ''}>${k}</button>`).join('')}</div>`;
-        [...G.pad.querySelectorAll('button')].forEach((b, i) => { b.onpointerdown = () => { if (run.going) press(i); }; b.onclick = e => { if (!run.going) begin(); else if (!e.detail) press(i); }; }); // detail 0: pressed from a keyboard
+        [...G.pad.querySelectorAll('button')].forEach((b, i) => { b.onpointerdown = () => { if (run.going) press(i); }; b.onclick = e => { if (!run.going) { if (!p.four) begin(); } else if (!e.detail) press(i); }; }); // detail 0: pressed from a keyboard
       }
     }
     function act(f) { const s = S(); if (!G.won && !s.done && !s.cool && f(s)) after(); }
@@ -253,19 +259,21 @@ ZOG.add({
     function finish(s) {
       const v = T.score(s), nil = !T.low && v <= 0, id = Q().test, R = G.rec, all = R && (R.tests = R.tests || {}), a = all && (all[id] = all[id] || []); if (nil) G.s.nil = 1; const beat = a && a.length && (T.low ? v < top(T, a) : v > top(T, a));
       if (a && !nil) { a.push(v); if (a.length > 50) a.splice(a.indexOf(top(T, a)) === 0 ? 1 : 0, 1); } // keeps the last 50, and always your best
-      if (p.four) { G.s.got.push([nil ? null : v, beat ? 1 : 0]); if (++G.s.i < 4) { run.going = false; lit = 0; G.s.b = fresh(p.ps[G.s.i]); return G.live(); } G.s.i = 3; G.s.done = 1; delete G.s.nil; } G.check();
+      if (p.four) { G.s.got.push([nil ? null : v, beat ? 1 : 0]); if (++G.s.i < 4) { run.going = false; lit = 0; G.s.b = fresh(p.ps[G.s.i]); breathe(1200); return G.live(); } G.s.i = 3; G.s.done = 1; delete G.s.nil; } G.check();
     }
     function step(dt) {
-      const s = S(), sec = Math.ceil(s.clock); if (s.cool) { s.cool += dt; if (s.cool > .8) { run.going = false; lit = 0; warmed = 1; reset(); G.live(); } return; }
+      const s = S(), sec = Math.ceil(s.clock); if (s.cool) { s.cool += dt; if (s.cool > .8) { run.going = false; lit = 0; warmed = 1; reset(); breathe(700); G.live(); } return; }
       s.began = 1; s.clock += dt; if (T.tick(Q(), s, dt)) after(); else if (T.secs && Math.ceil(s.clock) !== sec) G.live();
     }
     const run = ZOG.live(G, step, () => { reset(); G.live(); });
-    function begin() { if (!run.begin()) return; if (S().began || S().try) reset(); lit = 0; G.live(); }
+    /** On a fair day a booth counts down before it opens, so there's time to read what to do. */
+    function ready() { if (count || !G.alive()) return; count = 3; (function next() { if (!el.contains(svg) || G.won) return; if (!G.alive()) count = 0; if (!count) { begin(true); return look(); } ZOG.noise('tap', .5); look(); setTimeout(() => { count--; next(); }, 650); })(); }
+    function begin(now) { if (G.won || run.going || performance.now() < rest) return; if (p.four && !now) return ready(); if (!run.begin()) return; if (S().began || S().try) reset(); lit = 0; G.live(); }
     /** A short try with other questions, that isn't written down. */
     function practice() { if (p.four || !run.begin()) return; const r = rng(p.seed + 77003); tq = Object.assign({ test: p.test, seed: int(r, 1e9) }, T.make(r)); put(Object.assign(fresh(tq), { try: 1 })); lit = 0; G.live(); }
     const touch = (x, y, ms) => { if (T.tap) act(s => T.tap(Q(), s, x, y, ms)); };
     svg.addEventListener('pointerdown', e => { if (!run.going || e.button > 0) return; const r = svg.getBoundingClientRect(); touch((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * T.h, lit ? e.timeStamp - lit : 0); }); // the first touch counts, not the lift, so reaction times are fair
-    return { w: W, get h() { return height(); }, step, draw: look, tap: (x, y) => !p.four && !warmed && y > gate() + .7 && y < gate() + 2.1 && x > 2 && x < 8 ? practice() : begin(), touch, press, practice,
+    return { w: W, get h() { return height(); }, step, draw: look, tap: (x, y) => p.four ? y > gate() + .55 && y < gate() + 2.4 && x > 2 && x < 8 && begin() : !warmed && y > gate() + .7 && y < gate() + 2.1 && x > 2 && x < 8 ? practice() : begin(), touch, press, practice,
       spots: () => run.going && !G.won && T.spots ? T.spots(Q(), S()).map(([id, x, y, r, say]) => ({ id, x: x - r, y: y - r, w: r * 2, h: r * 2, say, go: () => touch(x, y) })) : [],
       key(k) {
         if (!run.going) { if (/^p$/i.test(k) && !G.won) { practice(); return true; } if (k !== ' ' && k !== 'Enter') return false; begin(); return true; } if (T.tap && !T.keys && !T.spots && k === ' ') { touch(5, 5, lit ? performance.now() - lit : 0); return true; }

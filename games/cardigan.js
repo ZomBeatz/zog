@@ -3,19 +3,20 @@
 const { int, shuffle, range, fitted, many, HUES } = ZOG;
 /* topics = how many to file, words = how many each has, cols = cards dealt to each pile, near = how many topics are easy to mix up, trick = how many go by something sneakier,
    pick = tapping a card doesn't show where it goes, lift = how many buried topic cards to move up into the deck. The levels are told apart by how often two kinds of player win without ever taking a move back:
-   luck = one who picks at random, wits = one who thinks about what they can see. moves = with a set number of moves, how often the second kind makes it in time, give = how much is added to be kind, and slack = the most moves that could be wasted in the end. */
+   luck = one who picks at random, wits = one who thinks about what they can see. ways = in how many different ways the second kind won, at least: a way is the order in which the topics get a drawer, and there's always more than one topic to begin with.
+   moves = with a set number of moves, how often the second kind makes it in time, give = how much is added to be kind, and slack = the most moves that could be wasted in the end. */
 const LV = {
-  easy: { name: 'Easy', info: '6 clear topics', head: 'As many moves as you like', topics: 6, words: [4, 5], cols: [4, 5, 5, 6], drawers: 3, near: 0, trick: 0, luck: [.25, .85], wits: [.8, 1] },
-  medium: { name: 'Medium', info: '7 topics, some easy to mix up', topics: 7, words: [4, 6], cols: [5, 6, 7, 7], drawers: 3, near: 1, trick: 0, luck: [.05, .35], wits: [.6, .85] },
-  hard: { name: 'Hard', info: '8 topics that mix easily', topics: 8, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 3, trick: 0, pick: 1, luck: [0, .15], wits: [.35, .6] },
-  expert: { name: 'Expert', info: '9 topics, one of them sneaky', topics: 9, words: [4, 6], cols: [7, 8, 9, 10], drawers: 3, near: 4, trick: 1, pick: 1, luck: [0, .06], wits: [.15, .35] },
-  master: { name: 'Master', info: '10 topics, three of them sneaky', topics: 10, words: [4, 7], cols: [9, 10, 10, 11], drawers: 3, near: 4, trick: 3, pick: 1, lift: .4, luck: [0, .03], wits: [.02, .15] },
-  legend: { name: 'Legend', info: '14 topics, four of them sneaky', topics: 14, words: [4, 7], cols: [10, 11, 11, 12], drawers: 4, near: 5, trick: 4, pick: 1, lift: .5, luck: [0, .03], wits: [.02, .15] },
-  counted1: { name: 'Easy', info: '5 topics, up to 9 moves to spare', head: 'A set number of moves', topics: 5, words: [4, 5], cols: [3, 4, 4, 5], drawers: 4, near: 0, trick: 0, moves: [.8, .96], give: .1, slack: 9 },
-  counted2: { name: 'Medium', info: '6 topics, up to 7 moves to spare', topics: 6, words: [4, 6], cols: [4, 5, 5, 6], drawers: 4, near: 1, trick: 0, moves: [.5, .72], give: .05, slack: 7 },
-  counted3: { name: 'Hard', info: '8 topics, up to 6 moves to spare', topics: 8, words: [4, 6], cols: [5, 6, 7, 8], drawers: 3, near: 3, trick: 0, pick: 1, moves: [.2, .42], give: .02, slack: 6 },
-  counted4: { name: 'Expert', info: '9 topics, up to 5 moves to spare', topics: 9, words: [4, 6], cols: [6, 7, 8, 9], drawers: 3, near: 4, trick: 1, pick: 1, moves: [.04, .15], give: 0, slack: 5 },
-  counted5: { name: 'Master', info: '12 topics, at most 4 moves to spare', topics: 12, words: [4, 7], cols: [8, 9, 10, 11], drawers: 4, near: 4, trick: 3, pick: 1, lift: .4, moves: [.04, .15], give: 0, slack: 4 }
+  easy: { name: 'Easy', info: 'About 33 cards in 6 clear topics', head: 'As many moves as you like', topics: 6, words: [4, 5], cols: [4, 5, 5, 6], near: 0, trick: 0, luck: [.25, .85], wits: [.8, 1], ways: 3 },
+  medium: { name: 'Medium', info: 'About 48 cards in 8 topics, some easy to mix up', topics: 8, words: [4, 6], cols: [6, 7, 7, 8], near: 1, trick: 0, luck: [.05, .5], wits: [.6, .85], ways: 6 },
+  hard: { name: 'Hard', info: 'About 54 cards in 9 topics that mix easily', topics: 9, words: [4, 6], cols: [7, 8, 9, 10], near: 3, trick: 0, pick: 1, luck: [0, .3], wits: [.35, .6], ways: 6 },
+  expert: { name: 'Expert', info: 'About 66 cards in 11 topics, one of them sneaky', topics: 11, words: [4, 6], cols: [8, 9, 10, 11], near: 4, trick: 1, pick: 1, lift: .2, luck: [0, .2], wits: [.2, .4], ways: 5 },
+  master: { name: 'Master', info: 'About 82 cards in 13 topics, three of them sneaky', topics: 13, words: [4, 7], cols: [9, 10, 11, 11], near: 4, trick: 3, pick: 1, lift: .75, luck: [0, .12], wits: [.08, .22], ways: 4 },
+  legend: { name: 'Legend', info: 'About 100 cards in 16 topics, five of them sneaky', topics: 16, words: [4, 7], cols: [9, 10, 10, 11], near: 5, trick: 5, pick: 1, lift: .75, luck: [0, .1], wits: [.04, .14], ways: 3 },
+  counted1: { name: 'Easy', info: 'About 28 cards, up to 9 moves to spare', head: 'A set number of moves', topics: 5, words: [4, 5], cols: [3, 4, 4, 5], near: 0, trick: 0, moves: [.8, .96], give: .1, slack: 9 },
+  counted2: { name: 'Medium', info: 'About 36 cards, up to 7 moves to spare', topics: 6, words: [4, 6], cols: [4, 5, 5, 6], near: 1, trick: 0, moves: [.5, .72], give: .05, slack: 7 },
+  counted3: { name: 'Hard', info: 'About 54 cards, up to 6 moves to spare', topics: 9, words: [4, 6], cols: [6, 7, 8, 9], near: 3, trick: 0, pick: 1, moves: [.2, .42], give: .02, slack: 6 },
+  counted4: { name: 'Expert', info: 'About 60 cards, up to 5 moves to spare', topics: 10, words: [4, 6], cols: [7, 8, 9, 10], near: 4, trick: 1, pick: 1, moves: [.04, .15], give: 0, slack: 5 },
+  counted5: { name: 'Master', info: 'About 77 cards, at most 4 moves to spare', topics: 12, words: [4, 7], cols: [8, 9, 10, 10], near: 4, trick: 3, pick: 1, lift: .65, moves: [.04, .15], give: 0, slack: 4 }
 };
 const PILES = 4, WASTE = 4, DECK = 5, SHELF = 6;
 /* Cards: 0 to T-1 are the topic cards, and the rest are words. p.a says which topic each card belongs to. p.max = moves allowed, or 0 for as many as you like.
@@ -76,10 +77,11 @@ function solve(p, s, limit = 3000) {
     const L = choices(p, q); for (const m of L) m.v = looks(p, q, m); L.sort((a, b) => b.v - a.v); for (const m of L) if (go(choose(p, twin(q), m))) return m; return null;
   }; return go(lite(p, s)) || (left < 0 ? undefined : null);
 }
-/** How often someone wins who files whatever they can, and otherwise takes the choice that looks best. fog = how much of that is chance, quit = when to give up if nobody has won yet. */
-function odds(p, r, times, fog, quit = times) {
-  let n = 0; for (let i = 0; i < times; i++) { if (i === quit && !n) return 0; const q = lite(p, start(p)); for (let k = 0; k < 300; k++) { while (easy(p, q)); if (q.n === p.names.length) { n++; break; } const L = choices(p, q); if (!L.length) break; let best = null, v = -99; for (const m of L) { const x = (fog < 99 ? looks(p, q, m) : 0) + r() * fog; if (x > v) { v = x; best = m; } } choose(p, q, best); } } return n / times;
+/** How often someone wins, in how many ways and with how many first topics, who files whatever they can, and otherwise takes the choice that looks best. fog = how much of that is chance, quit = when to give up if nobody has won yet. */
+function tries(p, r, times, fog, quit = times) {
+  let n = 0; const ways = new Set(), firsts = new Set(); for (let i = 0; i < times; i++) { if (i === quit && !n) return [0, 0, 0]; const q = lite(p, start(p)), way = []; for (let k = 0; k < 300; k++) { while (easy(p, q)); if (q.n === p.names.length) { n++; ways.add(way.join()); firsts.add(way[0]); break; } const L = choices(p, q); if (!L.length) break; let best = null, v = -99; for (const m of L) { const x = (fog < 99 ? looks(p, q, m) : 0) + r() * fog; if (x > v) { v = x; best = m; } } if (best.kind === 'open') way.push(best.t); choose(p, q, best); } } return [n / times, ways.size, firsts.size];
 }
+const odds = (...a) => tries(...a)[0];
 
 /* With a set number of moves, the order of the deck matters too. This player looks at one position and picks a move, never using a card it hasn't seen. */
 const copy = s => ({ c: s.c.map(q => q.slice()), d: s.d.slice(), k: s.k.slice(), w: s.w.slice(), r: s.r.slice(), f: s.f.slice(), n: s.n, m: s.m, t: s.t, tips: s.tips });
@@ -96,6 +98,8 @@ function pickMove(p, s, r, fog, idle, all) {
 const need = (p, s) => 2 * s.k.length + s.w.length + s.c.reduce((n, C, i) => n + s.d[i] + (C.length > s.d[i]), 0);
 /** Plays on from here to the end. Gives the moves, or null if it got stuck or couldn't make it in time any more. */
 function playOn(p, s0, r, fog, most) { const s = copy(s0), L = []; let idle = 0; while (s.n < p.names.length) { if (s.m + need(p, s) > most) return null; const m = pickMove(p, s, r, fog, idle); if (!m) return null; idle = m[0] === DECK ? idle + (s.k.length > 0) : 0; apply(p, s, m); L.push(m); } return { L, m: s.m }; }
+/** The order in which the topics get a drawer. */
+function wayOf(p, L) { const s = start(p), W = []; for (const m of L) { if (m[1] >= SHELF && s.r[m[1] - SHELF] < 0) W.push(p.a[top(run(p, s, m[0]))]); apply(p, s, m); } return W; }
 /** Plays on from here like that, but looks ahead before every move that could spoil things. Slower, and it finds a way when luck doesn't. Only for as many moves as you like. */
 function careful(p, s0) {
   const t0 = performance.now(), s = copy(s0), L = [], fine = m => { if (m[0] === DECK) return true; const t = p.a[top(run(p, s, m[0]))]; if (m[1] >= SHELF ? s.r[m[1] - SHELF] === t : m[0] === WASTE && s.c[m[1]].length && !isTopic(p, top(s.w))) return true; return !!solve(p, apply(p, copy(s), m), 300); };
@@ -139,7 +143,7 @@ function topics(level, num) {
 async function mine(r, breathe, num) {
   const L = ZOG.kin && ZOG.kin(); if (!L) return null; const n = L.f.length, few = Math.min(8, n), at = shuffle(ZOG.rng(n * 613 + Math.floor((num - 1) * few / n) * 7919), range(n)), F = range(few).map(i => L.f[at[((num - 1) * few + i) % n]]).filter((f, i, A) => A.indexOf(f) === i), own = f => f.slice(1).filter(w => !F.some(g => g !== f && g.includes(w, 1)) && !F.some(g => g[0].toUpperCase() === w)), T = shuffle(r, F.filter(f => own(f).length > 2)); if (T.length < 3) return null;
   const names = T.map(f => f[0]), size = [], cards = names.slice(), a = range(T.length); T.forEach((f, j) => { const W = shuffle(r, own(f)).slice(0, 4 + int(r, 3)); size.push(W.length); W.forEach(w => { cards.push(w); a.push(j); }); });
-  const p = { names, size, cards, a, cols: [[1, 2, 2, 3], [2, 3, 3, 4], [3, 4, 4, 5], [4, 5, 5, 6], [5, 6, 7, 7], [6, 7, 8, 9]][T.length - 3], drawers: 3, max: 0, pick: true }; let best = null;
+  const p = { names, size, cards, a, cols: [[1, 2, 2, 3], [2, 3, 3, 4], [3, 4, 4, 5], [4, 5, 5, 6], [5, 6, 7, 7], [6, 7, 8, 9]][T.length - 3], drawers: PILES, max: 0, pick: true }; let best = null;
   for (let k = 0; k < 8; k++) { await breathe(); p.deck = shuffle(r, range(cards.length)); if (!solve(p, start(p))) continue; const o = odds(p, r, 12, 5); if (o >= .5) return p; if (!best || o > best.o) best = { o, deck: p.deck }; } if (!best) return null; p.deck = best.deck; return p;
 }
 /** With the daily deal goes par: how many moves a good librarian needs. */
@@ -154,14 +158,14 @@ async function deal(r, level, breathe, num) {
     const n = V.words[0] + int(r, V.words[1] - V.words[0] + 1), W = shuffle(r, clean(T, t)), odd = w => (fits(w) > 1 ? 1 : 0) * (V.near > 2 ? -1 : V.near ? 0 : 1); W.sort((x, y) => odd(x) - odd(y)); W.length = Math.min(W.length, n);
     if (W.length < V.words[0]) return null; size.push(W.length); W.forEach(w => { cards.push(w); a.push(j); });
   }
-  const p = { names, size, cards, a, cols: V.cols, drawers: V.drawers, max: 0, pick: !!V.pick };
+  const p = { names, size, cards, a, cols: V.cols, drawers: PILES, max: 0, pick: !!V.pick };
   for (let k = 0; k < 6; k++) { // the same words can be dealt a few different ways
     await breathe(); p.deck = shuffle(r, range(cards.length)); const deep = V.cols.reduce((a, b) => a + b), D = p.deck;
     if (V.lift) for (let i = 0; i < deep; i++) if (D[i] < V.topics && r() < V.lift) { const j = deep + int(r, D.length - deep); [D[i], D[j]] = [D[j], D[i]]; } // most deals with buried topics can't be won
     if (V.moves) { // allow as many moves as makes this level's share of the tries come in on time
-      const N = 60, S = start(p), L = [], most = need(p, S) + V.slack; for (let i = 0; i < N; i++) { if (i === 25 && !L.length) break; if (i % 12 === 11) await breathe(); const w = playOn(p, S, r, 9, most); if (w) L.push(w); } L.sort((x, y) => x.m - y.m); const k = range(L.length).filter(i => (i === L.length - 1 || L[i + 1].m > L[i].m) && (i + 1) / N >= V.moves[0] && (i + 1) / N <= V.moves[1]); if (!k.length) continue; const q = { ...p, max: Math.round(L[top(k)].m * (1 + V.give)), way: L[0].L }; q.max = Math.min(q.max, most); return q;
+      const N = 60, S = start(p), L = [], most = need(p, S) + V.slack; for (let i = 0; i < N; i++) { if (i === 25 && !L.length) break; if (i % 12 === 11) await breathe(); const w = playOn(p, S, r, 9, most); if (w) L.push(w); } L.sort((x, y) => x.m - y.m); const k = range(L.length).filter(i => (i === L.length - 1 || L[i + 1].m > L[i].m) && (i + 1) / N >= V.moves[0] && (i + 1) / N <= V.moves[1]); if (!k.length) continue; const q = { ...p, max: Math.round(L[top(k)].m * (1 + V.give)), way: L[0].L }; q.max = Math.min(q.max, most); if (q.max - need(p, S) < 2) continue; const W = L.filter(w => w.m <= q.max).map(w => wayOf(p, w.L)); if (new Set(W.map(w => w.join())).size < 3 || new Set(W.map(w => w[0])).size < 2) continue; return q;
     }
-    const o = odds(p, r, 40, 5, 10); if (o < V.wits[0] || o > V.wits[1]) continue; const l = odds(p, r, 20, 99); if (l >= V.luck[0] && l <= V.luck[1] && solve(p, start(p))) return p;
+    const [o, ways, firsts] = tries(p, r, 40, 5, 10); if (o < V.wits[0] || o > V.wits[1] || ways < V.ways || firsts < 2) continue; const l = odds(p, r, 20, 99); if (l >= V.luck[0] && l <= V.luck[1] && solve(p, start(p))) return p;
   } return null;
 }
 /* The way to the end is kept, so one hint always follows on from the last. */
@@ -206,9 +210,9 @@ ZOG.add({
   goal: 'It\'s the end of the day at the library and the word cards are everywhere. File each one with its topic. Every deal can be won.',
   theme: { bg: '#4d5b3c', rise: '#5a6946', line: '#8a9c6f', text: '#fbf6e4', dim: '#e9ebd4', hot: '#ffcf5c', ink: '#2a331e' },
   art: `<rect width="120" height="90" fill="#62724c"/><path d="M0 62H120V90H0z" fill="#8a5a33"/><path d="M8 68H56V86H8zM64 68H112V86H64z" fill="#a9713f"/><path d="M26 77h12M82 77h12" stroke="#f2d08a" stroke-width="4" stroke-linecap="round"/><g font-weight="800" text-anchor="middle"><g transform="rotate(-9 30 34) translate(8 14) scale(21)">${front('SWAN')}</g><g transform="rotate(5 86 30) translate(63 10) scale(21)">${front('PIANO')}</g><g transform="translate(35 32) scale(21)">${label('Birds', 1, '5 words')}</g></g>`,
-  rules: ['Colored cards are <b>topics</b>, and the rest are words. Put a topic card in an empty drawer, then file its words there.', 'A drawer empties once all its words are in, ready for the next topic.', 'Words of the same topic can be <b>stacked on each other</b>, and then they move together. Anything can go to an empty pile.', 'Once a topic card is on a stack, that stack is <b>closed</b>. Nothing more can go on it, but it can still move to a drawer in one go.', 'Tap the deck to turn a card. You can go through it as often as you like. <b>Tap a drawer</b> to see which words are already in it.', 'On Easy and Medium, tap a card to send it to its spot. From Hard up, tap a card and then tap where it goes. You can always drag.', 'With <b>a set number of moves</b>, every card you turn or move counts. A stack counts as one move, so stacking pays off. "To spare" is how many moves you can waste before it can\'t be done. Turning the deck back over is free, and Undo gives you the move back.', 'The <b>daily deal</b> is the same for everyone. Every card you turn or move counts, and par is what a good librarian needs.', '<b>Your topics</b> deals out words that you or a teacher typed in, sorted by topic. After every deal, <b>Every drawer</b> lists what went where.', 'Every word fits only one topic in the deal, but you won\'t know them all until you\'ve seen their cards. Sneaky topics have a missing word or go by the letters: STAR and GOLD go with ___ FISH.'],
+  rules: ['Colored cards are <b>topics</b>, and the rest are words. Put a topic card in an empty drawer, then file its words there.', 'A drawer empties once all its words are in, ready for the next topic.', 'Words of the same topic can be <b>stacked on each other</b>, and then they move together. Anything can go to an empty pile.', 'Once a topic card is on a stack, that stack is <b>closed</b>. Nothing more can go on it, but it can still move to a drawer in one go.', 'Tap the deck to turn a card, or <b>hold it</b> to turn one after another. You can go through it as often as you like. <b>Tap a drawer</b> to see which words are already in it.', 'On Easy and Medium, tap a card to send it to its spot. From Hard up, tap a card and then tap where it goes. You can always drag.', 'With <b>a set number of moves</b>, every card you turn or move counts. A stack counts as one move, so stacking pays off. "To spare" is how many moves you can waste before it can\'t be done. Turning the deck back over is free, and Undo gives you the move back.', 'The <b>daily deal</b> is the same for everyone. Every card you turn or move counts, and par is what a good librarian needs.', '<b>Your topics</b> deals out words that you or a teacher typed in, sorted by topic. After every deal, <b>Every drawer</b> lists what went where.', 'Every word fits only one topic in the deal, but you won\'t know them all until you\'ve seen their cards. Sneaky topics have a missing word or go by the letters: STAR and GOLD go with ___ FISH.'],
   keys: 'The arrow keys go from pile to pile. Enter picks up a card or a stack, and Enter on another spot puts it down there. Press Enter twice to send it to its spot. Space turns a card from the deck.',
-  tags: ['', 'Limited'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }]).concat([['daily', ZOG.daily('Daily deal', 'What counts is how few moves you need')], ['own', { name: 'Your topics', own: 'kin', info: () => { const L = ZOG.kin(); return L ? `${L.n ? L.n + ', ' : ''}${many(L.f.length, 'topic')}` : 'Type in this week\'s words, sorted by topic'; } }]])), rev: 1, own: lv => lv === 'own' ? ZOG.kinKey() : '',
+  tags: ['', 'Limited'], levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: v.name, info: v.info, head: v.head }]).concat([['daily', ZOG.daily('Daily deal', 'What counts is how few moves you need')], ['own', { name: 'Your topics', own: 'kin', info: () => { const L = ZOG.kin(); return L ? `${L.n ? L.n + ', ' : ''}${many(L.f.length, 'topic')}` : 'Type in this week\'s words, sorted by topic'; } }]])), rev: 2, own: lv => lv === 'own' ? ZOG.kinKey() : '',
   share: (p, s, good) => `${good ? '✅' : '❌'} ${many(s.m, 'move')}, and par is ${p.par}${s.tips ? `, with ${many(s.tips, 'hint')}` : ''}`,
   after: (R, { p, good }) => good ? { text: 'Every drawer', show: ['Every drawer', `<div class="drawers">${p.names.map((n, t) => `<p><i style="background:${HUES[t % 12]}"></i><b>${n}</b> ${p.cards.filter((_, c) => p.a[c] === t && !isTopic(p, c)).join(', ')}</p>`).join('')}</div>`] } : null,
   make, start, won: (p, s) => s.n === p.names.length, rate: (p, s, lv) => { if (p.par) return [s.tips > 3 ? 1 : s.m <= p.par && !s.tips ? 3 : s.m <= p.par * 1.2 ? 2 : 1, `Par is ${many(p.par, 'move')}, without a hint, for all three stars.`]; if (!p.max) return [s.tips ? s.tips < 4 ? 2 : 1 : 3, 'File them all without a hint for all three stars.']; const k = p.max - s.m, most = Math.ceil((LV[lv].slack || 4) / 2); return [k >= most ? 3 : k ? 2 : 1, `Have ${many(most, 'move')} to spare for all three stars.`]; },
@@ -317,6 +321,12 @@ ZOG.add({
     /** The spots a dragged card covers, the most covered first. */
     const covers = (x, y) => Z.filter(z => z.b !== DECK && z.b !== TALLY).map(z => [Math.max(0, Math.min(x + CW, z.x + z.w) - Math.max(x, z.x)) * Math.max(0, Math.min(y + CH, z.y + z.h) - Math.max(y, z.y)), z]).filter(q => q[0] > .8).sort((a, b) => b[0] - a[0]).map(q => q[1]);
     const turnCard = () => { const s = G.s; if (full(p, s)) return say(OUT); if (legal(p, s, [DECK, WASTE])) go(DECK, WASTE); };
+    /* Holding the deck turns one card after another, until you let go or it's all turned over. With a set number of moves every card counts, so not there. */
+    let flick = 0, flicked = false; const rest = () => { clearTimeout(flick); flick = 0; };
+    if (!p.max) el.firstElementChild.onpointerdown = e => {
+      rest(); flicked = false; const M = el.firstElementChild.getScreenCTM(); if (!M) return; const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(M.inverse()); if (spot(q.x, q.y) !== DECK) return;
+      const more = () => { if (G.won || !el.isConnected || !G.s.k.length || document.hidden) return rest(); flicked = true; turnCard(); flick = setTimeout(more, 150); }; flick = setTimeout(more, 380); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, rest, { once: true });
+    };
     /** Sends a card to the best spot, or says why there isn't one. pick = only pointing at it, so the next tap says where it goes. */
     const send = (from, keyed) => {
       const s = G.s, R = pieces(s, from); if (!R.length) return; if (full(p, s)) { say(OUT); return wiggle(R); }
@@ -337,7 +347,7 @@ ZOG.add({
     return {
       w: W + .05, h: H + .2, draw, spots: () => cardKeys.spots(), key(k) { if (cardKeys.key(k)) return true; if (k !== ' ') return false; turnCard(); return true; },
       tap(x, y) {
-        const s = G.s, from = spot(x, y), old = sel; if (from < 0 || from === old) return say(''); if (from === TALLY) return say(tell(s)); if (from === DECK) return full(p, s) ? say(OUT) : legal(p, s, [DECK, WASTE]) ? go(DECK, WASTE) : undefined;
+        if (flicked) { flicked = false; return; } const s = G.s, from = spot(x, y), old = sel; if (from < 0 || from === old) return say(''); if (from === TALLY) return say(tell(s)); if (from === DECK) return full(p, s) ? say(OUT) : legal(p, s, [DECK, WASTE]) ? go(DECK, WASTE) : undefined;
         if (old >= 0 && from !== WASTE) return legal(p, s, [old, from]) ? go(old, from) : no(old, from); if (from >= SHELF) return say(inside(s, s.r[from - SHELF])); send(from);
       },
       drag(x, y, x0, y0, first) {
