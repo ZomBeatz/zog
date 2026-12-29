@@ -158,6 +158,7 @@ ZOG.add({
       : G.at >= 0 && !s.v[G.at] && G.opt('sums') ? ways(p, s, p.cages.findIndex(a => a.includes(G.at)))
       : p.given && s.v.filter(Boolean).length === p.given.length ? 'Each group adds up to its small number. Tap a cell, then a number.' : !s.v.some(Boolean) ? 'It starts empty. Small groups with a very low or very high total are the best place to begin.' : `${s.v.filter(Boolean).length} of ${p.n * p.n} cells filled. Tap a cell, then a number.`;
   },
+  print(p, G) { const n = p.n, given = new Set(p.given || []); return ZOG.sheet(G, { ask: `Fill in the numbers 1 to ${n}.`, how: `Every row, every column and every box holds each number from 1 to ${n} once. The numbers inside a dashed line add up to the small number in its corner, and none of them is there twice.`, box: [0, 0, n, n], draw: key => ZOG.sudoku.paper(n, { at: c => key || given.has(c) ? p.v[c] : 0, pens: p.cages, tags: p.sums, dash: true }) }); },
   hint(p, s) {
     const n = p.n, w = s.v.findIndex((d, c) => d && d !== p.v[c]);
     if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };

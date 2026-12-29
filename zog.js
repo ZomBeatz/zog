@@ -138,7 +138,7 @@ function askHint() {
       if (G.D && q[1]) return tell('That was the one hint for this trial. You\'ve got this!');
       if (coins() < cost) return tell(`A hint costs ${ZOG.many(cost, 'coin')} here, and you have ${coins() || 'none'}. Some coins are yours for sure, hints or not.`, { label: 'Where are they?', go: () => go({ stats: 1, sure: 1 }) });
       if ((G.D || cost) && !((db.told || 0) & bit)) return tell(G.D ? `Every daily trial comes with one hint. Win all three without any and you get ${SPOTLESS} extra coins.` : `A hint costs ${ZOG.many(cost, 'coin')} here. You have ${told()}, and finishing things without hints earns you more.`, { label: 'Show the hint', go: () => { db.told = (db.told || 0) | bit; askHint(); } }); // only the first time
-      if (cost) db.coins = coins() - cost; tipped([G.p.num, q[1] + 1, ...is]); save();
+      if (cost) db.coins = coins() - cost; tipped([G.p.num, q[1] + 1, ...is]); if (paced()) G.beat.h.push(slice()); save();
     }
   }
   G.hint = h; draw(); if (h && h.lost) rescue();
@@ -218,13 +218,33 @@ function dailyPage() {
   $('hoard').innerHTML = `<h2>Your hoard</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 40)}<b>${all.filter(v => v === k).length}</b></span>`).join('')}</div><p>${n ? `${days(n)}. ` : ''}Longest streak: ${Math.max(D.best, n)} ${Math.max(D.best, n) === 1 ? 'day' : 'days'}. Games tried: ${games} of ${ZOG.games.length}.</p>`;
   (async () => { for (const i of [0, 1, 2]) if (L[i] === null) await dailyBoard(D, i); })();
 }
-/** Today's trials as a few lines of text to paste in a message. Only what was won and how fast: no names, nothing else about the player. */
-async function brag(D, P) {
-  const L = D.log[D.day], got = solved(L), lines = [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, `${got ? CROWNS[got] : 'No crown yet'} (${got} of 3)`, ...P.map(({ g }, i) => { const v = L[i]; return v === null ? `\u2B1C ${g.name}` : v < 0 ? `\u274C ${g.name}` : `\u2705 ${g.name}${g.noTime ? '' : ' ' + time(v)}`; }), 'zog.zombeatzmedia.com'], text = lines.join('\n');
-  $('bragged').textContent = await copied(text) ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.';
+/* ---------- Results to paste in a message, drawn in little squares. Nothing in them gives an answer away ---------- */
+/* A trial or a daily puzzle remembers how busy you were as it went: beat = { t: seconds so far, w: seconds in a slice, n: how much was pressed in each slice, h: the slices with a hint }. */
+const paced = () => !!G && !G.won && !!(G.D || G.g.levels[G.lv].daily), slice = () => Math.floor(G.beat.t / G.beat.w); let beaten = 0;
+function beat(e) { if (!paced() || G.rest || e.type !== 'keydown' && !(e.target.closest && e.target.closest('#board,#pad') && (e.type === 'pointerdown' || e.buttons)) || Date.now() - beaten < 110) return; beaten = Date.now(); const i = slice(), { n } = G.beat; while (n.length <= i) n.push(0); n[i]++; }
+for (const k of ['pointerdown', 'pointermove', 'keydown']) addEventListener(k, beat, { capture: true, passive: true });
+/** One more second. Once there are 40 slices they're put together two by two, so a long think takes no more room. */
+function second() { const b = G.beat; if (++b.t < b.w * 40) return; b.n = ZOG.range(Math.ceil(b.n.length / 2)).map(i => b.n[2 * i] + (b.n[2 * i + 1] || 0)); b.h = b.h.map(i => i >> 1); b.w *= 2; }
+/** The whole game in k steps: 0 = slow, 1 = steady, 2 = quick, all next to your own pace in this game, and h = a hint. */
+function pace(b, k) {
+  const T = Math.max(b.t, 1), rate = ZOG.range(k).map(j => { const from = T * j / k, to = T * (j + 1) / k; return b.n.reduce((a, n, i) => { const x = i * b.w, y = Math.min(T, x + b.w); return y > x ? a + n * Math.max(0, Math.min(to, y) - Math.max(from, x)) / (y - x) : a; }, 0); }), mean = rate.reduce((a, v) => a + v, 0) / k;
+  const L = rate.map(v => mean ? v < mean * .6 ? 0 : v > mean * 1.25 ? 2 : 1 : 1); for (const i of b.h) L[Math.min(k - 1, Math.floor((i + .5) * b.w / T * k))] = 'h'; return L.join('');
 }
-/** A daily puzzle's result as text: how it went, but not the answer. */
-const share = (g, p, s, good, secs, hints) => [`ZOG ${g.name}, ${DATE(p.num, { month: 'long', day: 'numeric' })}`, g.share ? g.share(p, s, good, time(secs)) : good ? `✅ Solved in ${time(secs)}${hints ? `, with ${ZOG.many(hints, 'hint')}` : ' without hints'}` : '❌ Not solved', 'zog.zombeatzmedia.com'].join('\n');
+const HEAT = { 0: '\u{1F7E6}', 1: '\u{1F7EA}', 2: '\u{1F7E5}', h: '\u{1F4A1}' }, heat = q => [...q].map(c => HEAT[c]).join(''), BOOM = '\u{1F4A5}', DARK = '\u2B1B';
+/** Today's trials: a crown with a point for each trial you won, a diamond where you needed no hint, and under it how each game went. */
+function bragging(D, P) {
+  const L = D.log[D.day], got = solved(L), S = D.pace && D.pace.day === D.day ? D.pace : {}, T = (D.tips || {})[D.day] || {}, n = streak(D), [tip, band] = [[DARK, DARK], ['\u{1F7E4}', '\u{1F7EB}'], ['\u26AA', '\u2B1C'], ['\u{1F7E1}', '\u{1F7E8}']][got];
+  return [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, L.map((v, i) => v === null || v < 0 ? DARK : T[i] && T[i][1] ? tip : '\u{1F48E}').join(DARK), `${band.repeat(5)} ${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'No crown yet'}`,
+    ...P.map(({ g }, i) => { const v = L[i], q = S[i]; return `${v === null ? DARK.repeat(5) : v < 0 ? heat((q || '1111').slice(0, 4)) + BOOM : heat(q || '11111')} ${g.name}${v === null ? '' : v < 0 ? ', missed' : g.noTime ? '' : ' ' + time(v)}`; }), ...n > 1 ? [`\u{1F525} ${ZOG.many(n, 'day')} in a row`] : [], 'zog.zombeatzmedia.com'].join('\n');
+}
+async function brag(D, P) {
+  const text = bragging(D, P), ok = await copied(text); $('bragged').innerHTML = `${ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.'}<pre></pre><small>Blue is slow thinking, red is a quick run, and a diamond is a win without a hint.</small>`; $('bragged').querySelector('pre').textContent = text;
+}
+/** A daily puzzle's result as text: how it went, but not the answer. Some games draw their own squares. */
+function share(g, p, s, good, secs, hints) {
+  const own = g.share && g.share(p, s, good, time(secs)), D = rec(g).days || {}, q = pace(G.beat, 8), strip = good ? heat(q) : heat(q.slice(0, 7)) + BOOM; let n = 0; while (D[p.num - n] > 0) n++;
+  return [`ZOG ${g.name}, ${DATE(p.num, { month: 'long', day: 'numeric' })}`, ...own && /[\u2B1B\u2B1C]|\uD83D[\uDFE5-\uDFEB]/.test(own) ? [] : [strip], own || (good ? `Solved in ${time(secs)}${hints ? `, with ${ZOG.many(hints, 'hint')}` : ' without hints'}` : 'Not solved this time'), ...n > 1 ? [`\u{1F525} ${ZOG.many(n, 'day')} in a row`] : [], 'zog.zombeatzmedia.com'].join('\n');
+}
 const pass1 = async (b, text) => { b.textContent = await copied(text) ? 'Copied!' : 'It couldn\'t be copied'; };
 /** Put some text where it can be pasted. Says whether that worked. */
 async function copied(text) {
@@ -594,6 +614,11 @@ addEventListener('hashchange', takeList);
 $('print').innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z"/></svg>';
 /** Print a page of its own, given as HTML. Not every phone can. */
 ZOG.paper = html => { $('sheet').innerHTML = html; if (window.ZogApp) ZogApp.print(); else window.print(); }; ZOG.papers = () => !(window.ZogApp && !ZogApp.print);
+/** A puzzle on one sheet of paper, with the answer small and upside down at the bottom. draw(answer) = the inside of the picture, box = [left, top, wide, tall] of it, ask = what to do, how = the rules, more = anything between the two. */
+ZOG.sheet = (G, { ask, how, box, draw, more = '' }) => {
+  const { g, lv, p } = G, L = g.levels[lv], [x, y, w, h] = box, pic = (key, size) => `<svg viewBox="${x - .06} ${y - .06} ${w + .12} ${h + .12}" width="${w * size}" height="${h * size}">${draw(key)}</svg>`, name = `${g.name}, ${L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : G.D ? `daily ${L.name.toLowerCase()}` : `${L.name.toLowerCase()} ${p.num}`}`;
+  return `<h1>${name}</h1><p class="who"><span>${ask}</span><span>Name: ______________________</span></p>${pic(false, Math.min(64, 640 / w, 600 / h))}${more}<p>${how}</p><div class="key2">Answers${pic(true, Math.min(30, 200 / w, 170 / h))}</div><p class="foot">Made with ZOG, zog.zombeatzmedia.com</p>`;
+};
 $('print').onclick = () => { if (G && G.g.print) ZOG.paper(G.g.print(G.p, G)); };
 
 /* ---------- Sounds on or off, from the home screen or a game's own page ---------- */
@@ -776,12 +801,12 @@ async function play(g, lv, d, n) {
   $('title').textContent = L.called ? L.called(p.num, p) : L.solo ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · ${L.own === 'kin' ? g.levels.own.name : 'Your words'}` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
-  G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, pair: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, el, pad: $('pad'),
+  G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, pair: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, beat: kept && kept.beat || { t: 0, w: 3, n: [], h: [] }, el, pad: $('pad'),
     opt: k => opt(g, k), look: lookOf(g) };
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
   G.day = D && D.day; G.alive = () => G === mine && !document.hidden; G.point = (i, j) => { K = { G, i, j }; aim(); }; G.aim = () => { if (K && K.G === G) aim(); }; G.pick = id => { if (K && K.G === G) { K.id = id; aim(); } }; G.spot = () => K && K.G === G && K.i !== undefined ? [K.i, K.j] : null; G.keys = () => !!K && K.G === G; G.at = () => K && K.G === G ? K.id : undefined;
-  const act = runs(g, lv), fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || act || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = act; unask(); G.first = (act || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || !!L.moves || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
+  const act = runs(g, lv), fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || act || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = act; unask(); G.first = (act || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || !!L.moves || !!p.draw || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
   const more = passable() && !!g.redeal; $('swap').hidden = !more; $('undo').parentNode.classList.toggle('four', more); $('undo').parentNode.classList.toggle('one', (fixed || act && !g.fast) && !g.again); $('undo').parentNode.classList.toggle('two', g.again ? act : !!g.fast || !!g.noBack && !fixed);
   $('again').hidden = !g.again; $('again').textContent = g.again || ''; // plays something back: view.again has on() and go()
   $('fast').hidden = !g.fast; G.fast = g.fast ? +db.opt[g.id + '.fast'] * (db.opt[g.id + '.fast'] === true ? 2 : 1) || 1 : 1; $('fast').textContent = SPEEDS[G.fast];
@@ -809,7 +834,7 @@ function draw() {
   $('hint').disabled = G.won;
   if (G.won) return;
   if (hint) {
-    note.innerHTML = '<p></p><div class="row"><button class="text" id="do"></button><button class="text" id="no">Close</button>' + (helps(hint) && !G.D && !g.levels[G.lv].track ? sack() : '') + '</div>';
+    note.innerHTML = '<p></p><div class="row"><button class="text" id="do"></button><button class="text" id="no">Close</button>' + (helps(hint) && !hint.go && !G.D && !g.levels[G.lv].track ? sack() : '') + '</div>';
     note.firstChild.textContent = hint.text;
     $('do').textContent = hint.lost ? 'Go back to a good spot' : hint.label; $('do').hidden = !hint.act && !hint.lost && !hint.back && !hint.go; $('do').onclick = () => hint.go ? hint.go() : hint.lost ? rescue() : hint.back ? retreat(hint.back) : follow(hint.act);
     $('no').onclick = () => { G.hint = G.say = null; draw(); };
@@ -843,7 +868,7 @@ const clock = () => (G.g.clock && G.g.clock(G.p, G.s)) ?? time(G.secs);
 function store() {
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
   const now = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs }; TRAILS.set(now, G.hist); if (G.hist.length && !$('undo').hidden) now.h = trail(G.hist, G.s);
-  if (!G.D) rec(G.g).games[G.slot] = now; else if (G.D.day === G.day) G.D.games[G.d] = now;
+  if (paced()) now.beat = G.beat; if (!G.D) rec(G.g).games[G.slot] = now; else if (G.D.day === G.day) G.D.games[G.d] = now;
   save();
 }
 const leave = () => { store(); if (G) save(); }; // the time spent on a game is kept even when its board isn't
@@ -861,12 +886,13 @@ function redraw() { draw(); }
 const got3 = (L, d) => L.every((v, i) => i === d || v !== null && v >= 0); // the last of three
 function finishDaily(good) {
   const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && (g.arcade || g.retry || g.trial); // battles and games of chance can be tried again until they're won
-  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; const clean = !tips()[1], open = L[d] === null; if (open && !again) L[d] = good ? G.secs : -1;
+  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; const clean = !tips()[1], open = L[d] === null; if (open && !again) { L[d] = good ? G.secs : -1; if (!D.pace || D.pace.day !== day) D.pace = { day }; D.pace[d] = pace(G.beat, 5); }
   if (D.day === day) delete D.games[d];
   const n = streak(D), got = solved(L), T = (D.tips || {})[day] || {}, bare = good && got === 3 && !Object.values(T).some(q => q[1]), pay = good && open ? earn((clean ? d + 1 : 0) + (bare ? SPOTLESS : 0)) : ''; D.best = Math.max(D.best, n); save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${good ? `<div class="earned">${crown(got, 54)}<p>${CROWNS[got]}${got === 3 ? '!' : ' won.'} ${g.noTime ? '' : `Won in ${time(G.secs)}. `}${n > old ? days(n) + '!' : got < 3 && L.includes(null) ? 'Win another trial to upgrade it.' : ''}${bare ? ' And not a single hint!' : ''}${pay}</p></div>` : `<p>${g.lost(G.p, G.s)}</p>`}<div class="row"><button class="go" id="next">${again ? 'Try again' : 'Back to daily trials'}</button></div>`;
   $('next').onclick = () => { if (again) { nav++; play(g, lv, d); } else history.back(); };
+  if (!again && got && !L.includes(null)) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, bragging(D, picks(day))); $('next').after(b); } // all three done
 }
 /* Two players on one device, one after the other: the very same board twice, and the better score wins. A level with turns: true works that way, in games with points(p, s) and tell(points), which says them in words.
    duel = { num: the round, a: what the first one got, w: rounds won }. Whoever went first goes second in the next round. */
@@ -905,7 +931,7 @@ function finish(good) {
   if (g.log) g.log(R, { lv, p, s, good, fresh: fresh1, hints, secs: G.secs, num }); if (g.levels[lv].daily) R.share = [num, share(g, p, s, good, G.secs, hints)];
   delete R.games[G.slot]; if (R.tips && (good || !again)) delete R.tips[G.slot]; just = { k: [g.id, lv, num].join(), p }; save();
   const aside = g.aside && g.aside(p, s, good, R); G.el.classList.add(good ? 'won' : 'lost'); draw(); const told = `<p>${good && g.extra ? g.extra(p, s) + ' ' : ''}${mark && mark[0] < 3 ? mark[1] + ' ' : ''}`;
-  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}${pay}${run && hints ? ' No coins with a hint.' : ''}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime || g.levels[lv].noTime ? '' : `${act ? 'Won' : 'Solved'} in ${time(G.secs)}. ${g.levels[lv].track && g.levels[lv].off ? '' : best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily && g.share) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
+  $('note').innerHTML = !good ? `<p>${g.lost(G.p, G.s)}${pay}${run && hints ? ' No coins with a hint.' : ''}</p><div class="row"><button class="go" id="next">${again ? 'Try again' : g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button></div>` : `${mark ? `<div class="earned up">${stars(mark[0], 30)}` : ''}${told}${g.noTime || g.levels[lv].noTime ? '' : `${act ? 'Won' : 'Solved'} in ${time(G.secs)}. ${g.levels[lv].track && g.levels[lv].off ? '' : best ? (old === undefined ? 'First one done!' : 'New best time!') : old === undefined ? '' : 'Best is ' + time(old) + '.'}`}${hints && no ? ` No ${no} with a hint.` : ''}${pay}</p>${mark ? '</div>' : ''}<div class="row"><button class="go" id="next">${g.levels[lv].daily ? 'See your calendar' : 'Next ' + unitOf(g, lv)}</button>${mark && mark[0] < 3 ? AGAIN : ''}</div>`; if (g.levels[lv].daily) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, R.share[1]); $('next').after(b); }
   if (aside) $('note').querySelector('.row').insertAdjacentHTML('beforebegin', `<div class="aside">${aside}</div>`); // a quieter word under the result
   const more = g.after && g.after(R, { lv, p, s, good }); if (more) { const b = document.createElement('button'); b.className = 'text'; b.textContent = more.text; b.onclick = () => { if (more.act) return more.act(b); if (more.show) return card(...more.show); more.go(); save(); history.replaceState({ id: g.id, lv: more.lv, n: more.n }, ''); nav++; play(g, more.lv, undefined, more.n); }; $('next').after(b); } // something else to go on to
   if (g.levels[lv].track) { const over = num >= g.levels[lv].last; $('next').textContent = over ? 'All done' : 'Next lesson'; $('next').onclick = () => over ? history.back() : onto(g, lv, num + 1); warm(g); return; }
@@ -1081,6 +1107,7 @@ document.addEventListener('click', e => { const b = e.detail && e.target.closest
 setInterval(() => {
   if (G && G.g.rest && opt(G.g, 'rest') && Date.now() - touched > IDLE) pause();
   if (G && !G.rest && !document.hidden && Date.now() - touched < IDLE) { G.rec.t = (G.rec.t || 0) + 1; if (!db.since) db.since = today(); }
+  if (paced() && !G.rest && !document.hidden) second();
   if (G && !G.won && !G.rest && !document.hidden && !runs(G.g, G.lv)) { G.secs++; $('clock').textContent = clock(); if (G.secs % 5 === 0) store(); }
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { leave(); if (G && G.g.rest && opt(G.g, 'rest')) pause(); } else if (!$('hub').hidden) hub(); else if (!$('daily').hidden) dailyPage(); });

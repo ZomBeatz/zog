@@ -137,6 +137,7 @@ ZOG.add({
       : !s.v.some(Boolean) ? 'Start with a pen that can only be made one way. Tap a square to see how its pen can be made.' : `${s.v.filter(Boolean).length} of ${p.n * p.n} squares filled.`;
   },
   after: (R, { good }) => good && replay ? { text: 'How it could start', act: b => replay(b) } : null,
+  print(p, G) { const n = p.n; return ZOG.sheet(G, { ask: `Fill in the numbers 1 to ${n}.`, how: `Every row and every column holds each number from 1 to ${n} once. The numbers in a pen make the number in its corner${p.blind ? '. Which sign it takes, adding, taking away, multiplying or dividing, is for you to find out' : ' with the sign next to it'}. For taking away and dividing, start with the biggest.`, box: [0, 0, n, n], draw: key => ZOG.latin.paper(n, { at: c => key ? p.v[c] : 0, pens: p.pens.map(q => q.c), tags: p.pens.map(q => signOf(p, q)) }) }); },
   hint(p, s) {
     const n = p.n, w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };
     const S = fresh(n), list = pensOf(p); list.forEach(renew); s.v.forEach((d, c) => { if (d) place(n, S, c, d); }); let k; do k = step(n, S, list, 2); while (k === true); list.forEach(renew);

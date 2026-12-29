@@ -76,6 +76,11 @@ ZOG.add({
   status(p, s, G) {
     const C = checks(p, s), k = C.indexOf(-1), full = !s.v.includes(null), n = s.v.filter(q => q !== null).length; return k >= 0 && (G.opt('clash') || full) ? `${read(p, s, k).replace(' = ', ' isn\'t ')}.` : !n ? 'Drag the loose numbers into the gaps. Sums with only one gap are the easiest.' : `${n} of ${p.gaps.length} gaps filled.`;
   },
+  print(p, G) {
+    const gaps = new Set(p.gaps), left = p.gaps.map(i => p.cells[i][2]).sort((a, b) => typeof a === typeof b ? a < b ? -1 : a > b ? 1 : 0 : typeof a === 'number' ? -1 : 1);
+    return ZOG.sheet(G, { ask: 'Make every sum right, across and down.', how: 'Each number at the bottom goes in one empty square. Cross it out when you\'ve used it. Sums are worked out from left to right and from top to bottom.', box: [0, 0, p.w, p.h], more: `<p class="loose">${left.map(q => `<span>${say(q)}</span>`).join('')}</p>`,
+      draw: key => p.cells.map(([x, y, v], c) => { const gap = gaps.has(c), t = say(v); return `<rect x="${x}" y="${y}" width="1" height="1" fill="${gap ? '#fff' : '#eee'}" stroke="#000" stroke-width="${gap ? .05 : .02}"/>${gap && !key ? '' : `<text x="${x + .5}" y="${y + .69}" font-size="${t.length > 2 ? .44 : .56}" text-anchor="middle" font-family="Roboto,Arial,sans-serif" font-weight="${gap ? 700 : 400}">${t}</text>`}`; }).join('') });
+  },
   hint(p, s) {
     const w = s.v.findIndex((q, i) => q !== null && q !== p.cells[p.gaps[i]][2]); if (w >= 0) return { text: `The ${say(s.v[w])} here belongs somewhere else.`, aim: p.gaps[w], label: 'Take it out', act: s => { s.v[w] = null; } };
     let f = reason(p, s.v, 1, 1).found[0], more = false; if (!f) { f = reason(p, s.v, 4, 1).found[0]; more = true; } const [i, q, k] = f, cross = p.sums.map((S, j) => j).filter(j => p.sums[j].includes(p.gaps[i]));

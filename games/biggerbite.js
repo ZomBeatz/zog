@@ -78,6 +78,7 @@ ZOG.add({
     const k = s.v.filter(Boolean).length; return k === p.given.length ? 'Each gator opens wide for the bigger number. Tap a square to see what its gators say.' : `${k} of ${p.n * p.n} squares filled.`;
   },
   aside: (p, s, good) => good ? `In signs, the gators say things like<br>${said(p).join('<br>')}` : '',
+  print(p, G) { const n = p.n, given = new Map(p.given), at = c => [c % n + .5, Math.floor(c / n) + .5]; return ZOG.sheet(G, { ask: `Fill in the numbers 1 to ${n}.`, how: `Every row and every column holds each number from 1 to ${n} once. A sign between two squares opens toward the bigger number.`, box: [0, 0, n, n], draw: key => ZOG.latin.paper(n, { at: c => key ? p.v[c] : given.get(c), over: p.signs.map(([a, b]) => { const [x, y] = at(a), [u, w] = at(b), dx = Math.sign(u - x), dy = Math.sign(w - y); return `<g transform="translate(${(x + u) / 2} ${(y + w) / 2}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})"><rect x="-.13" y="-.17" width=".26" height=".34" fill="#fff"/><path d="M-.09-.13L.1 0-.09.13" fill="none" stroke="#000" stroke-width=".05" stroke-linecap="round" stroke-linejoin="round"/></g>`; }).join('') }) }); },
   hint(p, s) {
     const n = p.n, w = s.v.findIndex((d, c) => d && d !== p.v[c]); if (w >= 0) return { text: "This number isn't right.", aim: w, look: [], label: 'Erase it', act: s => { s.v[w] = 0; } };
     const S = fresh(n); s.v.forEach((d, c) => { if (d) place(n, S, c, d); }); let k; do k = step(n, S, p.signs, 2); while (k === true); if (!k) { const c = s.v.indexOf(0); k = { c, d: p.v[c], why: 'only', look: [] }; }

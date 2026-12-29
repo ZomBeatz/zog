@@ -310,6 +310,16 @@ var ZOG = (function () {
       if (more && L.some(e => more(c)[0].includes(e))) at.push(more(c)[1]); const end = at.pop();
       return `There's already ${v[c] === 8 ? 'an' : 'a'} ${v[c]} in ${at.length ? at.join(', ') + ' and ' + end : end}. They can't ${L.length > 1 ? 'all' : 'both'} be there.`;
     }
+    /** The board for paper, in black on white. o: at(c) = what's in a square, pens = groups of squares with a line around them, dash = those lines are dashed and sit inside, tags = what's in the corner of each group, over = anything drawn on top. */
+    function paper(n, o) {
+      const x = c => c % n, y = c => Math.floor(c / n), T = 'font-family="Roboto,Arial,sans-serif"', line = (d, w, more = '') => `<path d="${d}" fill="none" stroke="#000" stroke-width="${w}" ${more}/>`; let q = '', thick = '';
+      range(n * n).forEach(c => { const v = o.at(c); if (v) q += `<text x="${x(c) + .5}" y="${y(c) + (o.pens ? .76 : .72)}" font-size=".6" text-anchor="middle" ${T}>${v}</text>`; });
+      if (boxes) { const L = houses(n).h[2 * n].c, bw = L.filter(c => c < n).length, bh = n / bw; for (let i = 1; i < n / bw; i++) thick += `M${i * bw} 0V${n}`; for (let i = 1; i < n / bh; i++) thick += `M0 ${i * bh}H${n}`; }
+      (o.pens || []).forEach((L, k) => { const on = new Set(L), has = (a, b) => a >= 0 && b >= 0 && a < n && b < n && on.has(b * n + a), g = o.dash ? .07 : 0; let d = ''; for (const c of L) { const a = x(c), b = y(c), l = !has(a - 1, b), r = !has(a + 1, b), t = !has(a, b - 1), u = !has(a, b + 1), A = a + (l ? g : 0), B = a + 1 - (r ? g : 0), C = b + (t ? g : 0), D = b + 1 - (u ? g : 0); if (l) d += `M${A} ${C}V${D}`; if (r) d += `M${B} ${C}V${D}`; if (t) d += `M${A} ${C}H${B}`; if (u) d += `M${A} ${D}H${B}`;
+        if (o.dash) for (const [i, j, e, f] of [[-1, -1, a, b], [1, -1, a + 1, b], [-1, 1, a, b + 1], [1, 1, a + 1, b + 1]]) if (has(a + i, b) && has(a, b + j) && !has(a + i, b + j)) d += `M${e - i * g} ${f}V${f - j * g}H${e}`; } // the corner where a group bends inward
+        q += line(d, o.dash ? .022 : .07, o.dash ? 'stroke-dasharray=".07 .05"' : 'stroke-linecap="square"'); const c = Math.min(...L); if (o.tags) q += `<rect x="${x(c) + .055}" y="${y(c) + .045}" width="${String(o.tags[k]).length * .155 + .05}" height=".26" fill="#fff"/><text x="${x(c) + .09}" y="${y(c) + .27}" font-size=".25" font-weight="600" ${T}>${o.tags[k]}</text>`; });
+      return `<rect width="${n}" height="${n}" fill="#fff"/>${line(range(n - 1).map(i => `M${i + 1} 0V${n}M0 ${i + 1}H${n}`).join(''), .018)}${q}${line(thick, .065)}${line(`M0 0H${n}V${n}H0z`, .08)}${o.over || ''}`;
+    }
     /** Things a player can switch off. */
     const options = [
       { key: 'clash', label: 'Point out numbers that repeat', def: true }, { key: 'same', label: 'Shade the same number everywhere', def: true }, { key: 'near', label: boxes ? 'Shade the row, column and box' : 'Shade the row and column', def: true },
@@ -372,7 +382,7 @@ var ZOG = (function () {
         }
       };
     }
-    return { houses, fill, fresh, place, start, repeats, put, twice, options, board, PENS };
+    return { houses, fill, fresh, place, start, repeats, put, twice, options, board, paper, PENS };
   };
   const sudoku = grids(true), latin = grids(false); // latin = only rows and columns, no boxes
   /** Levels in different groups can share a name, so a game can give each group a word of its own (tags, in the order of the headings). full = the name to show where the heading can't be seen. */
