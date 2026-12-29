@@ -72,9 +72,11 @@ function count(bag, g, w, d, log) {
 }
 /** Deals the bag out over the windows. */
 function deal(s, w) { const n = w * ROWS, J = range(Math.max(n, s.bag.length)).map(i => i < s.bag.length ? i : -1); for (let i = 0; i < n; i++) { const j = i + int(s, J.length - i); [J[i], J[j]] = [J[j], J[i]]; } return J.slice(0, n); }
+/** A jackpot: at least twice what the last few pulls paid. That's only for the show, it doesn't pay extra. */
+const JACK = (L, got, n) => n > 2 && got >= 20 && got >= 2 * L.reduce((a, b) => a + b, 0) / L.length;
 /** One pull, all the way: s.g, s.d and s.was = what it looked like, for the picture on the screen. */
 function pull(p, s) {
-  const w = reels(s.i); s.w = w; s.g = deal(s, w); s.d = s.g.map(() => 1 + int(s, 6)); s.was = s.bag.map(q => q.slice()); const e = count(s.bag, s.g, w, s.d); s.got = e.all; s.pile += e.all; s.sum += e.all; s.top = Math.max(s.top, e.all); s.n++; s.t += e.more - 1; hit(s, 'pull');
+  const w = reels(s.i); s.w = w; s.g = deal(s, w); s.d = s.g.map(() => 1 + int(s, 6)); s.was = s.bag.map(q => q.slice()); const e = count(s.bag, s.g, w, s.d); s.got = e.all; s.jack = JACK(s.last, e.all, s.n); s.last = [...s.last, e.all].slice(-5); s.pile += e.all; s.sum += e.all; s.top = Math.max(s.top, e.all); s.n++; s.t += e.more - 1; hit(s, 'pull');
   s.fresh = []; s.bag = s.bag.map((q, j) => { if (!e.next.has(j)) return q; let v = e.next.get(j); if (v && v[0] === '?') v = [RARE[2][int(s, RARE[2].length)], 0]; if (v && v[0] !== q[0]) s.fresh.push(v[0]); return v; }); s.gone = s.bag.reduce((L, q, j) => q ? L : [...L, s.was[j][0]], []); s.bag = s.bag.filter(q => q);
   s.pick = offer(p, s, e.luck); s.ph = s.t > 0 ? 'pick' : 'lunch'; return e;
 }
@@ -87,7 +89,7 @@ function take(p, s, j) { if (s.ph !== 'pick') return false; if (j >= 0) { s.bag.
 function lunch(p, s) { const w = wants(p, s.i); if (s.pile < w) { s.ph = 'over'; hit(s, 'lose'); return false; } s.pile -= w; s.i++; hit(s, 'eat'); if (p.meals && s.i >= p.meals) { s.ph = 'full'; return true; } s.t = PULLS; s.ph = 'dessert'; return true; }
 /** Dessert: the hippo eats one picture for good. After that there's a new one to pick, because the last pull before lunch didn't have one. */
 function dessert(p, s, j) { if (s.ph !== 'dessert') return false; if (j >= 0 && s.bag.length > 1) { s.bag.splice(j, 1); hit(s, 'sweet'); } s.ph = 'pick'; return true; }
-const start = p => ({ r: p.seed, bag: ['cherry', 'cherry', 'cherry', 'cherry', 'daisy', 'daisy', 'pebble', 'pebble', 'pebble'].map(k => [k, 0]), g: [], d: [], was: [], w: 3, got: 0, pile: 0, sum: 0, top: 0, i: 0, t: PULLS, n: 0, ph: 'pull', pick: [], fresh: [], gone: [], c: {} });
+const start = p => ({ r: p.seed, bag: ['cherry', 'cherry', 'cherry', 'cherry', 'daisy', 'daisy', 'pebble', 'pebble', 'pebble'].map(k => [k, 0]), g: [], d: [], was: [], w: 3, got: 0, pile: 0, sum: 0, top: 0, last: [], jack: false, i: 0, t: PULLS, n: 0, ph: 'pull', pick: [], fresh: [], gone: [], c: {} });
 /** What a bag pays on average over the next pulls, by trying it out. */
 function worth(s, bag, w, pulls, tries, seed) { let sum = 0; for (let a = 0; a < tries; a++) { const q = { r: 1 + (seed + a * 7919) % 2147483000, bag: bag.map(b => b.slice()) }; let left = pulls; for (let i = 0; i < left && i < pulls + 4; i++) { const g = deal(q, w), e = count(q.bag, g, w, g.map(() => 1 + int(q, 6))); sum += e.all; left += e.more; q.bag = q.bag.map((b, j) => e.next.has(j) ? e.next.get(j) : b).filter(b => b).map(b => b[0] === '?' ? ['whale', 0] : b); } } return sum / tries / pulls; }
 
