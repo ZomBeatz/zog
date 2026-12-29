@@ -586,7 +586,10 @@ const PLACES = { list: ['Your word list', 'Spelling, week 12', 'The words, one o
 /** A page where you make something of your own for a game with a maker, and send it as a link. */
 function makerPage(g) {
   const R = rec(g); $('list').querySelector('h2').textContent = g.levels.own.name; $('listedit').hidden = true; $('listold').innerHTML = '';
-  g.maker($('listnow'), R, { save, play() { history.pushState({ id: g.id }, ''); go({ id: g.id, lv: 'own' }); }, async link(L) { const t = await listLink(g.packed(L), false, 'FIX'); return await copied(t) ? 'Copied! Paste it in a message. Whoever opens it can play right away.' : t; }, async take(t) { const L = await openLink(t); if (!L || !L.fix) return false; useFix(L.fix); makerPage(g); scrollTo(0, 0); return true; } });
+  g.maker($('listnow'), R, { save, play() { history.pushState({ id: g.id }, ''); go({ id: g.id, lv: 'own' }); }, async link(L) { const t = await listLink(g.packed(L), false, 'FIX'); return await copied(t) ? 'Copied! Paste it in a message. Whoever opens it can play right away.' : t; }, send: POST.form && !db.school ? async (L, by, told) => {
+    if (letters().length > 9) return { text: waiting() }; const n = L.n || `a ${L.at} with ${L.jobs.length} problems`; db.mail = [...letters(), { name: by || 'A ZOG player', what: `Rescue for Fixflop: ${n}`, details: `Play it: ${await listLink(g.packed(L), false, 'FIX')}\n\n${told}\n\nMade by: ${by || 'no name given'}` }]; save();
+    const how = await deliver(); return how === 'sent' || how === 'bare' ? { ok: 1, text: 'It has arrived! If it gets picked, you\'ll find it in Fixflop in one of the next versions.' } : how === 'later' ? { ok: 1, text: `Your rescue is safe. ${waiting()}` } : { text: how };
+  } : null, async take(t) { const L = await openLink(t); if (!L || !L.fix) return false; useFix(L.fix); makerPage(g); scrollTo(0, 0); return true; } });
 }
 function useFix(L) { const R = rec(ZOG.get('fixflop')), key = q => JSON.stringify(ZOG.get('fixflop').packed(q)); R.mine = [L, ...(R.mine || []).filter(q => key(q) !== key(L))].slice(0, 12); delete R.num.own; delete R.boards.own; delete R.games.own; save(); }
 function listPage(id) {

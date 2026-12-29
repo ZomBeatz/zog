@@ -75,7 +75,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Knightsum:** climb the number towers in the right order until you can beat the dragon
 - **Quackrush:** lead a crowd of ducklings through the ×2 gates and past the geese
 - **Dampduke:** match tiles to drain the room before the water reaches the duke
-- **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time. Or make a rescue of your own and send it to a friend as a link
+- **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time. Or make a rescue of your own and send it to a friend as a link, or send it in for everybody (`tools/rescue.js` puts one in the game)
 - **Finmunch:** eat fish with smaller numbers until you can swallow the shark, or keep going in an endless reef
 - **Honkout:** roll the parked cars aside to get the ice cream van out
 - **Digsplash:** dig through the sand so the water reaches a stranded fish
