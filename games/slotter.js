@@ -132,7 +132,7 @@ ZOG.add({
   view, won: () => false, brag: 0,
   status(p, s, G) {
     const v = G && G.view && G.view.say && G.view.say(); if (v) return v; const l = s.work[s.work.length - 1], t = made(p, s), V = s.n.length && s.work.length ? (W => { for (const [i, j, o] of s.work.slice(0, -1)) { W[j] = does(W[i], W[j], o); W[i] = null; } return W; })(s.n.slice()) : null, line = l ? says(V[l[0]], V[l[1]], l[2]) + '. ' : '';
-    if (s.ph === 'bet') return s.k ? 'Here are four new tickets.' : 'Spin, and turn the numbers into one of these four. The bigger the ×, the harder it is.';
+    if (s.ph === 'bet') return s.k ? 'Here are four new tickets.' : 'Spin, and make one of these four. A bigger × is harder.';
     if (s.ph === 'paid') { const more = s.end ? `${s.got ? 'There was more in it' : 'There was a way'}: ${story(s.n, s.end[2])}. That's the ×${s.end[0]}.` : s.got ? '' : 'There was nothing to make with these.'; return `${s.got ? s.on ? `${s.got}! That's ${many(s.win, 'coin')}. ` : `${s.got}! That's a ×${cards(p, s).find(t => t.goal === s.got).pay} ticket. ` : ''}${more}`.trim(); }
     if (t) return `${line}${s.ph === 'spun' ? 'Take it, or spin again for more.' : 'That\'s a ticket!'}`; if (l && left(now(s)).length === 1) return `${line}There's no ticket for ${left(now(s))[0]}. Take a step back and try something else.`; if (l) return line + 'Keep going until there\'s one number left.';
     return s.ph === 'spun' ? 'Hold what you want to keep and spin the rest again, or make a ticket now.' : 'Use all of the numbers to make a ticket.';
