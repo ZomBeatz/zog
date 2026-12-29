@@ -85,7 +85,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Fixflop:** a freezing cottage, a leaky boat, a rainy camp and a birthday party gone wrong. Fix everything by picking the right tool at the right time. Or make a rescue of your own and send it to a friend as a link, or send it in for everybody (`tools/rescue.js` puts one in the game)
 - **Finmunch:** eat fish with smaller numbers until you can swallow the shark, or keep going in an endless reef
 - **Honkout:** roll the parked cars aside to get the ice cream van out
-- **Digsplash:** dig through the sand so the water reaches a stranded fish
+- **Digsplash:** dig a fish a way down the beach, and let the flood carry it to the sea before the king crab gets there
 - **Snowvolley:** penguins throw snowballs at gates, barrels and snowmen
 - **Dinomerge:** merge matching dinosaurs into bigger ones to hold off the robots, for a set number of waves or endlessly
 

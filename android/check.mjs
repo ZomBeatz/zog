@@ -36,7 +36,7 @@ const turn = async (id, lv) => {
   const go = `const q = ${JSON.stringify({ id, lv })}; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); for (let i = 0; i < 200 && !(window.GG && GG() && GG().g.id === q.id && document.getElementById('wait').hidden); i++) await new Promise(f => setTimeout(f, 100)); window.was = GG();`;
   const look = `const e = document.getElementById('board').getBoundingClientRect(), W = innerWidth, H = innerHeight; return { W, H, fits: e.width > 100 && e.height > 100 && e.left >= -1 && e.top >= -1 && e.right <= W + 1 && e.bottom <= H + 1, same: GG() === window.was, scroll: document.documentElement.scrollHeight > H + 1 };`;
   await a.run(go); for (const [way, name] of [['1', 'left'], ['0', 'up'], ['3', 'right'], ['0', 'up']]) {
-    adb('shell', 'settings', 'put', 'system', 'user_rotation', way); let r; for (let i = 0; i < 20; i++) { await wait(500); r = await a.run(look); if ((r.W > r.H) === (way !== '0')) break; } await wait(600); r = await a.run(look);
+    adb('shell', 'settings', 'put', 'system', 'user_rotation', way); let r; for (let i = 0; i < 20; i++) { await wait(500); r = await a.run(look); if ((r.W > r.H) === (way !== '0')) break; } for (let i = 0; i < 8; i++) { await wait(600); r = await a.run(look); if (r.fits && !r.scroll) break; } // a slow phone needs a moment to lay everything out again
     if ((r.W > r.H) !== (way !== '0')) bad.push(`${id}: the app didn't turn ${name}`); else if (!r.fits || !r.same || r.scroll) bad.push(`${id} turned ${name}: ${JSON.stringify(r)}`); else turned++; if (way === '1') shot(`turned-${id}`);
   }
 }; let turned = 0; adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0');

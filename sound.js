@@ -149,7 +149,7 @@ const EARS = {
   cabbage: { fx: { bump: 'crash', coin: e => e.n ? 'coin' : 'swish', time: 0, hot: 'whoosh', fix: 'chime', say: e => e.bad ? 'dull' : 'ding' } },
   crumbguard: { fx: e => e.boom ? 'boom' : e.gone ? 'poof' : e.bad ? 'ow' : e.t === 'Crunch!' ? 'crunch' : 'pip', up: [[s => s.shots.length, ['shot', .4]], [s => count(s.g, o => o), 'place']] },
   dampduke: { up: [[s => s.pop ? 1 : 0, s => ['pop', 1, high(s.chain * 2 - 2)]], [s => s.swap ? 1 : 0, 'swish'], [s => s.stirred ? 1 : 0, 'whoosh'], [s => s.water > .8 ? 1 : 0, 'bubble']] },
-  digsplash: { up: [[s => s.in, ['drip', .7]], [s => s.end ? 1 : 0, 'dull']], down: [[s => s.dig, 'dig']] },
+  digsplash: { up: [[s => Math.floor(s.c.dig / 7), ['dig', .45]], [s => s.go, ['whoosh', .5]], [s => s.c.pearl, ['coin', .7]], [s => s.c.boom, ['boom', .7]], [s => s.c.sting, ['ow', .7]], [s => Math.ceil(s.c.hiss / 5), ['sizzle', .4]], [s => s.c.gate, ['clonk', .7]], [s => s.c.bonk, ['bonk', .6]], [s => s.c.flop, ['flap', .4]], [s => s.c.splash, 'splash'], [s => s.end ? 1 : 0, 'dull']] },
   dinomerge: { fx: e => e.pop ? e.t ? 'merge' : 'crack' : e.bad ? 'ow' : 'clang', up: [[s => s.shots.length, ['shot', .35]]] },
   finmunch: { fx: e => e.good ? 'gulp' : 'ow' },
   flapjackal: { fx: { puff: 'flap', past: 'pip', splat: 'splat', none: 'dull' } },
