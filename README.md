@@ -29,6 +29,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Ladderbug:** climb from one word to another by changing one letter at a time. It draws the ladder, tells you how far there is to go, and has a new pair every day
 - **Cryptoad:** a toad swapped every letter for another one. Crack old sayings, amusing facts, or a secret message a friend sends you in a link
 - **Lettuce Guess:** guess a word or a whole saying letter by letter. Every wrong letter is a leaf for the snail. One of you can also make up a word for the other
+- **Jumblebee:** find words in a honeycomb of letters before the sun goes down. Long words fill the jar fast, a flower doubles one, and there are quiet combs without a clock and one for two players
 - **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword, made from our words or your own. Extra words fill a jar that pays coins
 - **Skyspell:** find words hidden among the stars, with a theme you pick or a word list of your own
 - **Stitchery:** follow the number clues to stitch a hidden picture for your quilt, or draw one yourself and hand it to a friend
@@ -38,6 +39,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Purramid:** pyramid solitaire. Take pairs of cards that make 13 until the pyramid is gone. Every deal can be won
 - **Alpacards:** clear three mountains of cards by going one up or one down each time. Every deal can be won
 - **Hartbreak:** hearts against three deer. Give your hearts away, mind the queen of spades, or shoot the moon
+- **Rummynant:** gin rummy against a cow or a friend. Collect sets and runs, and knock before she does
+- **Cribbit:** cribbage against a frog, with frogs for pegs that hop along a log. It can count for you, or let you count and tell you what you missed
 - **Shedgehog:** match the color, the number or the picture, and get rid of your cards before one, two or three hedgehogs do
 - **Cardigan:** word solitaire. File word cards by topic, from about 30 cards up to 100, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families, or make families of your own and share them
@@ -79,6 +82,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Bobblebrawl:** bobbleheads loose on a desk. Knock one over to get the next tool, and finish with the golden plunger
 - **Quillpop:** a hedgehog at a balloon party. Shoot quills straight up to the ceiling, catch the presents that fall out, and mind the pieces, because every balloon bursts into two smaller ones
 - **Llamaslam:** a llama piñata came alive, and it won't give up its candy without a fight. Swing a big foam hand: the faster the slap, the more falls out
+- **Bicepanda:** arm wrestling. Tap when the marker is on green, tap like mad at the end, and work your way through twenty-five matches at the club, or push against a friend on one phone
 - **Octopool:** pool at the bottom of the sea. Eight ball and nine ball against a clam, a crab, a pufferfish, an octopus and a pool shark, or a friend, and tables to clear in a set number of shots
 - **Armadodge:** a baby armadillo running home across four deserts full of burrs that sweep, spin, and breathe. No two journeys are the same, and one touch sends it back to the start of the room
 - **Flapjackal:** a jackal pup with enormous ears, flapping between towering stacks of flapjacks, with kettles that carry it up on their steam

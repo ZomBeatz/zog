@@ -151,7 +151,7 @@ ZOG.add({
       }); block.innerHTML = o.join('');
     };
     const tell = t => { G.hint = null; G.say = t; G.draw(); };
-    const pickUp = () => { if (G.won) return; if (held) return putDown(); held = [-.6, .75]; tell('Drag to turn it and look at every side. Tap to put it down.'); const t0 = performance.now(); if (ZOG.still()) return; const go = now => { if (!held || held.touched || !el.contains(block)) return; const t = (now - t0) / 1000; held[0] = -.6 + Math.sin(t * .9) * .5; held[1] = .75 + Math.sin(t * .9) * .25; hold(); requestAnimationFrame(go); }; requestAnimationFrame(go); };
+    const pickUp = () => { if (G.won) return; if (held) return putDown(); held = [-.6, .75]; tell('Drag to turn it and look at every side. Tap to put it down.'); const t0 = performance.now(); if (ZOG.still()) return; const go = now => { if (!held || held.touched || !G.alive() || !el.contains(block)) return; const t = (now - t0) / 1000; held[0] = -.6 + Math.sin(t * .9) * .5; held[1] = .75 + Math.sin(t * .9) * .25; hold(); requestAnimationFrame(go); }; requestAnimationFrame(go); };
     const putDown = () => { held = null; shown = null; tell(''); };
     pad.onclick = () => pickUp();
     /** Shows a way with the fewest rolls, from the very start. */
