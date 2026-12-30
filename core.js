@@ -261,7 +261,7 @@ var ZOG = (function () {
   /** How wide a word is at size 1, and the biggest size up to `most` that fits it into a width. */
   const girth = t => [...String(t)].reduce((n, ch) => n + breadth(ch), 0), fitted = (t, w, most) => Math.min(most, w / girth(t)).toFixed(3);
   const caption = (c, t, x, y, size, col = '#fff', edge = '#1b1430', side = 'center') => {
-    const L = [...String(t)], W = L.reduce((n, ch) => n + breadth(ch), 0) * size, x0 = side === 'center' ? x - W / 2 : x, base = y + size * .36;
+    const L = [...String(t)], W = L.reduce((n, ch) => n + breadth(ch), 0) * size, x0 = side === 'center' ? x - W / 2 : side === 'right' ? x - W : x, base = y + size * .36;
     for (const line of edge ? [edge, null] : [null]) { let at = x0; for (const ch of L) { const v = breadth(ch); if (ch !== ' ') sprite(c, ch + (line || col) + (line ? 'o' : ''), [-.15, -1.05, v + .3, 1.45], at, base, size, k => { k.scale(.01, .01); k.font = FACE.replace('1px', '100px'); if (line) { k.strokeStyle = line; k.lineWidth = 22; k.strokeText(ch, 0, 0); } else { k.fillStyle = col; k.fillText(ch, 0, 0); } }); at += v * size; } }
   };
   /** A road running away from you: turns a spot on it (x across, z ahead) into [x, y, size] on the board. */

@@ -204,3 +204,74 @@ Swan song = The last thing somebody does before they stop.`;
   /** The ones most people know, the ones you hear less often, and all of them. */
   return { easy: a, hard: b, all: [...a, ...b] };
 })();
+/* Small true facts, written for ZOG. Each one is a whole sentence. */
+ZOG.facts = `An octopus has three hearts, and its blood is blue.
+Sea otters sometimes hold hands while they sleep, so they don't drift apart.
+A group of flamingos is called a flamboyance.
+Honey can last for thousands of years without going bad.
+To a botanist, bananas are berries, but strawberries are not.
+Butterflies taste things with their feet.
+Wombats leave droppings that are shaped like cubes.
+The blue whale is the biggest animal that has ever lived.
+Cows have best friends, and they're calmer when they're together.
+A day on Venus is longer than a whole year on Venus.
+Lightning is hotter than the surface of the sun.
+Sloths can hold their breath longer than dolphins can.
+Polar bears have black skin under their white fur.
+A giraffe has the same number of neck bones as you do.
+Hummingbirds are the only birds that can fly backward.
+The fingerprints of a koala look a lot like a person's.
+There are more trees on Earth than stars in the Milky Way.
+Bees dance to tell each other where the flowers are.
+An ostrich's eye is bigger than its brain.
+Penguins can drink salt water without getting sick.
+A cat's nose print is one of a kind, just like your fingerprint.
+Rabbits can see behind them without turning their heads.
+Goats have pupils that are shaped like rectangles.
+Crows can remember a person's face for years.
+The moon drifts a little farther away from us every year.
+Saturn would float if you could find a bathtub that's big enough.
+Sharks were around long before there were any trees.
+Some turtles can breathe through their rear ends.
+A newborn kangaroo is about as big as a jelly bean.
+Sound travels about four times faster in water than in air.
+Babies are born with more bones than their parents have.
+The smallest bones in your body are in your ears.
+Elephants can feel each other's calls through their feet.
+A woodpecker's tongue wraps around the back of its skull.
+Dolphins sleep with one half of the brain at a time.
+Among seahorses, it's the fathers who carry the babies.
+A fluffy white cloud can weigh as much as a hundred elephants.
+The Eiffel Tower gets a few inches taller in the summer.
+Carrots were purple and yellow before they were orange.
+A pineapple takes about two years to grow.
+Peanuts aren't nuts at all. They grow under the ground.
+Apples float because about a quarter of them is air.
+Popcorn pops because of a tiny drop of water in every kernel.
+Owls can't move their eyes, so they turn their heads instead.
+A chameleon's tongue can be longer than its whole body.
+Frogs don't drink with their mouths. They soak up water through their skin.
+About half of the oxygen we breathe comes from the sea.
+Sunlight needs about eight minutes to get to Earth.
+On the moon, you could jump six times as high as at home.
+Footprints on the moon can stay there for millions of years.
+The platypus has no stomach, it lays eggs, and it has a beak.
+Spiders aren't insects. They have eight legs, and insects have six.
+A starfish has no brain and no blood.
+The eyes of a reindeer turn from gold to blue in the winter.
+Squirrels plant lots of trees by forgetting where they hid their nuts.
+An ant can carry many times its own weight.
+Tigers have stripes on their skin, not just on their fur.
+A hummingbird's heart can beat a thousand times a minute.
+A caterpillar has more muscles than you do.
+Some frogs freeze solid in the winter and thaw out in the spring.
+Mount Everest gets a tiny bit taller every year.
+Thousands of rubber ducks once fell off a ship and floated across the ocean.
+The dot over the letter i has a name. It's called a tittle.
+Pigeons can find their way home from hundreds of miles away.
+Horses can sleep standing up, and so can flamingos on one leg.
+A snail can have thousands of tiny teeth.
+Worms have no lungs. They breathe through their skin.
+A shark never runs out of teeth, because new ones keep growing in.
+Most of the weight of a tree comes from the air, not from the soil.
+A jellyfish has no bones, no brain and no heart.`.split('\n');

@@ -91,7 +91,7 @@ function board(g, lv, num = numOf(g, lv)) {
   const skip = (rec(g).skip || {})[lv] || 0, m = [k, skip, own].join('+');
   return making[m] = making[m] || ZOG.generate(g, lv, num, () => rush && rush !== k, skip, own).then(p => { delete making[m]; if (((rec(g).skip || {})[lv] || 0) === skip && suits(g, lv, p)) { rec(g).boards[lv] = p; save(); } return p; });
 }
-async function warm(g) { for (const lv of shown(g)) { const own = g.levels[lv].own; if (!own || (own === 'kin' ? ZOG.kin() : own === 'fix' ? ZOG.rescue() : ZOG.list())) await board(g, lv); } }
+async function warm(g) { for (const lv of shown(g)) { const own = g.levels[lv].own; if (!own || (own === 'kin' ? ZOG.kin() : g.maker ? made(g) : ZOG.list())) await board(g, lv); } }
 
 /* ---------- Coins and hints. A hint costs coins and so does an undo, and finishing something without hints earns them. In the daily trials there's one hint per game, and coins can't buy another. ---------- */
 const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, UNDO = 1, PURSE = 30, FUN = { hint: 5, easy: 2, undo: 2 }, SPOTLESS = 10, LESSON = 3, WELCOME = 2, STARTERS = 5;
@@ -358,16 +358,16 @@ const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"
 /* What's new, last one first: a game that was added, as [id], or something big in a game that was already there, as [id, version, what].
    A game is new until you've played it, and an update shows only in a game you knew already, until you play it again. Neither stays forever: DAYS says how long at most, counted from the day this device got it. db.news = that day for each of them, or 0 once it's over.
    Take the last ones out when the list gets longer than about ten. */
-const NEWS = [['rookery'], ['spellephant'], ['alpacards'], ['pairanha'], ['lettuceguess'], ['crosswarthog'], ['shedgehog'], ['purramid'], ['parrotdice'], ['crackatoo'], ['molehush', '8.6', 'Starts on flagging, and turns red to dig']], DAYS = [21, 14];
+const NEWS = [['hartbreak'], ['hideandsink'], ['cryptoad'], ['ladderbug'], ['rookery'], ['spellephant'], ['alpacards'], ['pairanha'], ['lettuceguess'], ['crosswarthog'], ['shedgehog'], ['purramid'], ['parrotdice'], ['crackatoo'], ['molehush', '8.6', 'Starts on flagging, and turns red to dig']], DAYS = [21, 14];
 const KINDS = { // Math first, so the learning games are easy to find. Math puzzles are only there, and the sudokus on both shelves
   Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny crabacus guesstimoose addergator pearweight timestable biggerbite sumflower kittenbox tenants foldilocks',
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery wafflock toadstool shellmates bubblyak screwloose honkout tugpin dampduke fixflop tailspin breadroll snipmunk souperball swapossum',
-  Words: 'crosswarthog spellephant lettuceguess vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase purramid alpacards shedgehog cardigan', Brain: 'rookery crackatoo pairanha parrotdice benchfeud hauntback batwatch belltoll brewswitch nogginfair jackpotamus',
+  Words: 'crosswarthog spellephant lettuceguess cryptoad ladderbug vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase hartbreak purramid alpacards shedgehog cardigan', Brain: 'rookery hideandsink crackatoo pairanha parrotdice benchfeud hauntback batwatch belltoll brewswitch nogginfair jackpotamus',
   Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo shatterpillar tiltapia reelephant raccoonival baarricade catchameleon trapdormouse digsplash', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
 };
 /* School mode: only the games that teach something, no daily trials (they deal action games too), no feedback form, and the sounds off to start.
    A teacher turns it on for a class with a link that ends in ?school. The same link with ?school=off, or Leave school mode on the home screen, turns it off. */
-const SCHOOL = 'timestable pearweight crabacus pigpenny addergator guesstimoose kittenbox tenants sumflower biggerbite foldilocks numbskull tallymark knightsum finmunch quackrush emberlot marshwalk foglight molehush stitchery rootwork tumbledye fixflop vaultword crosswarthog spellephant lettuceguess alphabroth skyspell wordkin cardigan rookery crackatoo hauntback batwatch belltoll brewswitch nogginfair breadroll slimeslide souperball snipmunk tugpin cabbage snowvolley fizzbluff'.split(' '), NOT_AT_SCHOOL = ['Action', 'Fake ads', 'Cards'];
+const SCHOOL = 'timestable pearweight crabacus pigpenny addergator guesstimoose kittenbox tenants sumflower biggerbite foldilocks numbskull tallymark knightsum finmunch quackrush emberlot marshwalk foglight molehush stitchery rootwork tumbledye fixflop vaultword crosswarthog spellephant lettuceguess cryptoad ladderbug alphabroth skyspell wordkin cardigan rookery crackatoo hauntback batwatch belltoll brewswitch nogginfair breadroll slimeslide souperball snipmunk tugpin cabbage snowvolley fizzbluff'.split(' '), NOT_AT_SCHOOL = ['Action', 'Fake ads', 'Cards'];
 const FAIR = location.search; { const q = new URLSearchParams(FAIR).get('school'); if (q !== null) { const on = q !== 'off'; if (on && !db.school) db.mute = true; db.school = on; save(); history.replaceState(null, '', location.pathname + location.hash); } }
 /* A teacher can choose which booths of Noggin Fair are open, and ?school&fair=digits,lights opens only those. db.shut = the ones that are closed. */
 { const q = new URLSearchParams(FAIR || '').get('fair'), all = ZOG.get('nogginfair'); if (q !== null && db.school && all) { const L = Object.keys(all.parts.TESTS), on = q.split(',').filter(k => L.includes(k)); if (on.length) { db.shut = L.filter(k => !on.includes(k)); save(); } } }
@@ -480,7 +480,7 @@ function like(g) {
 const GLASS = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>';
 /* What else people might call these games. Their names, kinds and level names are looked through too. */
 const ALSO = {
-  rookery: 'chess checkmate mate puzzle board king queen birds raven crow computer two players', spellephant: 'letter tiles word board spelling elephant computer two players', lettuceguess: 'hangman letters words sayings proverbs snail spelling two players', pairanha: 'memory match pairs concentration fish pond lily pads piranha computer two players', alpacards: 'cards solitaire patience mountains peaks one up one down alpaca llama',
+  rookery: 'chess checkmate mate puzzle board king queen birds raven crow computer two players', spellephant: 'letter tiles word board spelling elephant computer two players', hartbreak: 'hearts cards queen of spades trick deer shoot the moon', hideandsink: 'battle ships boats fleet navy sea sink rubber duck foam bubbles bath numbers logic', cryptoad: 'secret code message cipher cryptogram letters sayings facts frog toad spy write your own', ladderbug: 'word ladder letters change one letter ladybug spelling vocabulary', lettuceguess: 'hangman letters words sayings proverbs snail spelling two players', pairanha: 'memory match pairs concentration fish pond lily pads piranha computer two players', alpacards: 'cards solitaire patience mountains peaks one up one down alpaca llama',
   crosswarthog: 'crossword puzzle clues letters across down warthog', shedgehog: 'cards colors numbers wild skip reverse hedgehog computer players', purramid: 'cards solitaire patience thirteen 13 cat egypt', parrotdice: 'dice roll yacht straight full house parrot luck computer', crackatoo: 'code colors logic secret pegs cockatoo safe',
   emberlot: 'fire star', numbskull: 'numbers', tallymark: 'numbers sums', marshwalk: 'bridges islands', foglight: 'light bulbs', rootwork: 'pipes plumbing water flowers', molehush: 'mines minesweeper bombs', vaultword: 'letters five', alphabroth: 'letters crossword anagram', skyspell: 'letters', stitchery: 'nonogram embroidery sewing', tombstack: 'klondike patience', suitcase: 'free cell patience solitaire', spider: 'solitaire patience cards one suit two suits four suits', wordkin: 'categories connect', cardigan: 'word cards patience',
   slimeslide: 'numbers double tiles', gravegulp: 'black hole city', hordeline: 'zombies war strategy', hauntback: 'memory parrot', batwatch: 'memory fish', belltoll: 'memory music repeat', brewswitch: 'sorting reaction', nogginfair: 'brain tests memory reaction iq', crumbguard: 'tower defense plants zombies bugs', bobblebrawl: 'gun fight shooting', fizzbluff: 'roulette soda dare', wafflock: 'blocks shapes', toadstool: 'frogs sort water bottles', bumpiter: 'planets space jar', shellmates: 'mahjong pairs', bubblyak: 'bubbles balls', benchfeud: 'checkers four in a row dots and boxes board', screwloose: 'nuts bolts screws',
@@ -593,8 +593,8 @@ function readList(text) {
 /** Wordkin's groups: { n: the name, f: [[what they have in common, word, word, ...], ...] }. */
 ZOG.kin = () => Array.isArray(db.kin) && db.kin[0] || null;
 ZOG.kinKey = () => { const L = ZOG.kin(); return L ? 'k' + (sum(JSON.stringify(L.f)) >>> 0).toString(36) : ''; };
-/** Fixflop's rescues that people make themselves: the one in use. */
-ZOG.rescue = () => (rec(ZOG.get('fixflop')).mine || [])[0] || null; ZOG.making = id => go({ list: 1, id });
+/** What people make themselves in a game with a maker, like Fixflop's rescues and Cryptoad's messages: the one in use. A link to one starts with the game's tag. */
+const MADE = { FIX: 'fixflop', NOTE: 'cryptoad' }; ZOG.mine = id => (rec(ZOG.get(id)).mine || [])[0] || null; ZOG.rescue = () => ZOG.mine('fixflop'); const made = g => { const L = ZOG.mine(g.id); return L && g.tidy(g.packed(L)); }, tagOf = g => Object.keys(MADE).find(k => MADE[k] === g.id); ZOG.making = id => go({ list: 1, id });
 /** Words somebody typed or sent, without anything that could be code, and none at all if there's a rude one among them. */
 ZOG.clean = (t, n) => { const q = tame(t, n); return q.toLowerCase().split(/[^a-z]+/).some(w => w && ZOG.words.rude(w)) ? '' : q; };
 /** Reads groups as they were typed: a name, a colon, and the words. Gives the groups that can be used, and what's wrong with the others. */
@@ -614,11 +614,11 @@ async function listLink(L, school, tag = L.f ? 'KIN' : 'WORDS') {
   const raw = new TextEncoder().encode(JSON.stringify(Array.isArray(L) ? L : L.f ? [L.n, L.f] : [L.n, L.x || 0, L.w.map(([t, m]) => m ? [t, m] : t)])), small = window.CompressionStream ? await through(raw, new CompressionStream('deflate')) : raw, home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/';
   return `${home}${school ? '?school' : ''}#${tag}${small === raw ? 0 : 1}.${url64(small)}`;
 }
-const LISTLINK = /#(WORDS|KIN|FIX)([01])\.([\w-]+)/;
+const LISTLINK = /#(WORDS|KIN|FIX|NOTE)([01])\.([\w-]+)/;
 /** The list in a link, or null when it's broken. Everything in it is checked as if it had been typed. */
 async function openLink(t) {
   try {
-    const [, what, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), all = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small)), [n, x, W] = all; if (what === 'FIX') { const fix = ZOG.get('fixflop').tidy(all); return fix && { fix }; } if (what === 'KIN') { const { f } = readKin(x.map(([a, ...w]) => `${a}: ${w.join(',')}`).join('\n')); return f.length > 3 ? { n: tame(n, 40), f } : null; }
+    const [, what, kind, body] = t.match(LISTLINK), small = Uint8Array.from(atob(body.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), all = JSON.parse(new TextDecoder().decode(kind === '1' ? await through(small, new DecompressionStream('deflate')) : small)), [n, x, W] = all; if (MADE[what]) { const own = ZOG.get(MADE[what]).tidy(all); return own && { id: MADE[what], own }; } if (what === 'KIN') { const { f } = readKin(x.map(([a, ...w]) => `${a}: ${w.join(',')}`).join('\n')); return f.length > 3 ? { n: tame(n, 40), f } : null; }
     const { w } = readList(W.map(q => Array.isArray(q) ? `${q[0]}: ${q[1]}` : q).join('\n')); return w.length ? { n: tame(n, 40), w, ...(x ? { x: 1 } : {}) } : null;
   } catch (e) { return null; }
 }
@@ -626,12 +626,12 @@ const PLACES = { list: ['Your word list', 'Spelling, week 12', 'The words, one o
 /** A page where you make something of your own for a game with a maker, and send it as a link. */
 function makerPage(g) {
   const R = rec(g); $('list').querySelector('h2').textContent = g.levels.own.name; $('listedit').hidden = true; $('listold').innerHTML = '';
-  g.maker($('listnow'), R, { save, play() { history.pushState({ id: g.id }, ''); go({ id: g.id, lv: 'own' }); }, async link(L) { const t = await listLink(g.packed(L), false, 'FIX'); return await copied(t) ? 'Copied! Paste it in a message. Whoever opens it can play right away.' : t; }, send: POST.form && !db.school ? async (L, by, told) => {
+  g.maker($('listnow'), R, { save, play() { history.pushState({ id: g.id }, ''); go({ id: g.id, lv: 'own' }); }, async link(L) { const t = await listLink(g.packed(L), false, tagOf(g)); return await copied(t) ? 'Copied! Paste it in a message. Whoever opens it can play right away.' : t; }, send: POST.form && !db.school && g.id === 'fixflop' ? async (L, by, told) => {
     if (letters().length > 9) return { text: waiting() }; const n = L.n || `a ${L.at} with ${L.jobs.length} problems`; db.mail = [...letters(), { name: by || 'A ZOG player', what: `Rescue for Fixflop: ${n}`, details: `Play it: ${await listLink(g.packed(L), false, 'FIX')}\n\n${told}\n\nMade by: ${by || 'no name given'}` }]; save();
     const how = await deliver(); return how === 'sent' || how === 'bare' ? { ok: 1, text: 'It has arrived! If it gets picked, you\'ll find it in Fixflop in one of the next versions.' } : how === 'later' ? { ok: 1, text: `Your rescue is safe. ${waiting()}` } : { text: how };
-  } : null, async take(t) { const L = await openLink(t); if (!L || !L.fix) return false; useFix(L.fix); makerPage(g); scrollTo(0, 0); return true; } });
+  } : null, async take(t) { const L = await openLink(t); if (!L || L.id !== g.id) return false; useMade(L); makerPage(g); scrollTo(0, 0); return true; } });
 }
-function useFix(L) { const R = rec(ZOG.get('fixflop')), key = q => JSON.stringify(ZOG.get('fixflop').packed(q)); R.mine = [L, ...(R.mine || []).filter(q => key(q) !== key(L))].slice(0, 12); delete R.num.own; delete R.boards.own; delete R.games.own; save(); }
+function useMade({ id, own: L }) { const g = ZOG.get(id), R = rec(g), key = q => JSON.stringify(g.packed(q)); R.mine = [L, ...(R.mine || []).filter(q => key(q) !== key(L))].slice(0, 12); delete R.num.own; delete R.boards.own; delete R.games.own; save(); }
 function listPage(id) {
   const made = ZOG.get(id); $('listnow').onclick = $('listnow').oninput = null; if (made && made.maker) return makerPage(made); $('listedit').hidden = false;
   const kin = id === 'wordkin' || id === 'cardigan', P = PLACES[id === 'cardigan' ? 'topics' : kin ? 'kin' : 'list']; $('list').querySelector('h2').textContent = P[0]; $('listname').placeholder = P[1]; $('listtext').placeholder = P[3]; $('listtext').previousSibling.textContent = P[2]; $('listhow').textContent = P[4]; if (kin) return kinPage(id);
@@ -661,7 +661,7 @@ function kinPage(id) {
   };
 }
 /** A list that came along in the link. */
-async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L && L.fix) { useFix(L.fix); history.pushState({ id: 'fixflop' }, ''); go({ id: 'fixflop', lv: 'own' }); } else if (L) { if (L.f) useKin(L); else useList(L); go({ list: 1, ...(L.f ? { id: 'wordkin' } : {}) }); } else { const n = $('toast'); n.textContent = 'That link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
+async function takeList() { const t = location.hash; if (!LISTLINK.test(t)) return; history.replaceState(null, '', location.pathname); const L = await openLink(t); if (L && L.own) { useMade(L); history.pushState({ id: L.id }, ''); go({ id: L.id, lv: 'own' }); } else if (L) { if (L.f) useKin(L); else useList(L); go({ list: 1, ...(L.f ? { id: 'wordkin' } : {}) }); } else { const n = $('toast'); n.textContent = 'That link is broken. Ask for a new one.'; n.hidden = false; setTimeout(() => { n.hidden = true; }, 6000); } }
 addEventListener('hashchange', takeList);
 
 /* ---------- On paper: a clean page with just the puzzle ---------- */
@@ -863,7 +863,7 @@ async function play(g, lv, d, n) {
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
   G.day = D && D.day; G.alive = () => G === mine && !document.hidden; G.point = (i, j) => { K = { G, i, j }; aim(); }; G.aim = () => { if (K && K.G === G) aim(); }; G.pick = id => { if (K && K.G === G) { K.id = id; aim(); } }; G.spot = () => K && K.G === G && K.i !== undefined ? [K.i, K.j] : null; G.keys = () => !!K && K.G === G; G.at = () => K && K.G === G ? K.id : undefined;
-  const act = runs(g, lv), fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || act || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = act; unask(); G.first = (act || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || !!L.moves || !!p.draw || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
+  const act = runs(g, lv), fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || act || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = act; unask(); G.first = (act || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || L.paper === false || !!L.moves || !!p.draw || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
   const more = passable() && !!g.redeal; $('swap').hidden = !more; $('undo').parentNode.classList.toggle('four', more); $('undo').parentNode.classList.toggle('one', (fixed || act && !g.fast) && !g.again); $('undo').parentNode.classList.toggle('two', g.again ? act : !!g.fast || !!g.noBack && !fixed);
   $('again').hidden = !g.again; $('again').textContent = g.again || ''; // plays something back: view.again has on() and go()
   $('fast').hidden = !g.fast; G.fast = g.fast ? +db.opt[g.id + '.fast'] * (db.opt[g.id + '.fast'] === true ? 2 : 1) || 1 : 1; $('fast').textContent = SPEEDS[G.fast];
