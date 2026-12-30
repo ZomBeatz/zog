@@ -94,7 +94,7 @@ function step(p, k, max) {
 const LESSONS = [
   ['A number with just enough spots', 0, [13, 14, 17], [], 'The 1 in the second row touches only one covered spot, so that\'s where its mole is. Tap that 1 to flag it. The 2s next to it have just enough spots too.'],
   ['A number that has all its moles', 23, [3, 9, 11], [11], 'One mole already has a flag. The 1 to the right of the flag touches it, so it has its one mole, and the other spots around it are safe. Tap that 1 to dig them all at once.'],
-  ['Comparing two numbers', 1, [8, 18, 19], [], 'The top 1 touches two covered spots, and one of them has the mole. The 1 below it touches the same two, and one more. So that one more is safe.']
+  ['Comparing two numbers', 1, [8, 18, 19], [], 'The top 1 touches two covered spots, and one of them has the mole. The 1 below it touches the same two, and one more. So that one more is safe. Set the switch to Digging and tap it.']
 ];
 const LEARN = ZOG.lessons(LESSONS.map(q => q[0]));
 async function make(r, level, breathe, num) {
@@ -126,11 +126,11 @@ const flag = '<path d="M-.2-.38h.075v.74h-.075z" fill="#6b431f"/><path d="M-.3.3
 
 ZOG.add({
   id: 'molehush', name: 'Molehush', kind: 'Careful digging', noBack: true, room: true, unit: 'lawn',
-  keys: 'Arrow keys pick a spot, Enter or Space digs it, and X puts up a flag. With a mouse, the right button does that too.',
+  keys: 'Arrow keys pick a spot. Enter or Space digs or flags it, whichever the switch says, and X always puts up a flag. With a mouse, the right button does that too.',
   goal: 'Dig up the whole lawn without waking a mole. Each number tells how many sleeping moles touch that spot. You never have to guess.',
   theme: { bg: '#9ad873', rise: '#bdea9f', line: '#6db548', text: '#17330f', dim: '#2f5722', hot: '#6b3d1c', ink: '#fff8ea' },
   art: `<rect width="120" height="90" fill="#57a33f"/><path d="M0 0h30v30H0zM60 0h30v30H60zM30 30h30v30H30zM90 30h30v30H90zM0 60h30v30H0z" fill="#65b54a"/><path d="M60 30h30v30h30v30H30V60h30z" fill="#ecd3a8"/><path d="M60 60h30v30H60z" fill="#e3c594"/><g font-family="Roboto,system-ui,sans-serif" font-size="21" font-weight="800" text-anchor="middle"><text x="75" y="53" fill="${INK[3]}">3</text><text x="45" y="83" fill="${INK[2]}">2</text><text x="105" y="83" fill="${INK[1]}">1</text></g><g transform="translate(46 44) scale(33)">${mole(false)}</g><g transform="translate(105 45) scale(28)">${flag}</g><g transform="translate(75 16) scale(28)">${flag}</g><g fill="none" stroke="#fff" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M20 24h8l-8 9h8M9 10h6l-6 7h6"/></g>`.replace('2.500', '2.5'),
-  rules: ["Dig up every spot that has no mole. Wake one, and the lawn is lost.", "A number is how many moles are asleep in the eight spots around it. A dug spot with no number has none.", "<b>Flags:</b> hold a covered spot for a moment to put up a flag. Or tap the long switch under the lawn. It turns red, and every tap puts up a flag until you switch back. A spot with a flag can't be dug by accident.", "<b>Tap a number</b> that has just enough covered spots left, and they all get their flags at once.", "<b>Tap a number</b> that has all its flags to dig the rest around it. If a flag is wrong, that wakes a mole!", "<b>Shade the spots a number touches</b> shows them when you tap a number, or point at it.", "You never have to guess. Think it through before you dig, because you can't take it back."],
+  rules: ["Dig up every spot that has no mole. Wake one, and the lawn is lost.", "A number is how many moles are asleep in the eight spots around it. A dug spot with no number has none.", "<b>The long switch</b> says what a tap does. On <b>Flagging</b> it puts up a flag, or takes one down. Tap the switch for <b>Digging</b>: it turns red, and so does the edge of the lawn, because now a mole can wake up.", "A spot with a flag can't be dug by accident. Holding a covered spot for a moment always puts up a flag, too.", "<b>Tap a number</b> that has just enough covered spots left, and they all get their flags at once.", "<b>Tap a number</b> that has all its flags to dig the rest around it. If a flag is wrong, that wakes a mole!", "<b>Shade the spots a number touches</b> shows them when you tap a number, or point at it.", "You never have to guess. Think it through before you dig, because you can't take it back."],
   levels: Object.fromEntries(Object.entries(LV).map(([k, v]) => [k, { name: k[0].toUpperCase() + k.slice(1), info: `${v.w} × ${v.h}, ${v.moles} moles` }]).concat([['daily', ZOG.daily('Daily lawn')], ['learn', LEARN.level]])),
   options: [{ key: 'near', label: 'Shade the spots a number touches', def: false, school: true }], log: LEARN.log, page: LEARN.page,
   make,
@@ -156,12 +156,12 @@ ZOG.add({
   view(G) {
     const { p, el, pad } = G, big = (a, b) => Math.min(1 / a, G.tall / b), turn = G.tall > 0 && big(p.h, p.w) > 1.05 * big(p.w, p.h), w = turn ? p.h : p.w, h = turn ? p.w : p.h, N = numbers(p), A = around(p); // the lawn lies on its side when that makes the spots bigger
     const X = c => turn ? Math.floor(c / p.w) : c % p.w, Y = c => turn ? p.w - 1 - c % p.w : Math.floor(c / p.w), at = (x, y) => { x = Math.floor(x); y = Math.floor(y); return x < 0 || y < 0 || x >= w || y >= h ? -1 : turn ? x * p.w + p.w - 1 - y : y * p.w + x; };
-    let flags = !!G.flags, old = null, spot = -1; // spot = the number whose neighbors are shaded
+    let flags = G.flags = G.flags ?? matchMedia('(pointer: coarse)').matches, old = null, spot = -1; // spot = the number whose neighbors are shaded. With a finger, a tap starts out as the safe one of the two. A mouse has another button for flags, so there it starts out digging
     const point = c => { const to = c >= 0 && G.s.d[c] === 1 && N[c] > 0 && !G.won && G.opt('near') ? c : -1; if (to !== spot) { spot = to; return true; } return false; };
     el.innerHTML = `<svg viewBox="-.06 -.06 ${w + .12} ${h + .12}"><rect x="-.06" y="-.06" width="${w + .12}" height="${h + .12}" rx=".14" fill="#3c7a2a"/><g></g></svg>`; const seat = el.firstChild; seat.onpointermove = e => { if (e.pointerType !== 'mouse') return; const b = seat.getBoundingClientRect(); if (point(at((e.clientX - b.left) / b.width * (w + .12) - .06, (e.clientY - b.top) / b.height * (h + .12) - .06))) G.draw(); }; seat.onpointerleave = e => { if (e.pointerType === 'mouse' && point(-1)) G.draw(); };
     const g = el.querySelector('g');
     if (G.s.hit >= 0) { G.s.d[G.s.hit] = 2; G.s.hit = -1; } // from when you could still tuck a mole back in
-    pad.innerHTML = `<button class="lawnswitch" role="switch" aria-label="A tap puts up a flag"><i>${[spade, flag].map(q => `<svg viewBox="-.5 -.5 1 1" aria-hidden="true">${q}</svg>`).join('')}</i>${[['Digging', 'Tap here for flags'], ['Flagging', 'Tap here to dig']].map(([t, q]) => `<span><b>${t}</b><small>${q}</small></span>`).join('')}</button>`; // one long switch: a tap anywhere on it swaps the two. Its color, its picture, its words and the side the knob is on all change
+    pad.innerHTML = `<button class="lawnswitch" role="switch" aria-label="A tap digs"><i>${[flag, spade].map(q => `<svg viewBox="-.5 -.5 1 1" aria-hidden="true">${q}</svg>`).join('')}</i>${[['Flagging', 'Tap here to dig'], ['Digging', 'Tap here for flags']].map(([t, q]) => `<span><b>${t}</b><small>${q}</small></span>`).join('')}</button>`; // one long switch: a tap anywhere on it swaps the two. Its color, its picture, its words and the side the knob is on all change
     const swap = pad.firstChild; swap.onclick = () => { flags = G.flags = !flags; ZOG.noise('tap', .6); G.draw(); };
     const open = (s, c) => { if (N[c] < 0) s.hit = c; else dig(p, s.d, c); };
     const act = (c, up) => {
@@ -181,14 +181,13 @@ ZOG.add({
           else if (c === s.hit) o += `<rect x="${x}" y="${y}" width="1.01" height="1.01" fill="#ffb09a"/><g ${T}><g class="pop">${mole(true)}</g></g>`;
           else if (G.won && N[c] < 0 && (s.hit < 0 || v !== 2)) o += `<g ${T}>${mole(false)}</g>`;
           else if (v === 2) o += `<g ${T}><g class="${old && old[c] !== 2 ? 'pop' : ''}"><g transform="scale(1.16)">${flag}</g></g>${s.hit >= 0 && N[c] >= 0 ? '<path d="M-.34-.34L.34.34M.34-.34L-.34.34" stroke="#17330f" stroke-width=".1" stroke-linecap="round"/>' : ''}</g>`;
-          else if (flags && !G.won) o += `<path d="M${x + .4} ${y + .68}v-.36l.24.11-.24.11" fill="none" stroke="#2f7020" stroke-width=".05" stroke-linejoin="round" stroke-linecap="round"/>`; // the grass turns into little pale flags while a tap puts one up
           else o += `<path d="M${x + .3} ${y + .66}l.05-.16.05.16M${x + .6} ${y + .4}l.05-.16.05.16" fill="none" stroke="#3f8a2b" stroke-width=".04" stroke-linejoin="round" stroke-linecap="round"/>`;
         });
         if (spot >= 0 && s.d[spot] === 1 && !G.won) o += A[spot].map(c => `<rect x="${X(c)}" y="${Y(c)}" width="1.01" height="1.01" fill="${s.d[c] === 1 ? '#fff' : '#ffef9a'}" opacity="${s.d[c] === 1 ? .3 : .42}"/>`).join('') + `<rect x="${X(spot) + .05}" y="${Y(spot) + .05}" width=".9" height=".9" rx=".12" fill="none" stroke="#fff8ea" stroke-width=".07"/>`;
         const ring = (c, col) => `<rect x="${X(c) + .06}" y="${Y(c) + .06}" width=".88" height=".88" rx=".1" fill="none" stroke="${col}" stroke-width=".11"/>`;
         if (H) o += H.look.map(c => ring(c, H.aim.length ? '#6b3d1c' : '#fff')).join('') + H.aim.map(c => ring(c, '#fff')).join('');
         old = s.d.slice(); g.innerHTML = o;
-        swap.classList.toggle('on', flags); swap.setAttribute('aria-checked', flags); swap.disabled = G.won; seat.firstChild.setAttribute('fill', flags && !G.won ? '#d8392b' : '#3c7a2a'); seat.classList.toggle('flagging', flags && !G.won); // a red edge around the lawn while a tap puts up flags
+        const dug = !flags && !G.won; swap.classList.toggle('on', !flags); swap.setAttribute('aria-checked', !flags); swap.disabled = G.won; seat.firstChild.setAttribute('fill', dug ? '#d8392b' : '#3c7a2a'); seat.classList.toggle('digging', dug); // a red edge around the lawn while a tap digs, since that's when it's dangerous
       },
       aimed(i, j) { if (point(at(i + .5, j + .5))) G.draw(); },
       tap(x, y) { act(at(x, y), flags); }, wait: 240,
