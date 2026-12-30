@@ -6,7 +6,7 @@ HERE="$(git rev-parse --show-toplevel)"; MANIFEST=android/AndroidManifest.xml; V
 W="$(mktemp -d)"; APK="ZOG-$V.apk"; cp "$1" "$W/$APK"; ALONE="can't update an older ZOG"
 {
   echo "Tap **$APK** below to download the Android app."; echo
-  if [ "${SIGNED:-}" ]; then echo "From 8.0 on, each new ZOG installs right over the one you have and keeps your progress. If yours is older than that, it can't be updated, so this once: tap **Move your progress** at the bottom of its home screen and keep the code somewhere safe, uninstall it, install this one, and load the code in it. (A ZOG older than 2.9 has no such code, so its progress can't move.)"
+  if [ "${SIGNED:-}" ]; then echo "From 8.0 on, each new ZOG installs right over the one you have and keeps your progress. If you got 7.9 or older from this page, that one can't be updated, so this once: tap **Move your progress** at the bottom of its home screen and keep the code somewhere safe, uninstall it, install this one, and load the code in it. (2.8 has no such code, so its progress can't move.)"
   else echo "This one $ALONE by itself. If you got yours from this page, first tap **Move your progress** at the bottom of its home screen and keep the code (new in 2.9), then uninstall it. A ZOG from before this page stays as it is, next to the new one."; fi
   printf '\n### New in this version\n\n'
   LAST="$(git -C "$HERE" describe --tags --abbrev=0 --match 'v*' --exclude "v$V" 2> /dev/null || true)" # what changed since the version posted before this one

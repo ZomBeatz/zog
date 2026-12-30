@@ -46,7 +46,7 @@ doing = 'tilting the phone';
 await a.run(`const q = { id: 'slothquake', lv: 'easy' }; history.pushState(q, ''); dispatchEvent(new PopStateEvent('popstate', { state: q })); await new Promise(f => setTimeout(f, 2500));`);
 const leans = []; for (const [g, want] of [['0:8.5:4.9', 0], ['-4.5:7.4:4.5', 1], ['4.5:7.4:4.5', -1]]) { // the pull the phone feels: across, up along it, and out of the screen
   let v = null; try { adb('emu', 'sensor', 'set', 'acceleration', g); } catch (e) { console.log('this phone can\'t be tilted from here: ' + e.message.split('\n')[0]); break; }
-  for (let i = 0; i < 24; i++) { await wait(500); v = await a.run('return ZOG.tilt.now()'); if (v !== null && (want ? v * want > 12 : Math.abs(v) < 5)) break; } leans.push(v === null ? 'nothing' : v.toFixed(0)); if (v === null || (want ? v * want < 7.5 : Math.abs(v) > 7)) bad.push(`tilting: leaning ${want > 0 ? 'right' : want < 0 ? 'left' : 'nowhere'} was felt as ${v}`);
+  for (let i = 0; i < 24; i++) { await wait(500); v = await a.run('const v = ZOG.tilt.now(); return v === null ? v : v + 0') ?? null; /* + 0, because a phone held level can say -0, and that doesn't come through */ if (v !== null && (want ? v * want > 12 : Math.abs(v) < 5)) break; } leans.push(v === null ? 'nothing' : v.toFixed(0)); if (v === null || (want ? v * want < 7.5 : Math.abs(v) > 7)) bad.push(`tilting: leaning ${want > 0 ? 'right' : want < 0 ? 'left' : 'nowhere'} was felt as ${v}`);
 } console.log('leaned nowhere, right and left, and the game felt: ' + leans.join(', '));
 /* Copy the progress as a code, wipe everything, and load it back. */
 doing = 'moving progress';
