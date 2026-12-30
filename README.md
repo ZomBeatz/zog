@@ -24,12 +24,15 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Rootwork:** turn the roots until every flower gets water
 - **Molehush:** dig up the lawn without waking the moles, no guessing
 - **Vaultword:** crack the safe by guessing its secret word. There's a daily word, and you can use your own word list
+- **Crosswarthog:** small crosswords with real clues, from 4 by 4 up to 11 by 11, a new one every day, and one made from your own word list. You can print them
 - **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword, made from our words or your own. Extra words fill a jar that pays coins
 - **Skyspell:** find words hidden among the stars, with a theme you pick or a word list of your own
 - **Stitchery:** follow the number clues to stitch a hidden picture for your quilt, or draw one yourself and hand it to a friend
 - **Tombstack:** spooky solitaire where every deal can be won, or shuffled at random if you like
 - **Spider:** the classic Spider solitaire with one, two or four suits. Every deal can be won
 - **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won, and has a number to share
+- **Purramid:** pyramid solitaire. Take pairs of cards that make 13 until the pyramid is gone. Every deal can be won
+- **Shedgehog:** match the color, the number or the picture, and get rid of your cards before one, two or three hedgehogs do
 - **Cardigan:** word solitaire. File word cards by topic, from about 30 cards up to 100, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families, or make families of your own and share them
 - **Slimeslide:** tilt dishes of merging slimes through mold, amber, orders and bosses, with an endless journey and upgrades
@@ -47,6 +50,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Swapossum:** a possum trading at the night market. Swap neighbors to line up three, make brooms, moths, popcorn and lanterns, and finish each stall's order before you're out of moves. Eighty stalls on eight streets, and endless new ones from easy to brutal
 - **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out
 - **Benchfeud:** pigeons against squirrels at checkers, four in a row, and dots and boxes, with the computer or a friend
+- **Parrotdice:** five dice, three rolls and thirteen boxes to fill, against a parrot, a friend or your own best score
+- **Crackatoo:** crack a cockatoo's secret code of colors. After every try it tells you how close you are
 - **Screwloose:** unscrew a pile of plates and sort the screws into toolboxes to free the robot behind them
 - **Tailspin:** a block of cheese, crawling with mice. Spin it around and send them home one at a time, long tails and all, without waking the cat. Some cheeses are slabs and towers, some have arrows that turn the mice, and some mice are sound asleep
 - **Breadroll:** a loaf, one square wide and two long, tumbles across the kitchen and has to land standing in the toaster. Mind the crackers, the butter buttons, the jam lids, and the bread knife

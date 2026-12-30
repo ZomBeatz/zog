@@ -3507,9 +3507,11 @@ zoom to go very fast, or to make a picture bigger
   /* Endings to take off, to get from a form of a word to the word itself. The first one that has a meaning counts. */
   const ENDS = [[/ies$/, 'y'], [/([^s])s$/, '$1'], [/es$/, ''], [/ied$/, 'y'], [/ed$/, 'e'], [/(.)\1ed$/, '$1'], [/ed$/, ''], [/ying$/, 'ie'], [/ing$/, 'e'], [/(.)\1ing$/, '$1'], [/ing$/, ''], [/iest$/, 'y'], [/(.)\1est$/, '$1'], [/est$/, 'e'], [/est$/, ''], [/ier$/, 'y'], [/(.)\1er$/, '$1'], [/er$/, 'e'], [/er$/, ''], [/ily$/, 'y'], [/ly$/, 'le'], [/ly$/, '']];
   const known = w => { const L = w.length, s = ZOG.words && ZOG.words.common[L]; if (!s) return false; for (let i = s.indexOf(w); i >= 0; i = s.indexOf(w, i + 1)) if (i % L === 0) return true; return false; };
-  return w => {
-    if (!M) M = new Map(T.trim().split('\n').map(l => { const i = l.indexOf(' '); return [l.slice(0, i), l.slice(i + 1)]; }));
-    const from = b => `from \u201c${b}\u201d: ${M.get(b)}`, t = M.get(w); if (t) return t[0] === '=' ? from(t.slice(1)) : t;
+  const open = () => M || (M = new Map(T.trim().split('\n').map(l => { const i = l.indexOf(' '); return [l.slice(0, i), l.slice(i + 1)]; }))), means = w => {
+    open(); const from = b => `from \u201c${b}\u201d: ${M.get(b)}`, t = M.get(w); if (t) return t[0] === '=' ? from(t.slice(1)) : t;
     for (const [end, put] of ENDS) { const b = end.test(w) ? w.replace(end, put) : ''; if (b.length < 3 || !M.has(b) || M.get(b)[0] === '=' || /r|t|y$/.test(w.slice(-1)) && !known(w)) continue; return from(b); } return '';
   };
+  /** Every word that has a meaning of its own, with that meaning. */
+  means.all = () => [...open()].filter(q => q[1][0] !== '=');
+  return means;
 })();

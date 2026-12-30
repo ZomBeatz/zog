@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- For each new version, raise versionCode by one and change versionName. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zombeatz.zog" android:versionCode="81" android:versionName="8.6">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.zombeatz.zog" android:versionCode="82" android:versionName="8.7">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <!-- Only for sending feedback. Everything else works without a connection. -->
   <uses-permission android:name="android.permission.INTERNET"/>
