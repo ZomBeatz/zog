@@ -1,5 +1,9 @@
 # ZOG: Zom's Offline Games
 
+> **This is the SharePoint branch.** It puts ZOG on a page of your own SharePoint site, with each person's progress in a list there. **[Open the setup guide](sharepoint/README.md)**
+>
+> ZOG's home is still the website, and that comes from the `main` branch.
+
 Endless puzzles and games, made on your device, with three daily trials to win a crown. Your result of the day can be copied as a little drawing of squares, to paste in a message. Finishing without hints earns coins, and coins buy hints and undos when you're stuck. There's nothing to pay for, ever. Everything also works with the phone on its side. Star your favorites, search for a kind of game, see all you've won on one page, and send feedback right from inside ZOG. No ads, no account, no internet needed.
 
 **[Play the demo](https://zog.zombeatzmedia.com/)** or **[get the Android app](https://github.com/ZomBeatz/zog/releases/latest)**
