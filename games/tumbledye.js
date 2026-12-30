@@ -151,12 +151,12 @@ ZOG.add({
       }); block.innerHTML = o.join('');
     };
     const tell = t => { G.hint = null; G.say = t; G.draw(); };
-    const pickUp = () => { if (G.won) return; if (held) return putDown(); held = [-.6, .75]; tell('Drag to turn it and look at every side. Tap to put it down.'); const t0 = performance.now(); if (ZOG.still()) return; const go = now => { if (!held || held.touched || !el.isConnected) return; const t = (now - t0) / 1000; held[0] = -.6 + Math.sin(t * .9) * .5; held[1] = .75 + Math.sin(t * .9) * .25; hold(); requestAnimationFrame(go); }; requestAnimationFrame(go); };
+    const pickUp = () => { if (G.won) return; if (held) return putDown(); held = [-.6, .75]; tell('Drag to turn it and look at every side. Tap to put it down.'); const t0 = performance.now(); if (ZOG.still()) return; const go = now => { if (!held || held.touched || !el.contains(block)) return; const t = (now - t0) / 1000; held[0] = -.6 + Math.sin(t * .9) * .5; held[1] = .75 + Math.sin(t * .9) * .25; hold(); requestAnimationFrame(go); }; requestAnimationFrame(go); };
     const putDown = () => { held = null; shown = null; tell(''); };
     pad.onclick = () => pickUp();
     /** Shows a way with the fewest rolls, from the very start. */
     replay = b => {
-      const way = solveNow(p, p.at, p.floor), mine = {}; if (!way) return; let at = p.at, m = p.floor, i = 0; cancelAnimationFrame(frame); replay.now = mine; b.disabled = true; const alive = () => el.isConnected && replay && replay.now === mine;
+      const way = solveNow(p, p.at, p.floor), mine = {}; if (!way) return; let at = p.at, m = p.floor, i = 0; cancelAnimationFrame(frame); replay.now = mine; b.disabled = true; const alive = () => el.contains(block) && replay && replay.now === mine;
       const next = () => {
         if (!alive()) return; drawFloor(m, -1); drawBlock(at, m >> K, 0, 0); drawNet(m >> K); b.textContent = i < way.length ? `Roll ${i + 1} of ${way.length}` : 'Again'; if (i >= way.length) { b.disabled = false; return; } const d = way[i++], q = roll(near, K, at, m, d), t0 = performance.now() + (i === 1 ? 700 : 230);
         const go = now => { if (!alive()) return; const t = Math.min(1, Math.max(0, now - t0) / (ZOG.still() ? 1 : 260)); if (t < 1) { drawBlock(at, m >> K, d, t * t * (3 - 2 * t)); requestAnimationFrame(go); } else { [at, m] = q; next(); } }; requestAnimationFrame(go);

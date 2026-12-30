@@ -10,7 +10,7 @@ function field(rows, inside) { // 1 inside the cells, 0 outside, and halfway in 
   for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) { const x = i / Q, y = j / Q, X = Math.floor(x), Y = Math.floor(y), A = x === X ? [X - 1, X] : [X], B = y === Y ? [Y - 1, Y] : [Y]; let n = 0; for (const a of A) for (const b of B) n += at(a, b) ? 1 : 0; f[j * NX + i] = Math.round(FULL * n / (A.length * B.length)); }
   return f;
 }
-const REACH = .46, MOST = 620; // how far drops feel each other, and how many there can be
+const REACH = .56, MOST = 620; // how far drops feel each other, and how many there can be
 function start(p) {
   const rows = p.rows, H = rows.length, s = { H, S: field(rows, c => SAND.includes(c)), K: field(rows, c => c === '#' || c === '|' || c === ':'), n: 0, x: new Float32Array(MOST), y: new Float32Array(MOST), u: new Float32Array(MOST), v: new Float32Array(MOST), k: new Uint8Array(MOST), dry: new Float32Array(MOST), fish: { x: 6, y: 2, u: 0, v: 0, a: 0, air: 1, wet: 0, hurt: 0, hop: 0, spin: 0 }, L: [], cam: 0, t: 0, go: 0, end: '', got: 0, dig: null, fx: [], c: { dig: 0, boom: 0, pearl: 0, sting: 0, hiss: 0, splash: 0, gate: 0, bonk: 0, flop: 0 }, shake: 0, rnd: p.seed || 1 };
   const r = rand(s); rows.forEach((row, y) => [...row].forEach((c, x) => {
@@ -42,36 +42,51 @@ function blast(s, x, y, r) { for (let j = Math.max(0, Math.ceil((y - r - .3) * Q
 function stone(s, x, y, r) { for (let j = Math.max(0, Math.ceil((y - r - .3) * Q)); j <= Math.min(s.H * Q, (y + r + .3) * Q); j++) for (let i = Math.max(1, Math.ceil((x - r - .3) * Q)); i <= Math.min(NX - 2, (x + r + .3) * Q); i++) { const e = FULL - (near((Math.hypot(i / Q - x, j / Q - y) - r + .25) * 2, 0, 1) * FULL | 0), k = j * NX + i; if (s.K[k] < e) s.K[k] = e; } mark(s, x, y, r + .4); }
 
 /* ---------- Water ---------- */
-/* Every drop feels the drops around it: too close and they push apart, so together they fill a tunnel, pile up behind a dam and spill over. */
-const CELL = REACH, GW = Math.ceil(W / CELL) + 1; let heads = new Int32Array(1), next = new Int32Array(MOST), pi = new Int16Array(24000), pj = new Int16Array(24000), pq = new Float32Array(24000), nx = new Float32Array(24000), ny = new Float32Array(24000), rho = new Float32Array(MOST), rn = new Float32Array(MOST), ox = new Float32Array(MOST), oy = new Float32Array(MOST), act = new Int16Array(MOST);
-const STIFF = 11, NEAR = 26, REST = 2.4, G = 15, TOP = .2;
+/* Every drop feels the drops around it, and there's only room for so many of them in one spot. Where it gets too crowded they make room, a few times per step, so water keeps its size: it fills a tunnel, piles up behind a dam and spills over, and a pool lies still. */
+const CELL = REACH + .04, GW = Math.ceil(W / CELL) + 1, PAIRS = 24000; let heads = new Int32Array(1), next = new Int32Array(MOST), pi = new Int16Array(PAIRS), pj = new Int16Array(PAIRS), pq = new Float32Array(PAIRS), nx = new Float32Array(PAIRS), ny = new Float32Array(PAIRS); const [rho, sx, sy, lam, mx, my, ox, oy] = range(8).map(() => new Float32Array(MOST)), act = new Int16Array(MOST);
+const G = 15, TOP = .2, REST = 1.75, PULL = .05, TIMES = 3, C1 = 2 / (REACH * REST); // REST = how crowded it is in still water, PULL = how much loose drops hang together
+/** Pushes a drop out of the ground. Says if it touched. */
+function press(s, i) {
+  const { x, y } = s; x[i] = near(x[i], .06, W - .06); let f = solid(s, x[i], y[i]); if (f <= .34) return 0;
+  for (let z = 0; z < 2 && f > .34; z++) { const m = (f - .34) * .5 + .004; x[i] -= gx * m; y[i] -= gy * m; f = solid(s, x[i], y[i]); }
+  if (f > .85) { x[i] = ox[i]; y[i] = oy[i]; if (solid(s, x[i], y[i]) > .85) { x[i] -= gx * .08; y[i] -= gy * .08; } } x[i] = near(x[i], .06, W - .06); return 1;
+}
 function water(s, y0, y1) {
   const { x, y, u, v, k } = s; let A = 0; for (let i = 0; i < s.n; i++) if (y[i] > y0 && y[i] < y1) act[A++] = i;
   const GH = Math.ceil((y1 - y0) / CELL) + 2; if (heads.length < GW * GH) heads = new Int32Array(GW * GH); heads.fill(-1); let P = 0;
-  for (let q = 0; q < A; q++) { const i = act[q]; const slow = k[i] ? .5 : 1; v[i] += G * DT * slow; ox[i] = x[i]; oy[i] = y[i]; x[i] += u[i] * DT; y[i] += v[i] * DT; rho[i] = rn[i] = 0; }
+  for (let q = 0; q < A; q++) { const i = act[q]; v[i] += G * DT * (k[i] ? .5 : 1); ox[i] = x[i]; oy[i] = y[i]; x[i] += u[i] * DT; y[i] += v[i] * DT; }
   for (let q = 0; q < A; q++) { const i = act[q], a = near(x[i] / CELL | 0, 0, GW - 1), b = near((y[i] - y0) / CELL | 0, 0, GH - 1);
-    for (let j = b - 1; j <= b + 1; j++) { if (j < 0 || j >= GH) continue; for (let m = a - 1; m <= a + 1; m++) { if (m < 0 || m >= GW) continue; for (let e = heads[j * GW + m]; e >= 0; e = next[e]) { const dx = x[e] - x[i], dy = y[e] - y[i], d2 = dx * dx + dy * dy; if (d2 >= REACH * REACH || P >= 24000) continue; const d = Math.sqrt(d2) || .001, w = 1 - d / REACH; pi[P] = i; pj[P] = e; pq[P] = w; nx[P] = dx / d; ny[P++] = dy / d; rho[i] += w * w; rho[e] += w * w; rn[i] += w * w * w; rn[e] += w * w * w; } } }
+    for (let j = b - 1; j <= b + 1; j++) { if (j < 0 || j >= GH) continue; for (let m = a - 1; m <= a + 1; m++) { if (m < 0 || m >= GW) continue; for (let e = heads[j * GW + m]; e >= 0; e = next[e]) { const dx = x[e] - x[i], dy = y[e] - y[i]; if (dx * dx + dy * dy < CELL * CELL && P < PAIRS) { pi[P] = i; pj[P++] = e; } } } }
     next[i] = heads[b * GW + a]; heads[b * GW + a] = i; }
-  for (let q = 0; q < P; q++) { const i = pi[q], j = pj[q], w = pq[q], pr = STIFF * (rho[i] + rho[j] - 2 * REST) * .5, pn = NEAR * (rn[i] + rn[j]) * .5; let d = DT * DT * REACH * 14 * (pr * w + pn * w * w); d = near(d, -.012, .06); const a = nx[q] * d, b = ny[q] * d; x[i] -= a; y[i] -= b; x[j] += a; y[j] += b;
-    const both = k[i] && k[j]; const du = (u[i] - u[j]) * nx[q] + (v[i] - v[j]) * ny[q]; if (du > 0 || both) { const f = DT * w * (both ? 14 : .5 + 1.2 * du) * du * .5; x[i] -= f * nx[q] * DT * 1; y[i] -= f * ny[q] * DT; x[j] += f * nx[q] * DT; y[j] += f * ny[q] * DT; u[i] -= f * nx[q] * .5; v[i] -= f * ny[q] * .5; u[j] += f * nx[q] * .5; v[j] += f * ny[q] * .5; } }
-  for (let q = 0; q < A; q++) { const i = act[q]; let dx = x[i] - ox[i], dy = y[i] - oy[i]; const d = Math.hypot(dx, dy); if (d > TOP) { dx *= TOP / d; dy *= TOP / d; x[i] = ox[i] + dx; y[i] = oy[i] + dy; }
-    let f = solid(s, x[i], y[i]), hit = 0; if (f > .34) { hit = 1; for (let z = 0; z < 2 && f > .34; z++) { const m = (f - .34) * .5 + .004; x[i] -= gx * m; y[i] -= gy * m; f = solid(s, x[i], y[i]); } if (f > .85) { x[i] = ox[i]; y[i] = oy[i]; if (solid(s, x[i], y[i]) > .85) { x[i] -= gx * .08; y[i] -= gy * .08; } } x[i] = near(x[i], .06, W - .06); }
-    u[i] = (x[i] - ox[i]) / DT; v[i] = (y[i] - oy[i]) / DT; if (k[i]) { u[i] *= .93; v[i] *= .95; } else if (hit) { u[i] *= .995; v[i] *= .995; }
+  for (let z = 0; z < TIMES; z++) {
+    for (let q = 0; q < A; q++) { const i = act[q]; rho[i] = sx[i] = sy[i] = mx[i] = my[i] = 0; }
+    for (let q = 0; q < P; q++) { const i = pi[q], j = pj[q], dx = x[j] - x[i], dy = y[j] - y[i], d = Math.sqrt(dx * dx + dy * dy) || .001, w = 1 - d / REACH; if (w <= 0) { pq[q] = 0; continue; } const a = nx[q] = dx / d, b = ny[q] = dy / d; pq[q] = w; rho[i] += w * w; rho[j] += w * w; sx[i] += w * a; sy[i] += w * b; sx[j] -= w * a; sy[j] -= w * b; }
+    for (let q = 0; q < A; q++) { const i = act[q], c = rho[i] / REST - 1; lam[i] = -(c > 0 ? c : c * PULL) / (C1 * C1 * (rho[i] + sx[i] * sx[i] + sy[i] * sy[i] + .35)); }
+    for (let q = 0; q < P; q++) { const w = pq[q]; if (!w) continue; const i = pi[q], j = pj[q], m = near((lam[i] + lam[j]) * C1 * w * .8, -.05, .01), a = nx[q] * m, b = ny[q] * m; mx[i] += a; my[i] += b; mx[j] -= a; my[j] -= b; }
+    for (let q = 0; q < A; q++) { const i = act[q]; x[i] += mx[i]; y[i] += my[i]; lam[i] = press(s, i); }
+  }
+  for (let q = 0; q < A; q++) { const i = act[q]; let dx = x[i] - ox[i], dy = y[i] - oy[i]; const d = Math.hypot(dx, dy); if (d > TOP) { dx *= TOP / d; dy *= TOP / d; x[i] = ox[i] + dx; y[i] = oy[i] + dy; press(s, i); } u[i] = (x[i] - ox[i]) / DT; v[i] = (y[i] - oy[i]) / DT; mx[i] = my[i] = 0; }
+  // drops that touch rub off on each other, so a stream moves as one
+  for (let q = 0; q < P; q++) { const w = pq[q]; if (!w) continue; const i = pi[q], j = pj[q], m = w * w * (k[i] && k[j] ? .2 : .05), a = (u[j] - u[i]) * m, b = (v[j] - v[i]) * m; mx[i] += a; my[i] += b; mx[j] -= a; my[j] -= b; }
+  for (let q = 0; q < A; q++) { const i = act[q], hit = lam[i]; u[i] += mx[i]; v[i] += my[i]; if (k[i]) { u[i] *= .93; v[i] *= .95; } else if (hit) { u[i] *= .995; v[i] *= .995; }
     if (!k[i] && s.go) { const slow = u[i] * u[i] + v[i] * v[i] < .3; if (slow && hit && s.dry[i] > 0) s.dry[i] += DT; else if (!slow && !s.dry[i] && v[i] > 2) s.dry[i] = .01; } }
   return P;
 }
 /* ---------- The fish ---------- */
 const FR = .4; // how big it is
+/** It swims in the water, and never floats on it like a cork: it goes along sideways and down, sinks a little by itself and stays just off the ground. Water that comes up around it only slows it. Only geysers and barrels throw it up. */
 function swim(s) {
-  const f = s.fish, { x, y, u, v, k } = s; let n = 0, au = 0, av = 0, up = 0, hot = 0; f.v += G * DT * .92; 
-  for (let i = 0; i < s.n; i++) { const dx = x[i] - f.x, dy = y[i] - f.y; if (dx > 1 || dx < -1 || dy > 1 || dy < -1) continue; const d = Math.hypot(dx, dy) || .001; if (d > .95) continue; if (k[i]) { if (d < FR + .16) hot = 1; continue; } n++; au += u[i]; av += v[i]; if (dy > -.1) up++;
-    if (d < FR + .1) { const m = FR + .1 - d, a = dx / d, b = dy / d; x[i] += a * m * .8; y[i] += b * m * .8; f.x -= a * m * .035; f.y -= b * m * .035; } }
-  const wet = Math.min(1, n / 9); if (n) { au /= n; av /= n; const g = .11 * wet; f.u += (au - f.u) * g; f.v += (av - f.v) * g; f.v -= G * DT * 1.05 * Math.min(1, up / 8); }
+  const f = s.fish, { x, y, u, v, k } = s; let n = 0, au = 0, av = 0, hot = 0;
+  for (let i = 0; i < s.n; i++) { const dx = x[i] - f.x, dy = y[i] - f.y; if (dx > 1 || dx < -1 || dy > 1 || dy < -1) continue; const d = Math.hypot(dx, dy) || .001; if (d > .95) continue; if (k[i]) { if (d < FR + .16) hot = 1; continue; } n++; au += u[i]; av += v[i];
+    if (d < FR + .1) { const m = (FR + .1 - d) * .2, w = 1 - d; x[i] += dx / d * m; y[i] += dy / d * m; u[i] += (f.u - u[i]) * w * .06; v[i] += (f.v - v[i]) * w * .06; } } // it makes a little room for itself, and drags some water along
+  const wet = Math.min(1, n / 9), low = solid(s, f.x, f.y + FR + .3) > .5; f.v += G * DT * (1 - wet * (low ? 1.02 : .86));
+  if (n) { au /= n; av /= n; f.u += (au - f.u) * .11 * wet; f.v += (av - f.v) * (av > f.v ? .11 : av < 0 ? .03 : .05) * wet; }
   const sp = Math.hypot(f.u, f.v), most = 10.5; if (sp > most) { f.u *= most / sp; f.v *= most / sp; }
   f.x += f.u * DT; f.y += f.v * DT; let hit = 0, bx = 0, by = 0;
   for (let q = 0; q < 12; q++) { const a = q * TAU / 12, cx = Math.cos(a), cy = Math.sin(a), e = solid(s, f.x + cx * FR, f.y + cy * FR); if (e > .5) { const m = Math.min(.12, (e - .5) * .5 + .01); hit++; bx -= cx * m; by -= cy * m; } }
   if (hit) { const d = Math.hypot(bx, by) || 1, a = bx / d, b = by / d, m = Math.min(.14, d); f.x += a * m; f.y += b * m; const into = f.u * a + f.v * b; if (into < 0) { f.u -= a * into * 1.15; f.v -= b * into * 1.15; } f.u *= .996; f.v *= .996; } f.floor = solid(s, f.x, f.y + FR + .14) > .5 || solid(s, f.x - .3, f.y + FR + .05) > .5 || solid(s, f.x + .3, f.y + FR + .05) > .5 ? 1 : 0;
   f.x = near(f.x, FR, W - FR); f.wet = wet; if (s.dig) s.led = s.dig[0]; const dry = n < 3; if (s.go && !s.end) f.air = near(f.air + (dry ? -DT / s.p.air : DT * .9), 0, 1);
+  if (!dry && s.go && s.dig && s.dig[1] > f.y + 1 && f.v < 4 && !low) f.v += 5 * DT; // down after your hand
   if (!dry && s.go && s.dig && sp < 4 && Math.abs(s.led - f.x) > .5) { f.u += Math.sign(s.led - f.x) * 9 * DT; if (sp < .8 && f.floor) { if (++f.hop > 45) { f.hop = 0; f.v = -4.2; f.u = Math.sign(s.led - f.x) * 2.4; s.c.flop++; } } }
   // out of the water it flops along: after your hand, or downhill, or to the nearest water
   if (dry && f.floor && sp < 1.2) { if (++f.hop > 40) { f.hop = 0; let to = s.dig && Math.abs(s.led - f.x) > .6 ? s.led - f.x : 0; if (!to) { const low = e => solid(s, f.x + e, f.y - .2) < .5 && solid(s, f.x + e, f.y + .9) < .5; for (const e of [.8, -.8, 1.5, -1.5, 2.3, -2.3, 3, -3]) if (!to && low(e)) to = e; } if (!to) { let b = 9; for (let i = 0; i < s.n; i += 3) if (!k[i]) { const d = Math.abs(x[i] - f.x) + Math.abs(y[i] - f.y); if (d < b && d > .8) { b = d; to = x[i] - f.x; } } } f.v = -3.4; f.u = (to ? Math.sign(to) : rand(s)() < .5 ? -1 : 1) * 2.6; s.c.flop++; } } else if (dry || !f.floor) f.hop = Math.min(f.hop, 25);
@@ -107,7 +122,7 @@ function spade(s, x, y) {
 }
 /* ---------- Lava and water ---------- */
 function meet(s, P) {
-  const cut = []; for (let q = 0; q < P; q++) { const i = pi[q], j = pj[q]; if (s.k[i] === s.k[j] || pq[q] < .3 || cut.includes(i) || cut.includes(j)) continue; cut.push(i, j); if (cut.length > 12) break; }
+  const cut = []; for (let q = 0; q < P; q++) { const i = pi[q], j = pj[q]; if (s.k[i] === s.k[j] || pq[q] < .42 || cut.includes(i) || cut.includes(j)) continue; cut.push(i, j); if (cut.length > 12) break; }
   if (!cut.length) return; for (let q = 0; q < cut.length; q += 2) { const i = cut[q], j = cut[q + 1], l = s.k[i] ? i : j; if (s.c.hiss % 2 === 0) stone(s, s.x[l], s.y[l], .34); s.c.hiss++; puff(s, 'steam', s.x[l], s.y[l]); } cut.sort((a, b) => b - a).forEach(i => drop(s, i));
 }
 function tick(p, s, inp = {}) {
@@ -627,14 +642,14 @@ const TOUR = [
   ['moat gate -crab'], ['rapids keg pocket spikes'], ['sluice reef bunker'], ['shaft leaks lake -up'], ['urchin zig bombs -twins', 'The king crab has been practicing.', 1.3],
   ['trap locks pocket -hot'], ['fuse drip jug den -maze'], ['vents moat lake barrel -gate'], ['crabs sluice pocket -keg leaks'], ['rapids bombs lake -lava spikes cave', 'The last beach, and the king crab wants to win this one.', 1.4]
 ];
-const LV = { easy: { n: 3, air: 10, from: [MILD], info: 'Rocks, caves and plenty of water' }, medium: { n: 4, air: 9, from: [MILD, WILD], info: 'Lava, crabs and barrels' }, hard: { n: 5, air: 8, from: [WILD, GRIM, MILD], chase: 1, info: 'Gates and geysers, and the king crab digs after you' }, expert: { n: 6, air: 7, from: [GRIM, WILD], chase: 1.3, info: 'All the worst places, and a faster king crab' }, legend: { n: 8, air: 6, from: [GRIM], chase: 1.6, info: 'A very long beach, and it never lets go' } };
+const LV = { easy: { n: 3, air: 10, from: [MILD], info: 'Rocks, caves and plenty of water' }, medium: { n: 4, air: 9, from: [MILD, WILD], info: 'Lava, crabs and barrels' }, hard: { n: 5, air: 8, from: [WILD, GRIM, MILD], chase: 1.5, info: 'Gates and geysers, and the king crab digs after you' }, expert: { n: 6, air: 7, from: [GRIM, WILD], chase: 2, info: 'All the worst places, and a faster king crab' }, legend: { n: 8, air: 6, from: [GRIM], chase: 2.0, info: 'A very long beach, and it never lets go' } };
 /** Picks places without having the same one twice, with some water on the way. */
 function pickPlaces(r, n, from) { const L = [], used = new Set(); for (let i = 0; i < n; i++) { const wet = i % 4 === 2, T = (wet ? WET : from[i % from.length]).filter(k => !used.has(k)); const k = pick(r, T.length ? T : from[0]); used.add(k); L.push((r() < .5 ? '-' : '') + k); if (used.size > 12) used.clear(); } return L; }
 /** The endless beach: kind places first, then worse and worse, with water on the way. */
 function longBeach(r) { const L = []; let old = ''; for (let i = 0; i < 90; i++) { const T = i % 3 === 2 ? WET : i < 5 ? MILD : i < 14 ? i % 2 ? MILD : WILD : i < 30 ? i % 2 ? GRIM : WILD : GRIM; let k = old; while (k === old) k = pick(r, T); old = k; L.push((r() < .5 ? '-' : '') + k); } return L; }
 function make(r, lv, br, num) {
   const seed = 1 + Math.floor(r() * 1e9); if (lv === 'tour') { const [t, tip, chase] = TOUR[(num - 1) % TOUR.length]; return beach(list(t), 7 + num, { way: 'tour', n: num, air: 10 - Math.min(3, num / 10), tip: typeof tip === 'string' ? tip : '', chase: chase || 0 }); }
-  if (lv === 'endless') return beach(longBeach(r), seed, { way: lv, air: 8, chase: .9, endless: 1 }); const { n, air, from, chase = 0 } = LV[lv]; return beach(pickPlaces(r, n, from), seed, { way: lv, air, chase });
+  if (lv === 'endless') return beach(longBeach(r), seed, { way: lv, air: 8, chase: 1.3, endless: 1 }); const { n, air, from, chase = 0 } = LV[lv]; return beach(pickPlaces(r, n, from), seed, { way: lv, air, chase });
 }
 /* ---------- Looks ---------- */
 /** The outline of whatever's above half in a field, as smooth closed curves. get(i, j) = 0 to 1 at a node, for the rows a to b. */
