@@ -58,10 +58,9 @@
   };
 
   var oops = function (e) { say('<b>ZOG did not start:</b> ' + esc(e.message)); };
-  if (mount.closest('#ech-mount')) return offer().catch(oops); // this text is the item itself, so nothing has been set up yet
-  get("web/lists/getByTitle('AppRegistry')/items?$select=Id,Title,Payload&$filter=" + encodeURIComponent("Title eq 'ZOG'") + '&$top=1').then(function (j) {
-    var it = (j.value || [])[0], text = it && it.Payload || '';
-    if (!text || text.indexOf('id="zog-mount"') >= 0) return offer();
-    run(text);
+  get("web/lists/getByTitle('ZOG_Games')/items?$select=Id,Title,Code&$filter=" + encodeURIComponent("Title eq 'Starter'") + '&$top=1').then(function (j) {
+    var it = (j.value || [])[0];
+    if (!it || !it.Code) return offer();
+    run(it.Code);
   }, function (e) { if (e.status === 404) return offer(); throw e; }).catch(oops);
 })();

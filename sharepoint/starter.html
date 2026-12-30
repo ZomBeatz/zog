@@ -1,5 +1,5 @@
-<!-- ZOG for SharePoint: the starter. The setup screen keeps this in the AppRegistry item named ZOG, so nobody has to paste it.
-     It reads the games from the ZOG-Part items, keeps each person's progress in the list ZOG_Saves, and shows owners the setup screen. -->
+<!-- ZOG for SharePoint: the starter. The setup screen keeps this in the list ZOG_Games, in the item named Starter, so nobody has to paste it.
+     It reads the games from the Part items in that list, keeps each person's progress in the list ZOG_Saves, and shows owners the setup screen. -->
 <div id="zog-box"><div class="z-word">Starting ZOG...</div></div>
 <style>
 #zog-box{position:relative;display:flex;flex-direction:column;overflow:hidden;background:#17151f;color:#f1ede2;border-radius:12px;font:15px/1.5 "Segoe UI",system-ui,sans-serif;min-height:120px;box-sizing:border-box}
@@ -32,10 +32,9 @@
 (function () {
   'use strict';
   const box = document.getElementById('zog-box'); if (!box || box.dataset.go) return; box.dataset.go = 1;
-  const REG = 'AppRegistry', APP = 'ZOG', SAVES = 'ZOG_Saves', MAIL = 'ZOG_Feedback', GROUP = 'Echelon Users', PART_MAX = 1e6;
+  const GAMES = 'ZOG_Games', STARTER = 'Starter', SAVES = 'ZOG_Saves', MAIL = 'ZOG_Feedback', PART_MAX = 1e6;
   const FROM = 'https://raw.githubusercontent.com/ZomBeatz/zog/sharepoint/sharepoint/', PACK = 'ZOG-for-SharePoint.json', FILE = 'https://github.com/ZomBeatz/zog/blob/sharepoint/sharepoint/' + PACK, GUIDE = 'https://github.com/ZomBeatz/zog/tree/sharepoint/sharepoint';
-  const HEAD = /^\s*<!--ech-part (\d+)\/(\d+) (v[\d.]+) ([0-9a-f]{16})-->\s*/, NAMED = /^ZOG-Part-(\d+)of(\d+)-(v[\d.]+)-([0-9a-f]{16})$/;
-  const inside = !!box.closest('#ech-mount'); // on the same page as Echelon, where ?app=ZOG picks this app
+  const HEAD = /^\s*<!--zog-part (\d+)\/(\d+) (v[\d.]+) ([0-9a-f]{16})-->\s*/, NAMED = /^Part-(\d+)of(\d+)-(v[\d.]+)-([0-9a-f]{16})$/;
   const site = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) || (location.href.match(/(https:\/\/[^/]+\/(?:sites|teams)\/[^/?#]+)/i) || [])[1] || location.origin;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const listAt = l => `web/lists/getByTitle('${l}')`, only = s => encodeURIComponent(s), wait = ms => new Promise(go => setTimeout(go, ms));
@@ -75,7 +74,7 @@
   /* ---------- The games, kept in pieces because one item holds about 1 MB ---------- */
   /** The sets of pieces in the list: the whole ones with the newest first, and in .all also the ones with a piece missing. */
   async function sets() {
-    const j = await maybe(`${listAt(REG)}/items?$select=Id,Title&$filter=${only("startswith(Title,'ZOG-Part-')")}&$top=500`), by = {};
+    const j = await maybe(`${listAt(GAMES)}/items?$select=Id,Title&$filter=${only("startswith(Title,'Part-')")}&$top=500`), by = {};
     for (const it of j && j.value || []) { const m = String(it.Title).match(NAMED); if (!m) continue; const s = by[m[3] + m[4]] = by[m[3] + m[4]] || { v: m[3], sha: m[4], total: +m[2], ids: {}, items: [] }; s.items.push(it.Id); if (!s.ids[m[1]] || s.ids[m[1]] < it.Id) s.ids[m[1]] = it.Id; }
     const all = Object.values(by), L = all.filter(s => Object.keys(s.ids).length === s.total).sort((a, b) => newer(a.v, b.v) ? -1 : newer(b.v, a.v) ? 1 : Math.max(...b.items) - Math.max(...a.items)); L.all = all; return L;
   }
@@ -83,7 +82,7 @@
   async function textOf(s, noKept) {
     const at = `${site}/zog-for-sharepoint/${s.sha}`; let kept = null; try { kept = await caches.open('zog-for-sharepoint'); } catch (e) { /* this browser doesn't keep anything */ }
     if (kept && !noKept) try { const r = await kept.match(at), t = r && await r.text(); if (t && await sum(t) === s.sha) return t; } catch (e) { /* get it from the list */ }
-    let parts; try { parts = await Promise.all(Array.from({ length: s.total }, async (_, i) => { const p = String((await get(`${listAt(REG)}/items(${s.ids[i + 1]})?$select=Payload`)).Payload || '').replace(/\r/g, ''), m = p.match(HEAD); return m && +m[1] === i + 1 && m[4] === s.sha ? p.slice(m[0].length).trim() : ''; })); } catch (e) { if (e.status === 404) return null; throw e; } const t = parts.join('');
+    let parts; try { parts = await Promise.all(Array.from({ length: s.total }, async (_, i) => { const p = String((await get(`${listAt(GAMES)}/items(${s.ids[i + 1]})?$select=Code`)).Code || '').replace(/\r/g, ''), m = p.match(HEAD); return m && +m[1] === i + 1 && m[4] === s.sha ? p.slice(m[0].length).trim() : ''; })); } catch (e) { if (e.status === 404) return null; throw e; } const t = parts.join('');
     if (await sum(t) !== s.sha) return null;
     if (kept) try { for (const q of await kept.keys()) if (q.url.startsWith(`${site}/zog-for-sharepoint/`)) await kept.delete(q); await kept.put(at, new Response(t)); } catch (e) { /* no room */ }
     return t;
@@ -169,10 +168,10 @@
   /* ---------- Running the games, in a frame of their own so that SharePoint's looks and ZOG's don't mix ---------- */
   let W = null, pack = null, extra = null;
   /** The address of this page that opens ZOG with something extra. */
-  const link = (q, hash = '') => { const all = [inside ? 'app=' + APP : '', q].filter(Boolean).join('&'); return location.origin + location.pathname + (all ? '?' + all : '') + hash; };
+  const link = (q, hash = '') => { return location.origin + location.pathname + (q ? '?' + q : '') + hash; };
   const OURS = ['school', 'fair', 'play'];
   /** The game has read what came along in the address, so take that out of it again. */
-  function tidy(u) { extra = null; const q = new URLSearchParams(location.search), had = OURS.filter(k => q.has(k)); if (!u.includes('?')) for (const k of had) q.delete(k); const s = q.toString().replace(/=(?=&|$)/g, ''), hash = /^#(app=|$)/.test(location.hash) || u.includes('#') ? location.hash : ''; if (had.length || hash !== location.hash) history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + hash); }
+  function tidy(u) { extra = null; const q = new URLSearchParams(location.search), had = OURS.filter(k => q.has(k)); if (!u.includes('?')) for (const k of had) q.delete(k); const s = q.toString().replace(/=(?=&|$)/g, ''), hash = u.includes('#') ? location.hash : ''; if (had.length || hash !== location.hash) history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + hash); }
   const place = { protocol: 'sharepoint:', hostname: '', host: '', get origin() { return location.origin; }, get pathname() { return location.pathname; }, get search() { return extra === null ? location.search : extra; }, get hash() { return location.hash; }, get href() { return location.href; }, set href(u) { window.open(u, '_blank', 'noopener'); }, reload: () => restart(), toString: () => location.href };
   async function restart() { const f = box.querySelector('.z-game iframe'); W = live = null; if (f) f.remove(); await play(); if (mine.dirty) push(); }
   async function play() {
@@ -202,7 +201,7 @@
   }
 
   /* ---------- The setup screen, for owners ---------- */
-  const FIELDS = { [REG]: { Payload: 'Note' }, [SAVES]: { Save: 'Note', Stamp: 'Text' }, [MAIL]: { Details: 'Note', FromName: 'Text' } }, ABOUT = { [REG]: 'Code of the apps on this site. Only owners should be able to change it.', [SAVES]: 'Progress in ZOG, one item for each person. Do not rename.', [MAIL]: 'Feedback sent from ZOG. Do not rename.' };
+  const FIELDS = { [GAMES]: { Code: 'Note' }, [SAVES]: { Save: 'Note', Stamp: 'Text' }, [MAIL]: { Details: 'Note', FromName: 'Text' } }, ABOUT = { [GAMES]: 'The games of ZOG. Only owners should be able to change it. Do not rename.', [SAVES]: 'Progress in ZOG, one item for each person. Do not rename.', [MAIL]: 'Feedback sent from ZOG. Do not rename.' };
   const EDITS = r => [3, 4, 5, 6].includes(+r.RoleTypeKind) || (Number((r.BasePermissions || {}).Low) & 6) !== 0, FULL = r => +r.RoleTypeKind === 5;
   /** Makes a list with its columns, or adds the columns it's missing. Tells whether the list is new. */
   async function list(l, say) {
@@ -216,9 +215,9 @@
   const role = async kind => (await get(`web/roledefinitions/getbytype(${kind})?$select=Id`)).Id;
   /** Lets a group or a person keep progress and send feedback. */
   async function allow(id) { const add = await role(3); for (const l of [SAVES, MAIL]) { await own(l); await post(`${listAt(l)}/roleassignments/addroleassignment(principalid=${id},roledefid=${add})`, {}, `Permissions of ${l} could not be changed`, VERBOSE); } }
-  /** Only owners can change the code of the apps. Everyone else who could, can still read it. */
-  async function lock() { const them = await loose(), look = await role(2); if (!them.length) return; await own(REG); for (const a of them) { await post(`${listAt(REG)}/roleassignments/addroleassignment(principalid=${a.id},roledefid=${look})`, {}, 'AppRegistry could not be locked', VERBOSE); for (const r of a.roles.filter(EDITS)) await post(`${listAt(REG)}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${r.Id})`, {}, 'AppRegistry could not be locked', VERBOSE); } }
-  const loose = async () => { const o = await maybe('web/associatedownergroup?$select=Id'); return (await rights(REG)).filter(a => !(o && a.id === o.Id) && a.roles.some(EDITS) && !a.roles.some(FULL)); };
+  /** Only owners can change the games. Everyone else who could, can still read them. */
+  async function lock() { const them = await loose(), look = await role(2); if (!them.length) return; await own(GAMES); for (const a of them) { await post(`${listAt(GAMES)}/roleassignments/addroleassignment(principalid=${a.id},roledefid=${look})`, {}, 'ZOG_Games could not be locked', VERBOSE); for (const r of a.roles.filter(EDITS)) await post(`${listAt(GAMES)}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${r.Id})`, {}, 'ZOG_Games could not be locked', VERBOSE); } }
+  const loose = async () => { const o = await maybe('web/associatedownergroup?$select=Id'); return (await rights(GAMES)).filter(a => !(o && a.id === o.Id) && a.roles.some(EDITS) && !a.roles.some(FULL)); };
   /** Is this really a whole package? */
   async function sound(p) {
     if (!p || p.what !== 'ZOG for SharePoint' || !Array.isArray(p.parts) || !p.parts.length || !/id="zog-box"/.test(p.starter || '') || p.starter.length > PART_MAX) throw new Error('that isn\'t the file with ZOG in it');
@@ -226,21 +225,20 @@
     if (L.some((q, i) => q.n !== i + 1 || q.of !== L.length || q.v !== p.version || q.sha !== p.sha) || await sum(L.map(q => q.t).join('')) !== p.sha) throw new Error('the file isn\'t whole. Get it again'); return p;
   }
   async function install(p, say) {
-    await sound(p); const fresh = await list(REG, say); if (fresh) await lock();
+    await sound(p); await list(GAMES, say); await lock();
     let L = await sets(); const there = L.find(s => s.v === p.version && s.sha === p.sha);
     if (!there || !await textOf(there, true)) {
-      for (const [i, t] of p.parts.entries()) { say(`Saving the games, piece ${i + 1} of ${p.parts.length}...`); await post(`${listAt(REG)}/items`, { Title: `ZOG-Part-${i + 1}of${p.parts.length}-${p.version}-${p.sha}`, Payload: t }, 'The games could not be saved'); }
+      for (const [i, t] of p.parts.entries()) { say(`Saving the games, piece ${i + 1} of ${p.parts.length}...`); await post(`${listAt(GAMES)}/items`, { Title: `Part-${i + 1}of${p.parts.length}-${p.version}-${p.sha}`, Code: t }, 'The games could not be saved'); }
       say('Checking the games...'); L = await sets(); const s = L.find(q => q.v === p.version && q.sha === p.sha); if (!s || !await textOf(s, true)) throw new Error('the games were saved, but came back different. Try again');
     }
     say('Making room for everyone\'s progress...'); const newSaves = await list(SAVES, say), newMail = await list(MAIL, say);
     for (const l of [SAVES, MAIL]) { const q = await get(`${listAt(l)}?$select=ReadSecurity,WriteSecurity`); if (q.ReadSecurity !== 2 || q.WriteSecurity !== 2) await post(listAt(l), { __metadata: { type: 'SP.List' }, ReadSecurity: 2, WriteSecurity: 2 }, `${l} could not be made private`, { ...VERBOSE, ...change }); }
     const nice = (path, type, more) => post(path, { __metadata: { type }, ...more }, '', { ...VERBOSE, ...change }).catch(() => { /* ZOG works without it */ });
     if (newSaves) { await nice(listAt(SAVES), 'SP.List', { EnableVersioning: false }); await nice(`${listAt(SAVES)}/fields/getbyinternalnameortitle('Title')`, 'SP.Field', { Indexed: true }); } for (const l of [newSaves && SAVES, newMail && MAIL]) if (l) await nice(listAt(l), 'SP.List', { NoCrawl: true }); // no old copies of every save, quick to look up, and not in the site's search
-    const g = await maybe(`web/sitegroups/getbyname('${GROUP}')?$select=Id`); if (g && !(await rights(SAVES)).some(a => a.id === g.Id && a.roles.some(EDITS))) await allow(g.Id); // the people who use Echelon can play and save too
-    say('Almost there...'); const it = ((await get(`${listAt(REG)}/items?$select=Id&$filter=${only(`Title eq '${APP}'`)}&$top=1`)).value || [])[0], body = { Title: APP, Payload: p.starter };
-    if (it) await post(`${listAt(REG)}/items(${it.Id})`, body, 'The starter could not be saved', change); else await post(`${listAt(REG)}/items`, body, 'The starter could not be saved');
+    say('Almost there...'); const it = ((await get(`${listAt(GAMES)}/items?$select=Id&$filter=${only(`Title eq '${STARTER}'`)}&$top=1`)).value || [])[0], body = { Title: STARTER, Code: p.starter };
+    if (it) await post(`${listAt(GAMES)}/items(${it.Id})`, body, 'The starter could not be saved', change); else await post(`${listAt(GAMES)}/items`, body, 'The starter could not be saved');
     const used = Object.values((await sets()).find(s => s.v === p.version && s.sha === p.sha).ids); // older games, and halves of a setup that was cut off, aren't needed any more
-    for (const s of (await sets()).all) for (const id of s.items) if (!used.includes(id)) await post(`${listAt(REG)}/items(${id})/recycle()`, {}).catch(() => { /* old pieces do no harm */ });
+    for (const s of (await sets()).all) for (const id of s.items) if (!used.includes(id)) await post(`${listAt(GAMES)}/items(${id})/recycle()`, {}).catch(() => { /* old pieces do no harm */ });
   }
   const fetchOut = async f => { let r; try { r = await fetch(`${FROM}${f}?t=${Date.now()}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (e) { throw new Error('GitHub can\'t be reached from here. Use the file instead'); } if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
   async function setup(given, note) {
@@ -248,11 +246,11 @@
     try { S = await sets(); saves = await maybe(`${listAt(SAVES)}?$select=Id`); mail = await maybe(`${listAt(MAIL)}?$select=Id`); if (saves) them = await rights(SAVES); owners = await maybe('web/associatedownergroup?$select=Id'); if (S.length) changers = await loose(); } catch (e) { return word(`<b>This site can't be read:</b> ${esc(e.message)}`); }
     const now = S[0], ready = now && saves && mail, players = them.filter(a => !a.roles.some(EDITS)), yes = them.filter(a => a.roles.some(EDITS) && !(owners && a.id === owners.Id));
     box.innerHTML = `<div class="z-set"><h2>${ready ? 'ZOG is set up' : 'Set up ZOG'}</h2>${note ? `<p>${esc(note)}</p>` : ''}
-      <ul><li><b>The games: ${now ? esc(name(now.v)) : 'not here yet'}</b><span class="z-dim">They're kept in the list ${REG} on this site.</span></li>
+      <ul><li><b>The games: ${now ? esc(name(now.v)) : 'not here yet'}</b><span class="z-dim">They're kept in the list ${GAMES} on this site.</span></li>
       <li><b>Progress: ${saves ? 'saved for each person' : 'no place for it yet'}</b><span class="z-dim">In the list ${SAVES}. People see only their own, and owners can see everyone's.</span></li>
       <li><b>Feedback: ${mail ? 'comes to this site' : 'no place for it yet'}</b><span class="z-dim">In the list ${MAIL}. Nothing is sent outside.${mail ? ` <a href="${esc(site)}/Lists/${MAIL}" target="_blank" rel="noopener">Look at the feedback</a>` : ''}</span></li>
       ${saves ? `<li><b>Who can save their progress</b><span class="z-dim">${yes.length ? `Owners and ${esc(yes.map(a => a.name).join(', '))}.` : 'Only owners.'}${players.length ? ' The others can play, and their progress stays in their browser.' : ''}</span>${players.length ? '<br>' : ''}${players.map(a => `<button type="button" class="z-key" data-let="${a.id}">Let ${esc(a.name)} save</button>`).join('')}</li>` : ''}
-      ${now ? `<li><b>Who can change the games: ${changers.length ? 'more than owners' : 'only owners'}</b><span class="z-dim">${changers.length ? `${esc(changers.map(a => a.name).join(', '))} can change ${REG}, and whoever can do that can change what runs on this page for everyone.` : `Nobody else can change ${REG}.`}</span>${changers.length ? '<br><button type="button" class="z-key" id="z-lock">Only let owners change it</button>' : ''}</li>` : ''}</ul>
+      ${now ? `<li><b>Who can change the games: ${changers.length ? 'more than owners' : 'only owners'}</b><span class="z-dim">${changers.length ? `${esc(changers.map(a => a.name).join(', '))} can change ${GAMES}, and whoever can do that can change what runs on this page for everyone.` : `Nobody else can change ${GAMES}.`}</span>${changers.length ? '<br><button type="button" class="z-key" id="z-lock">Only let owners change it</button>' : ''}</li>` : ''}</ul>
       <div>${ready ? '<button type="button" class="z-go" id="z-play">Play ZOG</button><button type="button" class="z-key" id="z-look">Look for a newer version</button>' : '<button type="button" class="z-go" id="z-get">Set up ZOG</button>'}</div><p id="z-said" role="status"></p>
       <p class="z-dim">Is GitHub blocked where you are? <a href="${FILE}" target="_blank" rel="noopener">Download this file</a> somewhere else, then <label class="z-file">choose it here: <input type="file" accept=".json" id="z-file"></label><br><a href="${GUIDE}" target="_blank" rel="noopener">The setup guide</a></p></div>`;
     const $ = id => box.querySelector('#' + id), said = $('z-said'), say = t => { said.textContent = t; }, hold = on => { for (const b of box.querySelectorAll('button,input')) b.disabled = on; };

@@ -1,5 +1,4 @@
-<!-- ZOG for SharePoint. Paste all of this once: into the Modern Script Editor web part of a page,
-     or, on a site that has Echelon, into the Payload of a new AppRegistry item named ZOG.
+<!-- ZOG for SharePoint. Paste all of this once, into the Modern Script Editor web part of a page made for it.
      Guide: https://github.com/ZomBeatz/zog/tree/sharepoint/sharepoint -->
 <div id="zog-mount"></div>
 <script>
@@ -61,11 +60,10 @@
   };
 
   var oops = function (e) { say('<b>ZOG did not start:</b> ' + esc(e.message)); };
-  if (mount.closest('#ech-mount')) return offer().catch(oops); // this text is the item itself, so nothing has been set up yet
-  get("web/lists/getByTitle('AppRegistry')/items?$select=Id,Title,Payload&$filter=" + encodeURIComponent("Title eq 'ZOG'") + '&$top=1').then(function (j) {
-    var it = (j.value || [])[0], text = it && it.Payload || '';
-    if (!text || text.indexOf('id="zog-mount"') >= 0) return offer();
-    run(text);
+  get("web/lists/getByTitle('ZOG_Games')/items?$select=Id,Title,Code&$filter=" + encodeURIComponent("Title eq 'Starter'") + '&$top=1').then(function (j) {
+    var it = (j.value || [])[0];
+    if (!it || !it.Code) return offer();
+    run(it.Code);
   }, function (e) { if (e.status === 404) return offer(); throw e; }).catch(oops);
 })();
 </script>

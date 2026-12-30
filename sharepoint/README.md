@@ -9,20 +9,19 @@ It takes about ten minutes, and you do it once. The website, [zog.zombeatzmedia.
 ## What you need
 
 - A SharePoint Online site where you are an **owner**.
-- The **Modern Script Editor** web part. It's free, but only your SharePoint admins can add it. If Echelon runs on your site, you have it already.
+- The **Modern Script Editor** web part. It's free, but only your SharePoint admins can add it.
 - A yes from whoever runs the site, if it's for work or school. It's a site full of games, after all.
 
 ## The text to copy
 
-You need this in both ways below. Open it, then press the copy button in its corner.
+Open this, then press the copy button in its corner.
 
 <details>
 <summary><b>Show the text</b></summary>
 
 <!-- build.py puts loader.html here -->
 ```html
-<!-- ZOG for SharePoint. Paste all of this once: into the Modern Script Editor web part of a page,
-     or, on a site that has Echelon, into the Payload of a new AppRegistry item named ZOG.
+<!-- ZOG for SharePoint. Paste all of this once, into the Modern Script Editor web part of a page made for it.
      Guide: https://github.com/ZomBeatz/zog/tree/sharepoint/sharepoint -->
 <div id="zog-mount"></div>
 <script>
@@ -84,11 +83,10 @@ You need this in both ways below. Open it, then press the copy button in its cor
   };
 
   var oops = function (e) { say('<b>ZOG did not start:</b> ' + esc(e.message)); };
-  if (mount.closest('#ech-mount')) return offer().catch(oops); // this text is the item itself, so nothing has been set up yet
-  get("web/lists/getByTitle('AppRegistry')/items?$select=Id,Title,Payload&$filter=" + encodeURIComponent("Title eq 'ZOG'") + '&$top=1').then(function (j) {
-    var it = (j.value || [])[0], text = it && it.Payload || '';
-    if (!text || text.indexOf('id="zog-mount"') >= 0) return offer();
-    run(text);
+  get("web/lists/getByTitle('ZOG_Games')/items?$select=Id,Title,Code&$filter=" + encodeURIComponent("Title eq 'Starter'") + '&$top=1').then(function (j) {
+    var it = (j.value || [])[0];
+    if (!it || !it.Code) return offer();
+    run(it.Code);
   }, function (e) { if (e.status === 404) return offer(); throw e; }).catch(oops);
 })();
 </script>
@@ -97,29 +95,13 @@ You need this in both ways below. Open it, then press the copy button in its cor
 
 </details>
 
-Now pick your way:
-
-- **[Echelon is on this site](#echelon-is-on-this-site)**: one new item in a list you already have.
-- **[It's a site without Echelon](#a-site-without-echelon)**: one new page.
-
-## Echelon is on this site
-
-1. Go to **Site contents**, then **AppRegistry**, and press **New**.
-2. In **Title**, type `ZOG`.
-3. In **Payload**, paste the text you copied. Save.
-4. Open your Echelon page with `?app=ZOG` at the end of its address, like this: `https://yourname.sharepoint.com/sites/YourSite/SitePages/Echelon.aspx?app=ZOG`
-5. Press **Set up ZOG** and wait until it says **All done**.
-6. Press **Play ZOG**. The address of that page is the one to send to people.
-
-Echelon itself doesn't change. Everyone in Echelon Users can play right away, and their progress is saved.
-
-## A site without Echelon
+## Set it up
 
 1. On your site, press **New**, then **Page**. Pick an empty one and call it `ZOG`.
 2. Add the **Modern Script Editor** web part. A full-width section gives the games the most room.
 3. Open **Edit markup** in the web part, paste the text you copied, and save.
 4. Press **Publish**.
-5. On the page, press **Set up ZOG** and wait until it says **All done**. It makes the lists it needs by itself.
+5. On the page, press **Set up ZOG** and wait until it says **All done**. It makes its own lists, and touches nothing else on the site.
 6. Press **Play ZOG**. The address of the page is the one to send to people.
 
 ![The page before it's set up](pictures/1-set-up.png)
@@ -169,11 +151,11 @@ Since 2026 Microsoft blocks some kinds of script on SharePoint pages.
 
 | Where | What |
 | --- | --- |
-| `AppRegistry` | The item `ZOG`, and the games in items that start with `ZOG-Part-` |
+| `ZOG_Games` | The games. Only owners can change this one |
 | `ZOG_Saves` | One item for each person, with their progress |
 | `ZOG_Feedback` | One item for each message |
 
-To take ZOG off the site, delete those lists and items and the page. If Echelon is on your site, keep `AppRegistry` and its other items.
+To take ZOG off the site, delete these three lists and the page.
 
 ## For whoever looks after this branch
 

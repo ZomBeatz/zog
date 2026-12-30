@@ -11,7 +11,7 @@ ZOG's own files stay exactly as they are on main. The few places that assume ZOG
 package. Each change has to fit exactly once, so when ZOG changes one of those places, this stops and says which."""
 import base64, gzip, hashlib, json, pathlib, re, shutil, subprocess, sys
 
-BUILD = 1  # raise it when something in this folder changes while ZOG's own version stays the same, and put it back to 1 with a new ZOG version
+BUILD = 2  # raise it when something in this folder changes while ZOG's own version stays the same, and put it back to 1 with a new ZOG version
 PIECE = 900_000  # letters in one item. SharePoint takes about 1 MB
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -77,7 +77,7 @@ raw = json.dumps({'page': page, 'teachers': teachers, 'code': code}, ensure_asci
 text = base64.b64encode(gzip.compress(raw, 9, mtime=0)).decode()
 sha = hashlib.sha256(text.encode()).hexdigest()[:16]
 cut = [text[i:i + PIECE] for i in range(0, len(text), PIECE)]
-parts = [f'<!--ech-part {i + 1}/{len(cut)} {version} {sha}-->\n{p}' for i, p in enumerate(cut)]  # the same first line as Echelon's pieces, so its loader knows them for what they are
+parts = [f'<!--zog-part {i + 1}/{len(cut)} {version} {sha}-->\n{p}' for i, p in enumerate(cut)]
 
 starter = (HERE / 'starter.html').read_text(encoding='utf-8')
 (HERE / 'ZOG-for-SharePoint.json').write_text(json.dumps({'what': 'ZOG for SharePoint', 'version': version, 'sha': sha, 'starter': starter, 'parts': parts}, ensure_ascii=False), encoding='utf-8')
