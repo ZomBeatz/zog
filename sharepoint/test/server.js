@@ -1,14 +1,20 @@
 // A pretend SharePoint site, to try ZOG on without a real one: node sharepoint/test/server.js, then open http://localhost:4300/sites/Team/SitePages/Games.aspx
-// It knows lists, items, groups and who may do what, and it refuses what SharePoint refuses. The cookie as=owner|member|visitor|other|guest picks who you are.
+// It knows lists, items, groups and who may do what, and it refuses what SharePoint refuses. The cookie as=owner|member|visitor|other|guest|player|stranger picks who you are.
 const http = require('http'), fs = require('fs'), path = require('path'), HERE = path.join(__dirname, '..');
 const ROLE = { 1: { Id: 1073741825, Name: 'Limited Access', RoleTypeKind: 1, Hidden: true, BasePermissions: { High: '48', Low: '134287360' } }, 2: { Id: 1073741826, Name: 'Read', RoleTypeKind: 2, BasePermissions: { High: '176', Low: '138612833' } }, 3: { Id: 1073741827, Name: 'Contribute', RoleTypeKind: 3, BasePermissions: { High: '432', Low: '1011028719' } }, 5: { Id: 1073741829, Name: 'Full Control', RoleTypeKind: 5, BasePermissions: { High: '2147483647', Low: '4294967295' } }, 6: { Id: 1073741830, Name: 'Edit', RoleTypeKind: 6, BasePermissions: { High: '432', Low: '1011030767' } } };
-const GROUPS = { 3: 'Team Owners', 4: 'Team Visitors', 5: 'Team Members', 100: 'Game Night' }, PEOPLE = { owner: [11, 3], member: [12, 5], visitor: [13, 4], other: [14, 5], guest: [15, 100] };
+const GROUPS = { 3: 'Team Owners', 4: 'Team Visitors', 5: 'Team Members', 100: 'Game Night' }, PEOPLE = { owner: [11, 3], member: [12, 5], visitor: [13, 4], other: [14, 5], guest: [15, 100], player: [16, 0], stranger: [17, 0] }, HOME = '/sites/Team/'; // the last two aren't on the team
 
 function site({ guests } = {}) {
-  const S = { lists: {}, calls: [], pass: 'pass1', web: { 3: [5], 5: [6], 4: [2], ...(guests ? { 100: [2] } : {}) }, bin: 0, fail: null, groups: Object.fromEntries(Object.entries(GROUPS).filter(([k]) => guests || k !== '100')) }; let nextId = 1;
+  const S = { lists: {}, calls: [], pass: 'pass1', web: { 3: [5], 5: [6], 4: [2], ...(guests ? { 100: [2] } : {}) }, bin: 0, fail: null, joined: {}, features: [], files: Object.fromEntries(['SitePages/Home.aspx', 'SitePages/Games.aspx', 'SitePages/File.aspx', 'SiteAssets/loader.js'].map(f => [HOME + f, { roles: null }])), groups: Object.fromEntries(Object.entries(GROUPS).filter(([k]) => guests || k !== '100')) }; let nextId = 1;
   const J = (status, o) => ({ status, type: 'application/json', body: o === undefined ? '' : JSON.stringify(o) }), no = (status, m) => J(status, { 'odata.error': { message: { value: m } } }), denied = () => no(403, 'Access denied. You do not have permission to perform this action or access this resource.');
   const newList = (Title, fields = []) => S.lists[Title] = { Title, fields: ['Id', 'Title', 'AuthorId', 'Modified', ...fields], items: [], roles: null, ReadSecurity: 1, WriteSecurity: 1, EnableVersioning: true, files: {} }; S.newList = newList;
-  const may = (who, L, bit) => ((L && L.roles || S.web)[PEOPLE[who][1]] || []).some(r => (Number(ROLE[r].BasePermissions.Low) & bit) !== 0), full = who => (S.web[PEOPLE[who][1]] || []).includes(5);
+  const groups = who => [PEOPLE[who][1], ...Object.keys(S.joined).filter(g => S.joined[g].includes(who))], may = (who, L, bit) => groups(who).flatMap(g => (L && L.roles || S.web)[g] || []).some(r => (Number(ROLE[r].BasePermissions.Low) & bit) !== 0);
+  S.opens = (who, file) => !S.files[file] || may(who, S.files[file], 1); // can this person open that page or file?
+  /** What can be done with the rights on a list, a page or a file (L). As on a real site, a group that gets something here also gets Limited Access to the site. */
+  function guard(L, rest, boss) {
+    if (rest === '/roleassignments') return boss ? J(200, assignments(L.roles || S.web)) : denied(); if (/^\/breakroleinheritance/.test(rest)) { if (!boss) return denied(); L.roles = L.roles || Object.fromEntries(Object.entries(S.web).map(([k, r]) => [k, r.filter(n => n > 1)]).filter(([, r]) => r.length)); return J(200, {}); }
+    const m = rest.match(/^\/roleassignments\/(add|remove)roleassignment\(principalid=(\d+),roledefid=(\d+)\)$/); if (!m) return null; if (!boss) return denied(); if (!L.roles) return no(400, 'This list inherits permissions.'); const R = L.roles[m[2]] = (L.roles[m[2]] || []).filter(k => k !== kind(m[3])); if (m[1] === 'add') { R.push(kind(m[3])); S.web[m[2]] = S.web[m[2]] || [1]; } if (!R.length) delete L.roles[m[2]]; return J(200, {});
+  }
   const assignments = R => ({ value: Object.entries(R).map(([k, r]) => ({ PrincipalId: +k, Member: { Id: +k, Title: S.groups[k] }, RoleDefinitionBindings: r.map(n => ROLE[n]) })) }), kind = id => +Object.keys(ROLE).find(k => ROLE[k].Id === +id);
   function test(f, it) { // the few filters ZOG uses. Anything else is an error, as it would be on a real site
     return f.split(' and ').every(q => { let m = q.match(/^(\w+) eq (?:(\d+)|'(.*)')$/); if (m) return m[2] ? it[m[1]] === +m[2] : it[m[1]] === m[3].replace(/''/g, "'"); m = q.match(/^startswith\((\w+),'(.*)'\)$/); if (m) return String(it[m[1]]).startsWith(m[2]); throw new Error('filter ' + f); });
@@ -18,10 +24,16 @@ function site({ guests } = {}) {
     if (S.fail && S.fail(verb, p, who)) return no(503, 'The server is busy.');
     if (p === 'contextinfo') return J(200, { FormDigestValue: S.pass, FormDigestTimeoutSeconds: 1800 });
     if (method === 'POST' && headers['x-requestdigest'] !== S.pass) return no(403, 'The security validation for this page is invalid.');
+    if (!groups(who).some(g => S.web[g])) return denied();
     if (p === 'web/currentuser') return J(200, { Id: PEOPLE[who][0], Title: who });
-    if (p === 'web/effectivebasepermissions') { const r = (S.web[PEOPLE[who][1]] || [1])[0]; return J(200, ROLE[r].BasePermissions); }
+    if (p === 'web/effectivebasepermissions') { const r = Math.max(...groups(who).flatMap(g => S.web[g] || [1]).map(n => n === 5 ? 9 : n)) % 9 || 5; return J(200, ROLE[r].BasePermissions); }
     if (p === 'web/associatedownergroup') return J(200, { Id: 3 });
-    let m = p.match(/^web\/roledefinitions\/getbytype\((\d+)\)$/); if (m) return J(200, { Id: ROLE[m[1]].Id });
+    if (p === 'web/roleassignments') return may(who, null, 0x2000000) ? J(200, assignments(S.web)) : denied(); if (p === 'site/features') return J(200, { value: S.features.map(DefinitionId => ({ DefinitionId })) }); if (p === 'web/rootfolder') return J(200, { ServerRelativeUrl: '/sites/Team', WelcomePage: 'SitePages/Home.aspx' });
+    if (p === 'web/sitegroups' && verb === 'GET') return J(200, { value: Object.entries(S.groups).map(([k, Title]) => ({ Id: +k, Title })).filter(g => test(u.searchParams.get('$filter'), g)) });
+    if (p === 'web/sitegroups') { if (!may(who, null, 0x2000000)) return denied(); const b = JSON.parse(body); if (b.__metadata.type !== 'SP.Group' || !/verbose/.test(headers['content-type'])) return no(400, 'Bad request'); if (Object.values(S.groups).includes(b.Title)) return no(500, 'The specified name is already in use.'); S.groups[200] = b.Title; S.joined[200] = []; return J(201, { d: { Id: 200 } }); }
+    let m = p.match(/^web\/sitegroups\((\d+)\)\/users$/); if (m) return J(200, { value: (S.joined[m[1]] || []).map(n => ({ Id: PEOPLE[n][0], Title: n })) });
+    m = p.match(/^web\/getfilebyserverrelativeurl\('([^']+)'\)\/listitemallfields(.*)$/); if (m) { const F = S.files[m[1]]; if (!F) return no(404, 'File Not Found.'); if (!m[2]) return J(200, { HasUniqueRoleAssignments: !!F.roles }); return guard(F, m[2], may(who, F, 0x2000000)) || no(400, 'Unknown: ' + p); }
+    m = p.match(/^web\/roledefinitions\/getbytype\((\d+)\)$/); if (m) return J(200, { Id: ROLE[m[1]].Id });
     if (p === 'web/lists' && verb === 'POST') { if (!may(who, null, 0x800)) return denied(); const b = JSON.parse(body); if (S.lists[b.Title]) return no(409, 'A list with that title already exists.'); if (b.__metadata.type !== 'SP.List' || !/verbose/.test(headers['content-type'])) return no(400, 'Bad request'); newList(b.Title); return J(201, {}); }
     m = p.match(/^web\/lists\/getByTitle\('([^']+)'\)(.*)$/i); if (!m) return no(400, 'Unknown: ' + p); const L = S.lists[m[1]], rest = m[2]; if (!L || !may(who, L, 1)) return L ? denied() : no(404, `List '${m[1]}' does not exist at site with URL.`);
     const boss = may(who, L, 0x2000000), mine = it => it.AuthorId === PEOPLE[who][0], sees = it => boss || L.ReadSecurity === 1 || mine(it), edits = it => may(who, L, 4) && (boss || L.WriteSecurity === 1 || mine(it));
@@ -30,9 +42,7 @@ function site({ guests } = {}) {
     if (rest === '/fields') return J(200, { value: L.fields.map(InternalName => ({ InternalName })) });
     if (rest === '/fields/createfieldasxml') { if (!may(who, L, 0x800)) return denied(); L.fields.push(JSON.parse(body).parameters.SchemaXml.match(/ Name="(\w+)"/)[1]); return J(201, {}); }
     if (/^\/fields\/getby/.test(rest)) { L.indexed = true; return J(204); }
-    if (rest === '/roleassignments') return boss ? J(200, assignments(L.roles || S.web)) : denied();
-    if (/^\/breakroleinheritance/.test(rest)) { if (!boss) return denied(); L.roles = L.roles || JSON.parse(JSON.stringify(S.web)); return J(200, {}); }
-    m = rest.match(/^\/roleassignments\/(add|remove)roleassignment\(principalid=(\d+),roledefid=(\d+)\)$/); if (m) { if (!boss) return denied(); if (!L.roles) return no(400, 'This list inherits permissions.'); const R = L.roles[m[2]] = (L.roles[m[2]] || []).filter(k => k !== kind(m[3])); if (m[1] === 'add') R.push(kind(m[3])); if (!R.length) delete L.roles[m[2]]; return J(200, {}); }
+    const G = guard(L, rest, boss); if (G) return G;
     const show = it => { const o = {}; for (const f of sel.length ? sel : L.fields) { if (!L.fields.includes(f)) throw new Error(`Column '${f}' does not exist`); o[f] = it[f] === undefined ? null : it[f]; } return o; }, fits = b => { for (const k in b) if (!L.fields.includes(k)) return no(400, `Column '${k}' does not exist. It may have been deleted by another user.`); else if (String(b[k]).length > 1048576) return no(400, 'Item length is too long.'); return null; };
     if (rest === '/items' && verb === 'GET') return J(200, { value: L.items.filter(sees).filter(it => !u.searchParams.get('$filter') || test(u.searchParams.get('$filter'), it)).slice(0, +(u.searchParams.get('$top') || 100)).map(show) });
     if (rest === '/items' && verb === 'POST') { if (!may(who, L, 2)) return denied(); const b = JSON.parse(body), bad = fits(b); if (bad) return bad; const it = { ...b, Id: nextId++, AuthorId: PEOPLE[who][0], Modified: new Date().toISOString() }; L.items.push(it); return J(201, it); }
@@ -56,7 +66,8 @@ function start(port, S, log) {
   return new Promise(go => { const srv = http.createServer((q, r) => { const u = new URL(q.url, 'http://localhost'), who = ((q.headers.cookie || '').match(/as=(\w+)/) || [])[1] || 'owner', L = []; q.on('data', c => L.push(c)); q.on('end', () => {
     const body = Buffer.concat(L).toString(/AttachmentFiles/.test(q.url) ? 'latin1' : 'utf8'), send = (status, type, text, more) => { r.writeHead(status, { ...(type ? { 'Content-Type': type } : {}), 'Cache-Control': 'no-store', ...more }); r.end(text); };
     if (u.pathname.includes('/_api/')) { let a; try { a = S.handle(q.method, q.url, body, q.headers, who); } catch (e) { a = { status: 400, type: 'application/json', body: JSON.stringify({ 'odata.error': { message: { value: e.message } } }) }; if (log) log(e.message); } return send(a.status, a.type, a.body); }
-    if (u.pathname === '/context.js') return send(200, 'text/javascript', 'window._spPageContextInfo={webAbsoluteUrl:location.origin+"/sites/Team"}'); if (u.pathname === '/webpart.js') return send(200, 'text/javascript', WEBPART); if (u.pathname === '/sites/Team/SiteAssets/loader.js') return send(200, 'text/javascript', fs.readFileSync(path.join(HERE, 'loader.js')));
+    if (u.pathname === '/context.js') return send(200, 'text/javascript', 'window._spPageContextInfo={webAbsoluteUrl:location.origin+"/sites/Team"}'); if (u.pathname === '/webpart.js') return send(200, 'text/javascript', WEBPART); if (u.pathname === '/sites/Team/SiteAssets/loader.js') return S.opens(who, u.pathname) ? send(200, 'text/javascript', fs.readFileSync(path.join(HERE, 'loader.js'))) : send(403, 'text/plain', 'Access denied');
+    if (/\.aspx$/.test(u.pathname) && !S.opens(who, u.pathname)) return send(403, 'text/html', 'You need permission to access this site.'); if (/\/Home\.aspx$/.test(u.pathname)) return send(200, 'text/html', 'The team\'s home page');
     const m = u.pathname.match(/\/SitePages\/(Games|File)\.aspx$/); if (m) return send(200, 'text/html; charset=utf-8', page({ Games: 'zog', File: 'file' }[m[1]]), { 'Content-Security-Policy': "script-src 'self' 'unsafe-eval'" }); // what Microsoft's script policy comes down to
     send(404, 'text/plain', 'Not found'); }); }); srv.listen(port, '127.0.0.1', () => go(srv)); });
 }

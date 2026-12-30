@@ -108,16 +108,47 @@ From then on the page opens with the games filling the whole window, over ShareP
 
 ![The page before it's set up](pictures/1-set-up.png)
 
+## Who can do what
+
+| Who | Play | Progress is saved on the site | Setup | Rest of the site |
+| --- | --- | --- | --- | --- |
+| Owners of the site | Yes | Yes | Yes | As before |
+| Members of the site | Yes | Yes | No | As before |
+| Visitors of the site (they may only read) | Yes | Once you press **Let ... save** | No | As before |
+| The group **ZOG Players** | Yes | Yes | No | Closed |
+
+### People who aren't on your team
+
+ZOG can make a SharePoint group for them. They use the same link as everybody else, without being on the team.
+
+1. Open ZOG, press **Setup**, and press **Make the group**. You do this once.
+2. Press **Add or remove players**. SharePoint opens the page of the group **ZOG Players**, where you press **New** and add people.
+3. Send them the address of the ZOG page.
+
+This is all the group gets:
+
+| Where | What they can do |
+| --- | --- |
+| The page with ZOG | Open it |
+| `ZOG_Games` | Read it, because the games come from there |
+| `ZOG_Saves` and `ZOG_Feedback` | Add things, and see and change only their own |
+| Everything else: the home page, files, other lists, other pages | Nothing |
+
+- Try it with one person first, before you send the link around.
+- Did you put ZOG on another page later? Open that page, press **Setup**, then **Put that right**.
+- Can't they get in? A setting called **Limited-access user permission lockdown mode** can block groups like this one. ZOG's setup screen says so when it's on. It's under **Site settings**, **Site collection features**, and an admin can turn it off.
+
 ## The setup screen
 
 Owners have two small buttons above the games that nobody else sees:
 
 - **Smaller** puts ZOG back into the page, so you can get at the page itself, for example to edit it. **Full screen** fills the window again.
-- **Setup** opens the setup screen. It shows what's there and lets you change three things.
+- **Setup** opens the setup screen. It shows what's there and lets you change these things.
 
 ![The setup screen](pictures/2-ready.png)
 
 - **Who can save their progress.** People who may change things on the site can save. People who may only read can play too, but their progress stays in their browser. ZOG tells them so when it opens. Press **Let ... save** to change that for a group.
+- **Players who aren't on the team.** Make the group [ZOG Players](#people-who-arent-on-your-team), and see who's in it.
 - **Who can change the games.** Only owners should be able to. If it says others can, press **Only let owners change it**.
 - **Look for a newer version.** When there's one, press **Get it**. Everyone has it the next time they open the page.
 
@@ -160,7 +191,9 @@ Since 2026 Microsoft blocks some kinds of script on SharePoint pages.
 | `ZOG_Saves` | One item for each person, with their progress |
 | `ZOG_Feedback` | One item for each message |
 
-To take ZOG off the site, delete these three lists and the page.
+If you made the group for players, there's also the SharePoint group **ZOG Players**.
+
+To take ZOG off the site, delete these three lists, the page and the group.
 
 ## For whoever looks after this branch
 

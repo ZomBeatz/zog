@@ -33,7 +33,7 @@
 (function () {
   'use strict';
   const box = document.getElementById('zog-box'); if (!box || box.dataset.go) return; box.dataset.go = 1;
-  const GAMES = 'ZOG_Games', STARTER = 'Starter', SAVES = 'ZOG_Saves', MAIL = 'ZOG_Feedback', PART_MAX = 1e6;
+  const GAMES = 'ZOG_Games', STARTER = 'Starter', SAVES = 'ZOG_Saves', MAIL = 'ZOG_Feedback', CREW = 'ZOG Players', PART_MAX = 1e6;
   const FROM = 'https://raw.githubusercontent.com/ZomBeatz/zog/sharepoint/sharepoint/', PACK = 'ZOG-for-SharePoint.json', FILE = 'https://github.com/ZomBeatz/zog/blob/sharepoint/sharepoint/' + PACK, GUIDE = 'https://github.com/ZomBeatz/zog/tree/sharepoint/sharepoint';
   const HEAD = /^\s*<!--zog-part (\d+)\/(\d+) (v[\d.]+) ([0-9a-f]{16})-->\s*/, NAMED = /^Part-(\d+)of(\d+)-(v[\d.]+)-([0-9a-f]{16})$/;
   const site = (window._spPageContextInfo && _spPageContextInfo.webAbsoluteUrl) || (location.href.match(/(https:\/\/[^/]+\/(?:sites|teams)\/[^/?#]+)/i) || [])[1] || location.origin;
@@ -222,14 +222,37 @@
     for (const [c, t] of Object.entries(FIELDS[l])) if (!have.includes(c)) await post(`${listAt(l)}/fields/createfieldasxml`, { parameters: { __metadata: { type: 'SP.XmlSchemaFieldCreationInformation' }, SchemaXml: `<Field Type="${t}" Name="${c}" StaticName="${c}" DisplayName="${c}" ${t === 'Note' ? 'RichText="FALSE" NumLines="6"' : 'MaxLength="255"'} />`, Options: 24 } }, `The column ${c} could not be made`, VERBOSE);
     return !was;
   }
-  const rights = async l => ((await get(`${listAt(l)}/roleassignments?$expand=Member,RoleDefinitionBindings`)).value || []).map(a => ({ id: a.PrincipalId, name: (a.Member || {}).Title || 'Group ' + a.PrincipalId, roles: [].concat(a.RoleDefinitionBindings || []).filter(r => +r.RoleTypeKind !== 1 && !r.Hidden) })).filter(a => a.roles.length);
-  const own = async l => { const o = await get(`${listAt(l)}?$select=HasUniqueRoleAssignments`); if (!o.HasUniqueRoleAssignments) await post(`${listAt(l)}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, `Permissions of ${l} could not be changed`, VERBOSE); };
+  /** Who can do what with something: a list, a page or the whole site. at: its address in SharePoint's own terms. */
+  const rightsAt = async at => ((await get(`${at}/roleassignments?$expand=Member,RoleDefinitionBindings`)).value || []).map(a => ({ id: a.PrincipalId, name: (a.Member || {}).Title || 'Group ' + a.PrincipalId, roles: [].concat(a.RoleDefinitionBindings || []).filter(r => +r.RoleTypeKind !== 1 && !r.Hidden) })).filter(a => a.roles.length);
+  const rights = l => rightsAt(listAt(l));
+  const ownAt = async (at, what) => { const o = await get(`${at}?$select=HasUniqueRoleAssignments`); if (!o.HasUniqueRoleAssignments) await post(`${at}/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)`, {}, `Permissions of ${what} could not be changed`, VERBOSE); }, own = l => ownAt(listAt(l), l);
   const role = async kind => (await get(`web/roledefinitions/getbytype(${kind})?$select=Id`)).Id;
   /** Lets a group or a person keep progress and send feedback. */
   async function allow(id) { const add = await role(3); for (const l of [SAVES, MAIL]) { await own(l); await post(`${listAt(l)}/roleassignments/addroleassignment(principalid=${id},roledefid=${add})`, {}, `Permissions of ${l} could not be changed`, VERBOSE); } }
   /** Only owners can change the games. Everyone else who could, can still read them. */
   async function lock() { const them = await loose(), look = await role(2); if (!them.length) return; await own(GAMES); for (const a of them) { await post(`${listAt(GAMES)}/roleassignments/addroleassignment(principalid=${a.id},roledefid=${look})`, {}, 'ZOG_Games could not be locked', VERBOSE); for (const r of a.roles.filter(EDITS)) await post(`${listAt(GAMES)}/roleassignments/removeroleassignment(principalid=${a.id},roledefid=${r.Id})`, {}, 'ZOG_Games could not be locked', VERBOSE); } }
   const loose = async () => { const o = await maybe('web/associatedownergroup?$select=Id'); return (await rights(GAMES)).filter(a => !(o && a.id === o.Id) && a.roles.some(EDITS) && !a.roles.some(FULL)); };
+  /** What players have to be able to open: this page, and the file with the loader on sites that keep it as one. */
+  async function doors() {
+    let p = decodeURIComponent(location.pathname); if (!/\.aspx$/i.test(p)) { const r = await get('web/rootfolder?$select=ServerRelativeUrl,WelcomePage'); p = `${r.ServerRelativeUrl.replace(/\/$/, '')}/${r.WelcomePage}`; } // the site's front page doesn't always have its name in the address
+    const f = [...[...document.querySelectorAll('script[src]')].map(s => s.src), ...performance.getEntriesByType('resource').map(e => e.name)].map(u => new URL(u, location.href)).find(u => u.origin === location.origin && /\/loader\.js$/i.test(u.pathname));
+    return [[p, 'this page'], ...(f ? [[decodeURIComponent(f.pathname), 'loader.js']] : [])].map(([q, what]) => [`web/getfilebyserverrelativeurl('${encodeURI(q.replace(/'/g, "''")).replace(/#/g, '%23').replace(/\?/g, '%3F')}')/listitemallfields`, what]);
+  }
+  /** The group of people who can play here and do nothing else on the site. lack: what they still need. wide: the group has rights on the rest of the site too. */
+  async function crew() {
+    const g = ((await get(`web/sitegroups?$select=Id,Title&$filter=${only(`Title eq '${CREW}'`)}`)).value || [])[0], R = { id: g && g.Id, who: null, lack: [], wide: false, shut: false }; if (!g) return R;
+    const has = async (at, fits) => (await rightsAt(at)).some(a => a.id === g.Id && a.roles.some(fits)), any = () => true;
+    try { R.who = (await get(`web/sitegroups(${g.Id})/users?$select=Id,Title`)).value.map(u => u.Title); } catch (e) { /* the group keeps that to itself */ }
+    for (const [at, what] of await doors()) if (!await has(at, any)) R.lack.push(what); if (!await has(listAt(GAMES), any)) R.lack.push(GAMES); for (const l of [SAVES, MAIL]) if (!await has(listAt(l), EDITS)) R.lack.push(l);
+    R.wide = await has('web', any); try { R.shut = ((await get('site/features?$select=DefinitionId')).value || []).some(f => String(f.DefinitionId).toLowerCase() === '7c637b23-06c4-472d-9a9a-7c175762c5c4'); } catch (e) { /* only some owners may see that */ }
+    return R;
+  }
+  /** Makes that group, or gives it again what it lacks. */
+  async function letIn(id, say) {
+    if (!id) { say(`Making the group ${CREW}...`); const j = await post('web/sitegroups', { __metadata: { type: 'SP.Group' }, Title: CREW, Description: 'Can open the page with ZOG, play and save progress. Nothing else on the site.', OnlyAllowMembersViewMembership: false, AllowMembersEditMembership: false }, `The group ${CREW} could not be made`, VERBOSE); id = (j.d || j).Id; }
+    say('Opening ZOG for the group...'); const look = await role(2); for (const [at, what] of [...await doors(), [listAt(GAMES), GAMES]]) { await ownAt(at, what); await post(`${at}/roleassignments/addroleassignment(principalid=${id},roledefid=${look})`, {}, `Permissions of ${what} could not be changed`, VERBOSE); }
+    await allow(id);
+  }
   /** Is this really a whole package? */
   async function sound(p) {
     if (!p || p.what !== 'ZOG for SharePoint' || !Array.isArray(p.parts) || !p.parts.length || !/id="zog-box"/.test(p.starter || '') || p.starter.length > PART_MAX) throw new Error('that isn\'t the file with ZOG in it');
@@ -254,24 +277,30 @@
   }
   const fetchOut = async f => { let r; try { r = await fetch(`${FROM}${f}?t=${Date.now()}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (e) { throw new Error('GitHub can\'t be reached from here. Use the file instead'); } if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
   async function setup(given, note) {
-    fill(false); word('Looking at this site...'); let S = [], saves, mail, them = [], changers = [], owners = null;
+    fill(false); word('Looking at this site...'); let S = [], saves, mail, them = [], changers = [], owners = null, C = { lack: [] };
     try { S = await sets(); saves = await maybe(`${listAt(SAVES)}?$select=Id`); mail = await maybe(`${listAt(MAIL)}?$select=Id`); if (saves) them = await rights(SAVES); owners = await maybe('web/associatedownergroup?$select=Id'); if (S.length) changers = await loose(); } catch (e) { return word(`<b>This site can't be read:</b> ${esc(e.message)}`); }
+    if (S.length && saves && mail) try { C = await crew(); } catch (e) { console.error('[ZOG]', e); C.fault = e.message; } // the rest of the setup works without it
     const now = S[0], ready = now && saves && mail, players = them.filter(a => !a.roles.some(EDITS)), yes = them.filter(a => a.roles.some(EDITS) && !(owners && a.id === owners.Id));
     box.innerHTML = `<div class="z-set"><h2>${ready ? 'ZOG is set up' : 'Set up ZOG'}</h2>${note ? `<p>${esc(note)}</p>` : ''}
       <ul><li><b>The games: ${now ? esc(name(now.v)) : 'not here yet'}</b><span class="z-dim">They're kept in the list ${GAMES} on this site.</span></li>
       <li><b>Progress: ${saves ? 'saved for each person' : 'no place for it yet'}</b><span class="z-dim">In the list ${SAVES}. People see only their own, and owners can see everyone's.</span></li>
       <li><b>Feedback: ${mail ? 'comes to this site' : 'no place for it yet'}</b><span class="z-dim">In the list ${MAIL}. Nothing is sent outside.${mail ? ` <a href="${esc(site)}/Lists/${MAIL}" target="_blank" rel="noopener">Look at the feedback</a>` : ''}</span></li>
-      ${saves ? `<li><b>Who can save their progress</b><span class="z-dim">${yes.length ? `Owners and ${esc(yes.map(a => a.name).join(', '))}.` : 'Only owners.'}${players.length ? ' The others can play, and their progress stays in their browser.' : ''}</span>${players.length ? '<br>' : ''}${players.map(a => `<button type="button" class="z-key" data-let="${a.id}">Let ${esc(a.name)} save</button>`).join('')}</li>` : ''}
+      ${saves ? `<li><b>Who can save their progress</b><span class="z-dim">${yes.length ? `${esc(['Owners', ...yes.map(a => a.name)].join(', ').replace(/, ([^,]*)$/, ' and $1'))}.` : 'Only owners.'}${players.length ? ' The others can play, and their progress stays in their browser.' : ''}</span>${players.length ? '<br>' : ''}${players.map(a => `<button type="button" class="z-key" data-let="${a.id}">Let ${esc(a.name)} save</button>`).join('')}</li>` : ''}
+      ${!ready ? '' : C.id ? `<li><b>Players who aren't on the team: ${C.who ? C.who.length || 'nobody yet' : 'a group of their own'}</b><span class="z-dim">${C.who && C.who.length ? `${esc(C.who.slice(0, 15).join(', '))}${C.who.length > 15 ? ` and ${C.who.length - 15} more` : ''}. ` : ''}People in the group ${CREW} can open this page, play and save. ${C.wide ? 'The group also has rights on the rest of the site, so they can see more than ZOG.' : 'The rest of the site stays closed to them.'}</span>${C.lack.length ? `<br>They can't get at everything they need yet: ${esc(C.lack.join(', '))}. <button type="button" class="z-key" id="z-crew">Put that right</button>` : ''}${C.shut ? '<br>One setting of this site can keep them out: <b style="display:inline">Limited-access user permission lockdown mode</b>, under Site settings, Site collection features. If players can\'t get in, ask your admin to turn it off.' : ''}
+        <br><a href="${esc(site)}/_layouts/15/people.aspx?MembershipGroupId=${C.id}" target="_blank" rel="noopener">Add or remove players</a></li>` : `<li><b>Players who aren't on the team</b><span class="z-dim">ZOG can make a group for them: ${CREW}. The people you put in it can open this page, play and save. The rest of the site stays closed to them.</span><br>${C.fault ? `SharePoint didn't say whether the group is there: ${esc(C.fault)}. ` : ''}<button type="button" class="z-key" id="z-crew">Make the group</button></li>`}
       ${now ? `<li><b>Who can change the games: ${changers.length ? 'more than owners' : 'only owners'}</b><span class="z-dim">${changers.length ? `${esc(changers.map(a => a.name).join(', '))} can change ${GAMES}, and whoever can do that can change what runs on this page for everyone.` : `Nobody else can change ${GAMES}.`}</span>${changers.length ? '<br><button type="button" class="z-key" id="z-lock">Only let owners change it</button>' : ''}</li>` : ''}</ul>
       <div>${ready ? '<button type="button" class="z-go" id="z-play">Play ZOG</button><button type="button" class="z-key" id="z-look">Look for a newer version</button>' : '<button type="button" class="z-go" id="z-get">Set up ZOG</button>'}</div><p id="z-said" role="status"></p>
       <p class="z-dim">Is GitHub blocked where you are? <a href="${FILE}" target="_blank" rel="noopener">Download this file</a> somewhere else, then <label class="z-file">choose it here: <input type="file" accept=".json" id="z-file"></label><br><a href="${GUIDE}" target="_blank" rel="noopener">The setup guide</a></p></div>`;
     const $ = id => box.querySelector('#' + id), said = $('z-said'), say = t => { said.textContent = t; }, hold = on => { for (const b of box.querySelectorAll('button,input')) b.disabled = on; };
     const work = async (fn, done) => { hold(true); try { const t = await fn(); await setup(null, t || done); } catch (e) { console.error('[ZOG]', e); hold(false); say(`That didn't work: ${e.message}.`); } };
-    const put = p => work(async () => { await install(p, say); return 'All done. Send people the address of this page, and they can play.'; }), fetchPack = async () => { say('Getting the games...'); return fetchOut(PACK); };
+    /** What's running here is still the old version, so start over with the new one, and say this there. */
+    const again = t => { try { sessionStorage.setItem('zog-said', t); } catch (e) { /* then without a word */ } const u = link('setup'); if (location.href === u) location.reload(); else location.href = u; return new Promise(() => { /* the page goes away */ }); };
+    const DONE = 'All done. Send people the address of this page, and they can play.', put = p => work(async () => { await install(p, say); return given ? DONE : again(DONE); }), fetchPack = async () => { say('Getting the games...'); return fetchOut(PACK); };
     if ($('z-play')) $('z-play').onclick = () => { const u = link(''); if (location.href === u) location.reload(); else location.href = u; };
-    if ($('z-get')) $('z-get').onclick = () => work(async () => { await install(given || await fetchPack(), say); return 'All done. Send people the address of this page, and they can play.'; });
-    if ($('z-look')) $('z-look').onclick = async () => { hold(true); say('Looking...'); try { const v = await fetchOut('version.json'); hold(false); if (!newer(v.version, now.v)) return say('This is the newest version.'); say(`${name(v.version)} is out. `); const b = document.createElement('button'); b.type = 'button'; b.className = 'z-go'; b.id = 'z-new'; b.textContent = 'Get it'; b.onclick = () => work(async () => { await install(await fetchPack(), say); return `You now have ${name(v.version)}. Everyone gets it the next time they open the page.`; }); said.append(b); } catch (e) { hold(false); say(`That didn't work: ${e.message}.`); } };
+    if ($('z-get')) $('z-get').onclick = () => work(async () => { await install(given || await fetchPack(), say); return given ? DONE : again(DONE); });
+    if ($('z-look')) $('z-look').onclick = async () => { hold(true); say('Looking...'); try { const v = await fetchOut('version.json'); hold(false); if (!newer(v.version, now.v)) return say('This is the newest version.'); say(`${name(v.version)} is out. `); const b = document.createElement('button'); b.type = 'button'; b.className = 'z-go'; b.id = 'z-new'; b.textContent = 'Get it'; b.onclick = () => work(async () => { const p = await fetchPack(); if (p.version !== v.version) throw new Error('GitHub still hands out the older one. Try again in five minutes'); await install(p, say); return again(`You now have ${name(v.version)}. Everyone gets it the next time they open the page.`); }); said.append(b); } catch (e) { hold(false); say(`That didn't work: ${e.message}.`); } };
     if ($('z-lock')) $('z-lock').onclick = () => work(lock, 'Now only owners can change the games.');
+    if ($('z-crew')) $('z-crew').onclick = () => work(() => letIn(C.id, say), C.id ? 'Players can get at everything they need now.' : `The group ${CREW} is there. Add people to it with the link below, and send them the address of this page.`);
     for (const b of box.querySelectorAll('[data-let]')) b.onclick = () => work(() => allow(+b.dataset.let), 'They can save their progress now.');
     $('z-file').onchange = async e => { const f = e.target.files[0]; if (!f) return; let p; try { p = JSON.parse(await f.text()); } catch (x) { return say('That didn\'t work: that isn\'t the file with ZOG in it.'); } put(p); };
     if (given) $('z-get') ? $('z-get').click() : put(given);
@@ -281,9 +310,9 @@
   (async () => {
     if (!window.ZOG_PACK && !new URLSearchParams(location.search).has('setup')) fill(true);
     if (!window.DecompressionStream || !window.crypto || !crypto.subtle) return halt('This browser is too old for ZOG. A newer Edge, Chrome, Firefox or Safari works.');
-    const [who, may] = await Promise.all([get('web/currentuser?$select=Id,Title'), get('web/effectivebasepermissions')]); me = who; owner = (Number(may.Low) & 0x800) !== 0 && (Number(may.Low) & 0x2000000) !== 0;
+    const [who, may] = await Promise.all([get('web/currentuser?$select=Id,Title'), get('web/effectivebasepermissions').catch(e => { if (e.status === 401 || e.status === 403) return { Low: 0 }; throw e; })]); me = who; owner = (Number(may.Low) & 0x800) !== 0 && (Number(may.Low) & 0x2000000) !== 0;
     const given = window.ZOG_PACK; delete window.ZOG_PACK; if (given) return owner ? setup(given) : halt('Only an owner of this site can set up ZOG.');
-    if (owner && new URLSearchParams(location.search).has('setup')) return setup();
+    if (owner && new URLSearchParams(location.search).has('setup')) { let t = ''; try { t = sessionStorage.getItem('zog-said'); sessionStorage.removeItem('zog-said'); } catch (e) { /* nothing to say */ } return setup(null, t); }
     for (let go = 0; ; go++) {
       for (const s of await sets()) { const t = await textOf(s); if (t) { watch(); return game(s, t); } }
       if (go > 1) return owner ? setup(null, 'The games aren\'t all here, so they have to be saved again.') : halt('<b>ZOG isn\'t ready yet.</b> Try again in a minute. If it stays like this, tell an owner of this site.');
