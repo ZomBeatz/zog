@@ -94,16 +94,18 @@ function board(g, lv, num = numOf(g, lv)) {
 async function warm(g) { for (const lv of shown(g)) { const own = g.levels[lv].own; if (!own || (own === 'kin' ? ZOG.kin() : own === 'fix' ? ZOG.rescue() : ZOG.list())) await board(g, lv); } }
 
 /* ---------- Coins and hints. A hint costs coins and so does an undo, and finishing something without hints earns them. In the daily trials there's one hint per game, and coins can't buy another. ---------- */
-const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, UNDO = 1, PURSE = 30, SPOTLESS = 10, LESSON = 3, WELCOME = 5;
+const COIN = '<svg class="coin" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9.500" fill="#e09a12"/><circle cx="10" cy="9.600" r="9" fill="#ffc93c"/><path d="M6.300 5.800h7.400L6.300 13.600h7.400" fill="none" stroke="#8a5200" stroke-width="2.300" stroke-linejoin="round" stroke-linecap="round"/></svg>', PRICE = 3, UNDO = 1, PURSE = 30, SPOTLESS = 10, LESSON = 3, WELCOME = 2, STARTERS = 5;
 const coins = () => db.coins >= 0 ? Math.floor(db.coins) : PURSE, told = () => coins().toLocaleString('en-US'), sack = () => `<span class="sack">${told()}${COIN}</span>`;
-/** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. */
-const versus = lv => /duo$|^d\d$/.test(lv), pays = (g, lv) => { const L = g.levels[lv], n = L.name; return L.track ? L.solo ? 0 : LESSON : versus(lv) || L.unpaid ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
+/** What finishing a level pays: 1 for an easy one, up to 5 for the hardest. Two people on one phone play for fun. A puzzle of the day pays by how hard today's is, and starter levels only pay for the first few. */
+const versus = lv => /duo$|^d\d$/.test(lv), pays = (g, lv, num) => { const L = g.levels[lv], n = L.name, day = L.daily && typeof L.info === 'function' && (String(L.info(num)).match(/Today's is (easy|medium|hard|expert)/) || [])[1]; if (day) return { easy: 1, medium: 2, hard: 3, expert: 4 }[day]; if (L.little && num > STARTERS) return 0; return L.track ? L.solo ? 0 : LESSON : versus(lv) || L.unpaid ? 0 : /master|legend|nightmare|impossible|emperor/i.test(n) ? 5 : /expert/i.test(n) ? 4 : /hard/i.test(n) ? 3 : /easy|quick/i.test(n) || g.levels[lv].little ? 1 : 2; };
+/** Some levels pay only once a day however often they're played, like Noggin Fair's day out. */
+const owed = (g, lv, num) => { const n = pays(g, lv, num); if (!n || !g.levels[lv].perDay) return n; const P = rec(g).paidOn = rec(g).paidOn || {}; if (P[lv] === today()) return 0; P[lv] = today(); return n; };
 /** What a hint costs: nothing where you're only learning, 1 coin on an easy level or early on a map, and the full price anywhere else. */
 const price = (g, lv, num) => { const L = g.levels[lv]; return L.track || L.little ? 0 : /easy|quick/i.test(L.name) || L.stages && num <= 5 ? 1 : PRICE; };
 /** Lessons and starter levels pay hints or not. They're there to learn from. */
 const sure = (g, lv) => !!(g.levels[lv].track || g.levels[lv].little);
-/** Every game has some welcome coins waiting, once: for whatever you finish in it first, hints or not. */
-const welcome = (g, lv) => { const R = rec(g); if (R.hello || versus(lv) || g.levels[lv].solo && g.levels[lv].track) return 0; R.hello = 1; return WELCOME; };
+/** Every game has some welcome coins waiting, once: for whatever you finish in it first, hints or not. In school mode it's just 1, since coins buy time with the fun games there. */
+const hello = () => db.school ? 1 : WELCOME, welcome = (g, lv) => { const R = rec(g); if (R.hello || versus(lv) || g.levels[lv].solo && g.levels[lv].track) return 0; R.hello = 1; return hello(); };
 /** A run that only ends when you lose pays by how far it got. miles(p, s) in a game gives [how far, the marks, how to say a mark], and every mark is worth a coin. Past the last one, they go on in steps of the same size. */
 function far(g, p, s) { const q = g.miles && g.miles(p, s); if (!q) return null; const [n, at, say] = q, last = at.length - 1; let k = 0, next = at[0]; while (n >= next) next = ++k <= last ? at[k] : next + at[last] - at[last - 1]; return { k, next, say: say(next) }; }
 /** True the very first time that something with this name comes up, and never again: for tips that are said once. */
@@ -370,9 +372,9 @@ const FAIR = location.search; { const q = new URLSearchParams(FAIR).get('school'
 { const q = new URLSearchParams(FAIR || '').get('fair'), all = ZOG.get('nogginfair'); if (q !== null && db.school && all) { const L = Object.keys(all.parts.TESTS), on = q.split(',').filter(k => L.includes(k)); if (on.length) { db.shut = L.filter(k => !on.includes(k)); save(); } } }
 ZOG.fair = L => { if (L === null) return !!db.school; if (L) { db.shut = L; save(); } return db.school && db.shut || []; };
 ZOG.fairLink = async on => { const home = /^http/.test(location.protocol) && !window.ZogApp ? location.origin + location.pathname.replace(/index\.html$/, '') : 'https://zog.zombeatzmedia.com/', t = `${home}?school&fair=${on.join(',')}`; return await copied(t) ? 'Copied! Whoever opens it gets school mode with just these booths.' : t; };
-/* Earn your play, for home or for the end of a lesson: the fun games are back in school mode, and coins from the learning games buy time with them. ?school&play=2 turns it on, with the coins that TREAT minutes cost, and play=0 turns it off.
+/* Earn your play, for home or for the end of a lesson: the fun games are back in school mode, and coins from the learning games buy time with them. ?school&play=6 turns it on, with the coins that TREAT minutes cost, and play=0 turns it off.
    db.play = the price, and db.fun = the seconds that are left. A game that was already started can always be finished. */
-const TREAT = 10, PLAYS = 2; { const q = new URLSearchParams(FAIR || '').get('play'); if (q !== null && db.school) treat(Math.max(0, Math.min(20, parseInt(q, 10) || 0))); }
+const TREAT = 10, PLAYS = 6; { const q = new URLSearchParams(FAIR || '').get('play'); if (q !== null && db.school) treat(Math.max(0, Math.min(20, parseInt(q, 10) || 0))); }
 function treat(n) { db.play = n; if (n && db.coins === undefined) db.coins = 6; save(); } // the purse a new player starts with would buy hours of it
 const learns = g => SCHOOL.includes(g.id), fun = g => !!db.school && db.play > 0 && !learns(g), left_ = () => { const m = Math.ceil((db.fun || 0) / 60); return m ? `${ZOG.many(m, 'minute')} left` : ''; };
 const allowed = g => !!g && (!db.school || (db.play > 0 || learns(g))), kindsShown = () => Object.keys(KINDS).filter(k => !db.school || db.play > 0 || !NOT_AT_SCHOOL.includes(k));
@@ -698,11 +700,11 @@ function sureCoins() {
     if (!L.length) return; const d = document.createElement('details'), few = 8; d.className = 'ways'; d.open = open; d.innerHTML = `<summary><span>${name}<small>${what}</small></span></summary><div class="chips"></div>`; const c = d.lastChild;
     const put = L => L.forEach(([g, to, n]) => { const b = document.createElement('button'); b.innerHTML = `${g.name}${n ? `<small>${n}</small>` : ''}`; if (n) b.setAttribute('aria-label', `${g.name}, ${n} to go`); b.onclick = () => go(to); c.append(b); }); put(L.slice(0, few));
     if (L.length > few) { const b = document.createElement('button'); b.className = 'text'; b.textContent = `${L.length - few} more`; b.onclick = () => { b.remove(); put(L.slice(few)); }; c.append(b); } box.append(d);
-  }, recent = (a, b) => (rec(b).t || 0) - (rec(a).t || 0), little = g => Object.keys(g.levels).find(lv => g.levels[lv].little && !g.levels[lv].off);
+  }, recent = (a, b) => (rec(b).t || 0) - (rec(a).t || 0), little = g => Object.keys(g.levels).find(lv => g.levels[lv].little && !g.levels[lv].off && numOf(g, lv) <= STARTERS);
   box.innerHTML = '<h2>Guaranteed coins</h2><p>These are yours whether you use hints or not.</p>';
   row('Lessons', `${LESSON} coins each, and hints are free`, all.map(g => { const lv = Object.keys(g.levels).find(k => g.levels[k].track && !g.levels[k].solo), n = lv ? g.levels[lv].last - numOf(g, lv) + 1 : 0; return n > 0 && [g, { id: g.id, lv }, n]; }).filter(Boolean), true);
-  row('Starter levels', '1 coin each time, and hints are free', all.filter(little).sort(recent).map(g => [g, { id: g.id, lv: little(g) }]));
-  row('Welcome coins', `${WELCOME} from every game, for the first thing you finish in it`, all.filter(g => !rec(g).hello).sort(recent).map(g => [g, { id: g.id }]));
+  row('Starter levels', `1 coin each for the first ${STARTERS}, and hints are free`, all.filter(little).sort(recent).map(g => [g, { id: g.id, lv: little(g) }, STARTERS - numOf(g, little(g)) + 1]));
+  row('Welcome coins', `${ZOG.many(hello(), 'coin')} from every game, for the first thing you finish in it`, all.filter(g => !rec(g).hello).sort(recent).map(g => [g, { id: g.id }]));
 }
 $('tostats').innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 20v-6M12 20V5M19 20v-10" stroke-width="3.500"/></svg>'; $('tostats').onclick = $('purse').onclick = () => go({ stats: 1 });
 
@@ -960,7 +962,7 @@ function finishTurn() {
 function finishStage(good) {
   const { g, lv, p, s } = G, R = rec(g), num = p.num; let head = `<p>${good ? '' : g.lost(p, s)}</p>`;
   ZOG.noise(good ? 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; delete R.games[G.slot]; just = { k: [g.id, lv, num].join(), p }; let got = 3; const over = num === g.levels[lv].last, hints = tips()[1], fresh1 = num === numOf(g, lv);
-  if (good) { const S = starBook(g, lv); got = Math.min(g.stars(p, s), hints ? 2 : 3); const pay = g.shops ? ` ${ZOG.reward(R, num, got)} ${g.coins} earned.` : ''; if (!g.shops) S[num] = Math.max(S[num] || 0, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)}${pay}${hints ? ' Do it without hints for all three stars.' : got < 3 && g.split ? ' ' + g.rate(p, s)[1] : ''}${payday(g, lv, fresh1 && !hints ? pays(g, lv) : 0)}</p></div>`; if (R.tips) delete R.tips[G.slot]; }
+  if (good) { const S = starBook(g, lv); got = Math.min(g.stars(p, s), hints ? 2 : 3); const pay = g.shops ? ` ${ZOG.reward(R, num, got)} ${g.coins} earned.` : ''; if (!g.shops) S[num] = Math.max(S[num] || 0, got); R.num[lv] = Math.max(numOf(g, lv), num + 1); head = `<div class="earned">${stars(got, 30)}<p>${g.extra(p, s)}${pay}${hints ? ' Do it without hints for all three stars.' : got < 3 && g.split ? ' ' + g.rate(p, s)[1] : ''}${payday(g, lv, fresh1 && !hints ? pays(g, lv, num) : 0)}</p></div>`; if (R.tips) delete R.tips[G.slot]; }
   save(); G.el.classList.add(good ? 'won' : 'lost'); draw();
   $('note').innerHTML = `${head}<div class="row"><button class="go" id="next">${!good ? 'Try again' : over ? 'Back to the map' : 'Next ' + step_(g.levels[lv]).toLowerCase()}</button>${good && got < 3 ? AGAIN : ''}${g.shops ? `<button class="text" id="shop">${Object.keys(g.shops)[0]}</button>` : ''}</div>`;
   $('next').onclick = () => good && over ? history.back() : onto(g, lv, good ? num + 1 : num); redo(g, lv, num);
@@ -974,7 +976,7 @@ function finish(good) {
   if (G.D) return finishDaily(good);
   if (G.stage) return finishStage(good); if (G.pair) return finishTurn();
   const { g, lv, p, s } = G, { num } = p, R = rec(g), old = R.best[lv], hints = tips()[1], fresh1 = g.levels[lv].daily ? !(R.days || {})[num] : num === numOf(g, lv), act = runs(g, lv), best = good && !hints && (old === undefined || G.secs < old), rated = good && g.rate && g.rate(p, s, lv), mark = rated && hints && rated[0] === 3 ? [2, 'Do it without hints for all three stars.'] : rated, again = !good && (act || g.retry || G.slot === lv + '#');
-  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime && !g.levels[lv].noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const run = far(g, p, s), paid = !hints || sure(g, lv), pay = run ? hints ? '' : payday(g, lv, 0, run) : good && !s.nil ? payday(g, lv, !paid ? 0 : fresh1 ? pays(g, lv) : g.bonus && g.bonus(R, { lv, p, s }) ? 1 : 0) : '', no = [(fresh1 || run) && !sure(g, lv) && !fun(g) && 'coins', !g.noTime && !g.levels[lv].noTime && 'best time'].filter(Boolean).join(' or ');
+  ZOG.noise(!good ? 'lose' : best && old !== undefined && !g.noTime && !g.levels[lv].noTime || mark && mark[0] === 3 && num < numOf(g, lv) ? 'best' : 'win'); ended = Date.now(); G.won = true; G.hint = G.say = null; const run = far(g, p, s), paid = !hints || sure(g, lv), pay = run ? hints ? '' : payday(g, lv, 0, run) : good && !s.nil ? payday(g, lv, !paid ? 0 : fresh1 ? owed(g, lv, num) : g.bonus && g.bonus(R, { lv, p, s }) ? 1 : 0) : '', no = [(fresh1 || run) && !sure(g, lv) && !fun(g) && 'coins', !g.noTime && !g.levels[lv].noTime && 'best time'].filter(Boolean).join(' or ');
   if (best) R.best[lv] = G.secs; tally(good); dropped = null;
   if ((good || !act && !g.retry) && !g.levels[lv].daily && num <= numOf(g, lv)) R.num[lv] = Math.max(numOf(g, lv), num + 1); // retry: a lost puzzle can be tried again
   if (g.levels[lv].daily) { const D = R.days = R.days || {}, was = D[num]; D[num] = good ? Math.min(was > 0 ? was : Infinity, Math.max(1, G.secs)) : was || -1; if (was < 0) D[num] = was; }
