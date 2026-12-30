@@ -11,7 +11,7 @@ ZOG's own files stay exactly as they are on main. The few places that assume ZOG
 package. Each change has to fit exactly once, so when ZOG changes one of those places, this stops and says which."""
 import base64, gzip, hashlib, json, pathlib, re, shutil, subprocess, sys
 
-BUILD = 2  # raise it when something in this folder changes while ZOG's own version stays the same, and put it back to 1 with a new ZOG version
+BUILD = 3  # raise it when something in this folder changes while ZOG's own version stays the same, and put it back to 1 with a new ZOG version
 PIECE = 900_000  # letters in one item. SharePoint takes about 1 MB
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent

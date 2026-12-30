@@ -104,15 +104,20 @@ Open this, then press the copy button in its corner.
 5. On the page, press **Set up ZOG** and wait until it says **All done**. It makes its own lists, and touches nothing else on the site.
 6. Press **Play ZOG**. The address of the page is the one to send to people.
 
+From then on the page opens with the games filling the whole window, over SharePoint's own bars. Players can't shrink it or open the setup. Only owners of the site can.
+
 ![The page before it's set up](pictures/1-set-up.png)
 
 ## The setup screen
 
-Owners see a small **Setup** button above the games. It shows what's there and lets you change three things.
+Owners have two small buttons above the games that nobody else sees:
+
+- **Smaller** puts ZOG back into the page, so you can get at the page itself, for example to edit it. **Full screen** fills the window again.
+- **Setup** opens the setup screen. It shows what's there and lets you change three things.
 
 ![The setup screen](pictures/2-ready.png)
 
-- **Who can save their progress.** People who may change things on the site can save. People who may only read can play too, but their progress stays in their browser. Press **Let ... save** to change that for a group.
+- **Who can save their progress.** People who may change things on the site can save. People who may only read can play too, but their progress stays in their browser. ZOG tells them so when it opens. Press **Let ... save** to change that for a group.
 - **Who can change the games.** Only owners should be able to. If it says others can, press **Only let owners change it**.
 - **Look for a newer version.** When there's one, press **Get it**. Everyone has it the next time they open the page.
 

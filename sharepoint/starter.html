@@ -5,8 +5,9 @@
 #zog-box{position:relative;display:flex;flex-direction:column;overflow:hidden;background:#17151f;color:#f1ede2;border-radius:12px;font:15px/1.5 "Segoe UI",system-ui,sans-serif;min-height:120px;box-sizing:border-box}
 #zog-box *{box-sizing:border-box}
 #zog-box button{text-transform:none;letter-spacing:normal;box-shadow:none;height:auto;line-height:1.4;text-align:center}
-#zog-box.z-big{position:fixed!important;inset:0;z-index:2147483000;height:100%!important;border-radius:0}
+#zog-box.z-big{position:fixed!important;inset:0;z-index:2147483000;width:100%!important;height:100%!important;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0}
 #zog-box .z-bar{display:flex;align-items:center;gap:6px;flex:none;min-height:30px;padding:0 4px 0 12px;background:#100e16;color:#aca4bd;font-size:13px}
+#zog-box .z-bar[hidden]{display:none}
 #zog-box .z-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #zog-box .z-bar button{flex:none;font:inherit;color:#f1ede2;background:none;border:0;border-radius:7px;padding:5px 10px;cursor:pointer;margin:0;min-width:0}
 #zog-box .z-bar button:hover{background:#25212f}
@@ -93,12 +94,23 @@
   let owner = false, me = null, ver = '';
   /** As tall as fits under SharePoint's own bars. */
   function fit() { if (!alive() || !box.querySelector('.z-game')) return; const top = Math.max(0, Math.min(box.getBoundingClientRect().top, innerHeight * .3)), low = Math.min(560, innerHeight - 12); box.style.height = `${Math.round(Math.max(low, innerHeight - top - 14))}px`; }
-  const bar = html => { const b = box.querySelector('.z-bar span'); if (b) b.innerHTML = html; };
-  function big() {
-    const on = box.classList.contains('z-big') || document.fullscreenElement === box, b = box.querySelector('.z-full');
-    if (on) { box.classList.remove('z-big'); if (document.fullscreenElement) document.exitFullscreen(); } else if (box.requestFullscreen) box.requestFullscreen().catch(() => { box.classList.add('z-big'); b.textContent = 'Smaller'; }); else box.classList.add('z-big');
-    b.textContent = on ? 'Full screen' : 'Smaller'; if (W) W.focus();
+  /** The line on top. Owners always have it, as their buttons are in it. The others only see it when there's something to say. */
+  const bar = (html, calm) => { const b = box.querySelector('.z-bar'); if (!b) return; b.querySelector('span').innerHTML = html; b.hidden = !!calm && !owner; };
+  let told = 0; // until when that's said
+  /** Back to how things are. Somebody who can't save hears that for a moment. */
+  function rest() { if (!can && !told && box.querySelector('.z-bar')) { told = Date.now() + 1e4; setTimeout(() => { if (!can && !asking) rest(); }, 10050); } bar(stored(), can || Date.now() > told); }
+  const root = document.documentElement; let filled = false, before = null;
+  /** Fills the whole window, over everything of SharePoint's, or goes back into the page. ZOG always starts this way, and only owners can change it. */
+  function fill(on) {
+    if (on !== filled) {
+      filled = on; box.classList.toggle('z-big', on);
+      if (on) { before = [root.style.overflow, root.style.overscrollBehavior]; root.style.overflow = 'hidden'; root.style.overscrollBehavior = 'none'; } else [root.style.overflow, root.style.overscrollBehavior] = before;
+      if (box.showPopover) try { if (on) { box.popover = 'manual'; box.showPopover(); } else { if (box.matches(':popover-open')) box.hidePopover(); box.removeAttribute('popover'); } } catch (e) { box.removeAttribute('popover'); /* then it's on top by its z-index */ }
+    }
+    const b = box.querySelector('.z-full'); if (b) b.textContent = on ? 'Smaller' : 'Full screen'; if (!on) fit(); if (W) W.focus();
   }
+  /** It ends here, so say why, in the page. */
+  const halt = html => { fill(false); word(html); };
 
   /* ---------- Progress: in this browser at once, and in ZOG_Saves a few seconds later ---------- */
   const KEY = 'zog1', mem = {}; const IDLE = 6e4; let P = '', row = null, mine = {}, can = false, busy = false, due = 0, asking = false, last = null, touched = 0, begun = false, behind = false; // begun: somebody has clicked or typed since the start, as what ZOG writes for itself while starting isn't progress
@@ -111,7 +123,7 @@
   let live = null; /** What the games use to keep things. Each start gets its own, because a game that's being replaced still wants to save once more, over what has just been loaded. */
   const storeOf = () => { const own = live = { getItem: read, removeItem: k => { if (live === own) drop(k); }, setItem(k, v) { if (live !== own) return; v = String(v); keep(k, v); if (k === KEY && v !== last) { const more = still(v) !== still(last || ''); last = v; if (!more || !begun) return; if (Date.now() - touched < IDLE) news(); else behind = true; } } }; return own; };
   /** There's something to send. */
-  function news() { behind = false; mine.dirty = true; mine.at = Date.now(); mark(); if (can && !asking) { bar(stored()); if (!due) due = setTimeout(push, 8000); } }
+  function news() { behind = false; mine.dirty = true; mine.at = Date.now(); mark(); if (can && !asking) { rest(); if (!due) due = setTimeout(push, 8000); } }
   /** Somebody is playing here. A game that's only left open, with its clock running, doesn't send anything, so it can't get in the way of the device you're playing on. */
   async function touch(e) { if (e.type !== 'pointermove') begun = true; const long = Date.now() - touched > IDLE; touched = Date.now(); if (long && await look()) return; if (behind) news(); }
   /** Has another device gone on? Tells whether it has. */
@@ -128,9 +140,9 @@
       const Stamp = Math.random().toString(36).slice(2, 12), Save = await squeeze(v), closing = quick === true && !!row && Save.length < 6e4;
       if (!closing) { const now = await findRow(); if (now && now.Stamp !== mine.stamp) { busy = false; return other(now); } row = now; }
       if (row) await post(`${items}(${row.Id})`, { Save, Stamp }, 'Your progress could not be saved', change, closing); else { const r = await post(items, { Title: `p${me.Id}`, Save, Stamp }, 'Your progress could not be saved'); row = { Id: r.Id }; }
-      mine.stamp = Stamp; mine.dirty = still(read(KEY) || '') !== still(v); mark(); bar(stored()); if (mine.dirty) due = setTimeout(push, 8000);
+      mine.stamp = Stamp; mine.dirty = still(read(KEY) || '') !== still(v); mark(); rest(); if (mine.dirty) due = setTimeout(push, 8000);
     } catch (e) {
-      if (e.status === 403 || e.status === 404) { can = false; bar(stored()); } else { bar('Not saved yet. ZOG tries again by itself'); if (!due) due = setTimeout(push, 20000); }
+      if (e.status === 403 || e.status === 404) { can = false; rest(); } else { bar('Not saved yet. ZOG tries again by itself'); if (!due) due = setTimeout(push, 20000); }
     } finally { busy = false; }
   }
   /** The other device's progress has changed since this one last looked. */
@@ -138,13 +150,13 @@
     if (asking) return; if (!mine.dirty && W && !W.document.getElementById('hub').hidden) return take(now); // at the home screen, with nothing to lose
     asking = true; bar('You also played on another device. <button class="z-take">Load that progress</button><button class="z-mine">Keep this one</button>');
     box.querySelector('.z-take').onclick = () => take(now).catch(() => bar('That didn\'t work. ZOG tries again by itself'));
-    box.querySelector('.z-mine').onclick = () => { asking = false; mine.stamp = now.Stamp; mine.dirty = true; mark(); bar(stored()); push(); };
+    box.querySelector('.z-mine').onclick = () => { asking = false; mine.stamp = now.Stamp; mine.dirty = true; mark(); rest(); push(); };
   }
-  async function take(now) { const r = await get(`${items}(${now.Id})?$select=Id,Save,Stamp`), t = await open(r.Save); row = r; last = t; keep(KEY, t); mine = { stamp: r.Stamp, dirty: false, at: Date.now() }; mark(); asking = false; bar(stored()); restart(); }
+  async function take(now) { const r = await get(`${items}(${now.Id})?$select=Id,Save,Stamp`), t = await open(r.Save); row = r; last = t; keep(KEY, t); mine = { stamp: r.Stamp, dirty: false, at: Date.now() }; mark(); asking = false; rest(); restart(); }
   /** Before the game starts: which progress to go on with. */
   async function progress() {
     P = `zog|${new URL(site).pathname}|${me.Id}|`; try { mine = JSON.parse(read('state')) || {}; } catch (e) { mine = {}; }
-    try { row = await findRow(true); can = true; } catch (e) { can = false; row = null; last = read(KEY); return; }
+    try { const [r, may] = await Promise.all([findRow(true), get(`${listAt(SAVES)}/effectivebasepermissions`).catch(() => null)]); row = r; can = !may || (Number(may.Low) & 6) === 6; /* add and change items */ } catch (e) { can = false; row = null; last = read(KEY); return; }
     const here = read(KEY); if (!row) { if (here) mine.dirty = true; last = here; return; }
     if (here && row.Stamp === mine.stamp) { last = here; return; } let there = null; try { there = await open(row.Save); } catch (e) { mine.stamp = row.Stamp; mine.dirty = !!here; last = here; return; } // a save that can't be read is replaced by the next one
     if (here && mine.dirty && here !== there) {
@@ -190,14 +202,14 @@
   function watch() {
     const stop = new AbortController(), on = (o, t, fn) => o.addEventListener(t, fn, { signal: stop.signal });
     on(window, 'resize', fit); on(window, 'hashchange', () => { if (W) W.dispatchEvent(new W.Event('hashchange')); }); on(window, 'pagehide', () => push(true));
-    on(document, 'fullscreenchange', () => { const b = box.querySelector('.z-full'); if (b) b.textContent = document.fullscreenElement === box ? 'Smaller' : 'Full screen'; });
+    on(document, 'focusin', e => { if (filled && W && alive() && !box.contains(e.target)) W.focus(); }); // the Tab key doesn't wander off into the page behind it
     on(document, 'visibilitychange', () => { if (document.hidden) push(true); else look(); });
-    const t = setInterval(() => { if (alive()) return; clearInterval(t); stop.abort(); push(true); W = null; }, 1000);
+    const t = setInterval(() => { if (alive()) return; clearInterval(t); stop.abort(); push(true); W = null; if (filled) fill(false); }, 1000);
   }
   async function game(s, text) {
     pack = JSON.parse(await open(text)); ver = s.v; await progress(); if (!alive()) return;
-    box.innerHTML = `<div class="z-bar"><span role="status"></span><button type="button" class="z-full">Full screen</button>${owner ? '<button type="button" class="z-own">Setup</button>' : ''}</div><div class="z-game"></div>`; bar(stored());
-    box.querySelector('.z-full').onclick = big; if (owner) box.querySelector('.z-own').onclick = async () => { await push(); W = null; setup(); }; fit(); await play(); setTimeout(fit, 1500); if (mine.dirty) push();
+    box.innerHTML = `<div class="z-bar"><span role="status"></span>${owner ? '<button type="button" class="z-full"></button><button type="button" class="z-own">Setup</button>' : ''}</div><div class="z-game"></div>`; rest(); fill(true);
+    if (owner) { box.querySelector('.z-full').onclick = () => fill(!filled); box.querySelector('.z-own').onclick = async () => { await push(); W = null; setup(); }; } await play(); setTimeout(fit, 1500); if (mine.dirty) push();
   }
 
   /* ---------- The setup screen, for owners ---------- */
@@ -242,7 +254,7 @@
   }
   const fetchOut = async f => { let r; try { r = await fetch(`${FROM}${f}?t=${Date.now()}`, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' }); } catch (e) { throw new Error('GitHub can\'t be reached from here. Use the file instead'); } if (!r.ok) throw new Error(`GitHub answered ${r.status}`); return r.json(); };
   async function setup(given, note) {
-    word('Looking at this site...'); let S = [], saves, mail, them = [], changers = [], owners = null;
+    fill(false); word('Looking at this site...'); let S = [], saves, mail, them = [], changers = [], owners = null;
     try { S = await sets(); saves = await maybe(`${listAt(SAVES)}?$select=Id`); mail = await maybe(`${listAt(MAIL)}?$select=Id`); if (saves) them = await rights(SAVES); owners = await maybe('web/associatedownergroup?$select=Id'); if (S.length) changers = await loose(); } catch (e) { return word(`<b>This site can't be read:</b> ${esc(e.message)}`); }
     const now = S[0], ready = now && saves && mail, players = them.filter(a => !a.roles.some(EDITS)), yes = them.filter(a => a.roles.some(EDITS) && !(owners && a.id === owners.Id));
     box.innerHTML = `<div class="z-set"><h2>${ready ? 'ZOG is set up' : 'Set up ZOG'}</h2>${note ? `<p>${esc(note)}</p>` : ''}
@@ -267,15 +279,16 @@
 
   /* ---------- Start ---------- */
   (async () => {
-    if (!window.DecompressionStream || !window.crypto || !crypto.subtle) return word('This browser is too old for ZOG. A newer Edge, Chrome, Firefox or Safari works.');
+    if (!window.ZOG_PACK && !new URLSearchParams(location.search).has('setup')) fill(true);
+    if (!window.DecompressionStream || !window.crypto || !crypto.subtle) return halt('This browser is too old for ZOG. A newer Edge, Chrome, Firefox or Safari works.');
     const [who, may] = await Promise.all([get('web/currentuser?$select=Id,Title'), get('web/effectivebasepermissions')]); me = who; owner = (Number(may.Low) & 0x800) !== 0 && (Number(may.Low) & 0x2000000) !== 0;
-    const given = window.ZOG_PACK; delete window.ZOG_PACK; if (given) return owner ? setup(given) : word('Only an owner of this site can set up ZOG.');
+    const given = window.ZOG_PACK; delete window.ZOG_PACK; if (given) return owner ? setup(given) : halt('Only an owner of this site can set up ZOG.');
     if (owner && new URLSearchParams(location.search).has('setup')) return setup();
     for (let go = 0; ; go++) {
       for (const s of await sets()) { const t = await textOf(s); if (t) { watch(); return game(s, t); } }
-      if (go > 1) return owner ? setup(null, 'The games aren\'t all here, so they have to be saved again.') : word('<b>ZOG isn\'t ready yet.</b> Try again in a minute. If it stays like this, tell an owner of this site.');
+      if (go > 1) return owner ? setup(null, 'The games aren\'t all here, so they have to be saved again.') : halt('<b>ZOG isn\'t ready yet.</b> Try again in a minute. If it stays like this, tell an owner of this site.');
       word('ZOG is being updated. One moment...'); await wait(3000);
     }
-  })().catch(e => { console.error('[ZOG]', e); word(`<b>ZOG did not start:</b> ${esc(e.message)}. <button type="button" class="z-key">Try again</button>`); box.querySelector('button').onclick = () => location.reload(); });
+  })().catch(e => { console.error('[ZOG]', e); halt(`<b>ZOG did not start:</b> ${esc(e.message)}. <button type="button" class="z-key">Try again</button>`); box.querySelector('button').onclick = () => location.reload(); });
 })();
 </script>
