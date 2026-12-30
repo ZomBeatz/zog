@@ -26,6 +26,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Vaultword:** crack the safe by guessing its secret word. There's a daily word, and you can use your own word list
 - **Crosswarthog:** small crosswords with real clues, from 4 by 4 up to 11 by 11, a new one every day, and one made from your own word list. You can print them
 - **Spellephant:** build words on a board with letter tiles, against one of six elephants or a friend, or find the best word on a board that's already going
+- **Ladderbug:** climb from one word to another by changing one letter at a time. It draws the ladder, tells you how far there is to go, and has a new pair every day
+- **Cryptoad:** a toad swapped every letter for another one. Crack old sayings, amusing facts, or a secret message a friend sends you in a link
 - **Lettuce Guess:** guess a word or a whole saying letter by letter. Every wrong letter is a leaf for the snail. One of you can also make up a word for the other
 - **Alphabroth:** drag through the letters in a bowl of soup to fill in a little crossword, made from our words or your own. Extra words fill a jar that pays coins
 - **Skyspell:** find words hidden among the stars, with a theme you pick or a word list of your own
@@ -35,6 +37,7 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Suitcase:** FreeCell, from gentle deals down to two free cells. Every deal can be won, and has a number to share
 - **Purramid:** pyramid solitaire. Take pairs of cards that make 13 until the pyramid is gone. Every deal can be won
 - **Alpacards:** clear three mountains of cards by going one up or one down each time. Every deal can be won
+- **Hartbreak:** hearts against three deer. Give your hearts away, mind the queen of spades, or shoot the moon
 - **Shedgehog:** match the color, the number or the picture, and get rid of your cards before one, two or three hedgehogs do
 - **Cardigan:** word solitaire. File word cards by topic, from about 30 cards up to 100, with as many moves as you like or a set number
 - **Wordkin:** sort sixteen words into four hidden families, or make families of your own and share them
@@ -53,6 +56,8 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Swapossum:** a possum trading at the night market. Swap neighbors to line up three, make brooms, moths, popcorn and lanterns, and finish each stall's order before you're out of moves. Eighty stalls on eight streets, and endless new ones from easy to brutal
 - **Bubblyak:** help a yak shoot bubblegum bubbles, and get its bells back before the shots run out
 - **Rookery:** chess against six birds, from one that gives its pieces away to one that hardly ever slips, for two players, or as checkmate puzzles in one, two or three moves
+- **Hide and Sink:** two fleets of paper boats on a pond, you against a duck, or quiet puzzles where the numbers along the edge tell you where every boat lies
+- **Dominoceros:** dominoes against a rhino or a friend, plain or with points for making fives
 - **Pairanha:** turn over lily pads and find the pairs that live under them, alone, against somebody from the pond, or with two players
 - **Benchfeud:** pigeons against squirrels at checkers, four in a row, and dots and boxes, with the computer or a friend
 - **Parrotdice:** five dice, three rolls and thirteen boxes to fill, against a parrot, a friend or your own best score
