@@ -1,6 +1,8 @@
 /* Cardigan: a librarian's solitaire. File word cards into drawers by topic. A solver plays every deal first, so each one can be won. */
 {
-const { int, shuffle, range, fitted, many, HUES } = ZOG;
+const { int, shuffle, range, fitted, many } = ZOG;
+/* The topics' colors. No cream here, since that's what word cards look like. DEEP = darker ones for the dots, which lie on cream. */
+const HUES = [...ZOG.HUES.slice(0, 11), '#aeb9c9'], DEEP = ['#b3221a', '#1f5cb8', '#946400', '#1f7a38', '#6f33a5', '#b04c00', '#0b7480', '#c0286e', '#6b4020', '#587509', '#333d63', '#4c5768'];
 /* topics = how many to file, words = how many each has, cols = cards dealt to each pile, near = how many topics are easy to mix up, trick = how many go by something sneakier,
    pick = tapping a card doesn't show where it goes, lift = how many buried topic cards to move up into the deck. The levels are told apart by how often two kinds of player win without ever taking a move back:
    luck = one who picks at random, wits = one who thinks about what they can see. ways = in how many different ways the second kind won, at least: a way is the order in which the topics get a drawer, and there's always more than one topic to begin with.
@@ -252,19 +254,19 @@ ZOG.add({
     /** The drawer a topic is in, or the one it was just in. */
     const where = (s, t) => { const j = s.r.indexOf(t); return j >= 0 ? j : aimed >= SHELF ? aimed - SHELF : Math.max(0, home[t]); };
     const filed = (s, t) => { const B = onBoard(s); return p.cards.map((_, c) => c).filter(c => p.a[c] === t && !isTopic(p, c) && !B.has(c)); };
-    /** A drawer with a topic in it: the topic's color with its name at the top, the last word filed lying on it, and a dot for every word it takes. */
+    /** A drawer with a topic in it: the topic's color with its name at the top, the last word filed lying on it, and a dot for every word it takes: big and dark once it's in, small and hollow until then. */
     const drawer = (s, t, gold) => {
       const L = filed(s, t), w = L.includes(lastIn[t]) ? lastIn[t] : top(L), c = ink(t), gap = Math.min(.3, (DW - .5) / p.size[t]), py = DH - .26, word = w === undefined ? '' : p.cards[w];
       return `${shade(DW, DH)}<rect width="${DW}" height="${DH}" rx="${R}" fill="${gold ? '#ffcf5c' : HUES[t % 12]}" stroke="#2a2016" stroke-width=".035"/><g transform="translate(.15 .03)">${titled(p.names[t], gold ? '#2a331e' : c, DW - .3, HB - .02, .46)}</g>`
         + `<rect x=".1" y="${HB}" width="${DW - .2}" height="${DH - HB - .1}" rx=".12" fill="#fffaf0" stroke="#3b2c20" stroke-width=".03"/>${word ? worded(word, DW / 2, HB + (py - .14 - HB) / 2 + .04, DW - .44, .42, '#2b2018') : `<text x="${DW / 2}" y="${HB + (py - .14 - HB) / 2 + .11}" font-size=".28" font-weight="600" fill="#9a8a70">${p.size[t]} to file</text>`}`
-        + range(p.size[t]).map(k => `<circle cx="${DW / 2 + (k - (p.size[t] - 1) / 2) * gap}" cy="${py}" r="${Math.min(.1, gap * .36)}" fill="${k < s.f[t] ? HUES[t % 12] : '#fffaf0'}" stroke="${t % 12 === 11 ? '#8a7a60' : HUES[t % 12]}" stroke-width=".035"/>`).join('');
+        + range(p.size[t]).map(k => { const on = k < s.f[t], z = Math.min(.12, gap * .41); return `<circle cx="${DW / 2 + (k - (p.size[t] - 1) / 2) * gap}" cy="${py}" r="${on ? z : z * .6}" fill="${on ? DEEP[t % 12] : 'none'}"${on ? '' : ' stroke="#b5a585" stroke-width=".03"'}/>`; }).join('');
     };
     const emptyDrawer = () => `<rect width="${DW}" height="${DH}" rx="${R}" fill="#000" opacity=".2"/><rect x=".08" y=".08" width="${DW - .16}" height="${DH - .16}" rx=".12" fill="none" stroke="#e9ebd4" stroke-opacity=".5" stroke-width=".04" stroke-dasharray=".11 .08"/><g transform="translate(${DW / 2} ${DH / 2 - .2})" fill="none" stroke="#e9ebd4" stroke-opacity=".6" stroke-width=".05"><rect x="-.22" y="-.17" width=".44" height=".34" rx=".05"/><path d="M-.09 0H.09"/></g><text x="${DW / 2}" y="${DH / 2 + .32}" font-size=".27" font-weight="600" fill="#e9ebd4" fill-opacity=".7">Topic card</text>`;
     /** How many moves are left and how many of them can be wasted, or how many topics are done, with a dot for each. */
     function tally(s) {
       const left = p.max - s.m, free = p.max ? spare(p, s) : 0, x = TW / 2, w = TW, T = p.names.length, text = (t, y, z, c) => `<text x="${x}" y="${(TY + y).toFixed(3)}" font-size="${fitted(t, w - .3, z)}" fill="${c}">${t}</text>`, row = Math.min(T, T > 7 ? Math.ceil(T / 2) : T), gap = Math.min(.42, (w - .4) / row), hot = '#ffb199', k = Math.min(1, TH / HIGH), two = T > row;
       const y1 = (two ? .35 : .43) * k * HIGH, y2 = y1 + .42 * k, lines = p.max ? text(`${many(left, 'move')} left`, y1, .58 * k, free < 0 ? hot : '#fbf6e4') + text(free < 0 ? 'not enough to finish' : `${free} to spare`, y2, .36 * k, free < 1 ? hot : '#e9ebd4') : p.par ? text(many(s.m, 'move'), y1, .58 * k, '#fbf6e4') + text(`par is ${p.par}`, y2, .36 * k, '#e9ebd4') : text(`${s.n} of ${T}`, y1, .64 * k, '#fbf6e4') + text('topics filed', y2, .34 * k, '#e9ebd4');
-      return `<rect x="0" y="${TY}" width="${TW}" height="${TH}" rx="${R}" fill="#000" opacity=".16"/>` + lines + p.names.map((_, q) => `<circle cx="${x + (q % row - (row - 1) / 2) * gap}" cy="${(TY + y2 + (.34 + Math.floor(q / row) * .29) * k).toFixed(3)}" r="${Math.min(.12, gap * .36, .13 * k)}" fill="${q < s.n ? '#ffcf5c' : 'none'}" stroke="#ffcf5c" stroke-width=".05"/>`).join('');
+      return `<rect x="0" y="${TY}" width="${TW}" height="${TH}" rx="${R}" fill="#000" opacity=".16"/>` + lines + p.names.map((_, q) => `<circle cx="${x + (q % row - (row - 1) / 2) * gap}" cy="${(TY + y2 + (.34 + Math.floor(q / row) * .29) * k).toFixed(3)}" r="${Math.min(.12, gap * .36, .13 * k) * (q < s.n ? 1 : .7)}" fill="${q < s.n ? '#ffcf5c' : 'none'}" stroke="#ffcf5c" stroke-width="${q < s.n ? 0 : .035}" stroke-opacity=".75"/>`).join('');
     }
     /** A topic is done: its drawer glows gold, and bits of its color fly out. */
     function cheer(t) {
