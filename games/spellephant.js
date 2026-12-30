@@ -150,7 +150,7 @@ ZOG.add({
       const s = S(), ok = mine(), busy = !!put.length; bs.hidden = !!p.goal;
       if (cover) { bm.textContent = 'Mix'; bs.textContent = 'Trade in'; bm.disabled = bs.disabled = true; bp.textContent = 'Show my tiles'; bp.disabled = false; bp.classList.add('on'); return; }
       if (swap) { bm.textContent = 'Back'; bm.disabled = false; bs.textContent = 'Just pass'; bs.disabled = false; bp.textContent = swap.size ? `Trade in ${swap.size}` : 'Trade in'; bp.disabled = !swap.size || swap.size > s.g.length; bp.classList.toggle('on', !bp.disabled); return; }
-      bm.textContent = busy ? 'Take back' : 'Mix'; bm.disabled = !ok || !busy && rack().length < 2; bs.textContent = s.g.length ? 'Trade in' : 'Pass'; bs.disabled = !ok; const v = made && !made.no ? made.v : 0; bp.textContent = !ok && !s.end && p.wit ? `${NAME[p.wit]}'s turn` : v ? `Play for ${v}` : 'Play'; bp.disabled = !ok || !ready(); bp.classList.toggle('on', !bp.disabled);
+      bm.textContent = busy ? 'Take back' : 'Mix'; bm.disabled = !ok || !busy && rack().length < 2; bs.textContent = s.g.length ? 'Trade in' : 'Pass'; bs.disabled = !ok || !!p.goal; const v = made && !made.no ? made.v : 0; bp.textContent = !ok && !s.end && p.wit ? `${NAME[p.wit]}'s turn` : v ? `Play for ${v}` : 'Play'; bp.disabled = !ok || !ready(); bp.classList.toggle('on', !bp.disabled);
     };
     const again = () => { work(); G.hint = null; G.say = ''; G.live(); }, clear = () => { put = []; sel = -1; cur = null; ask = null; over = null; swap = null; made = null; };
     const next = (i, d) => { const e = d ? n : 1, ok = q => d ? q < n * n : Math.floor(q / n) === Math.floor(i / n); for (let q = i + e; ok(q); q += e) if (free(q)) return q; return -1; };

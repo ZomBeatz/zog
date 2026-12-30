@@ -1,4 +1,5 @@
 {
+ "alpacards/master": 24,
  "biggerbite/bexpert": 24,
  "biggerbite/bhard": 24,
  "biggerbite/expert": 40,
@@ -47,6 +48,9 @@
  "pocketopus/s3": 120,
  "purramid/expert": 40,
  "purramid/master": 60,
+ "rookery/m1": 24,
+ "rookery/m2": 40,
+ "rookery/m3": 40,
  "rootwork/expert": 60,
  "screwloose/dark1": 40,
  "screwloose/dark2": 40,
@@ -157,5 +161,8 @@
  "numbskull/medium@": 1,
  "pigpenny/hard@": 1,
  "tumbledye/easy@": 1,
- "sumflower/hard@": 1
+ "sumflower/hard@": 1,
+ "rookery/m1@": 1,
+ "rookery/m2@": 1,
+ "rookery/m3@": 1
 }

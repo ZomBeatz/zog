@@ -1,0 +1,107 @@
+/* Lettuce Guess: guess the word letter by letter. Every wrong letter costs a leaf of your lettuce, because there's a snail. */
+{
+const { shuffle, range, rng, many } = ZOG;
+/* n = shortest and longest word, leaves = how many wrong letters you can have. clue = 'means' (what it means), 'topic' (what kind of thing it is) or none. miss = how many wrong letters it takes somebody who knows every word. say = whole sayings: 'easy' or 'hard'. */
+const LV = {
+  tiny: { n: [3, 4], leaves: 9, clue: 'means', miss: [0, 5], little: true, name: 'Starter', info: 'Short words, and you hear what they mean' }, easy: { n: [4, 7], leaves: 8, clue: 'topic', miss: [0, 3], info: 'You hear what kind of thing it is' }, medium: { n: [5, 8], leaves: 6, clue: 'topic', miss: [1, 4], info: 'You hear what kind of thing it is' },
+  hard: { n: [6, 7], leaves: 6, miss: [1, 3], info: 'No clue about the word' }, expert: { n: [5, 7], leaves: 6, miss: [3, 4], info: 'Trickier words, and no clue' }, master: { n: [4, 6], leaves: 6, miss: [5, 5], info: 'The words that fool nearly everybody' },
+  s1: { say: 'easy', leaves: 6, name: 'Medium', head: 'Whole sayings', info: 'Sayings you probably know' }, s2: { say: 'hard', leaves: 5, name: 'Hard', info: 'Sayings you hear less often' }
+};
+const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], letters = t => [...new Set(t.toLowerCase().replace(/[^a-z]/g, ''))], cut = (q, n) => typeof q !== 'string' ? q || [] : q.includes(' ') ? q.split(' ') : q.match(new RegExp(`.{${n}}`, 'g')) || [];
+/** Every ordinary word of n letters. */
+const book = {}; const pool = n => book[n] = book[n] || [...new Set([...cut(ZOG.words.common[n], n), ...cut(ZOG.words.answers[n], n), ...ZOG.topics.all.filter(w => w.length === n).map(w => w.toLowerCase()), ...ZOG.means.all().map(q => q[0]).filter(w => w.length === n)])];
+/** How many wrong letters it takes somebody who knows all those words and always asks for the likeliest letter. */
+function misses(w) {
+  let L = pool(w.length), bad = 0; const used = new Set(), need = letters(w); for (let g = 0; g < 26; g++) {
+    const c = {}; for (const q of L) for (const k of new Set(q)) if (!used.has(k)) c[k] = (c[k] || 0) + 1; const k = Object.keys(c).sort((a, b) => c[b] - c[a] || (a < b ? -1 : 1))[0]; if (!k) return 99; used.add(k);
+    if (!w.includes(k)) { bad++; L = L.filter(q => !q.includes(k)); continue; } if (need.every(q => used.has(q))) return bad; L = L.filter(q => { for (let i = 0; i < q.length; i++) if ((q[i] === k) !== (w[i] === k)) return false; return true; });
+  } return 99;
+}
+/* p.word is the word or the saying, s.w is the one somebody typed in. */
+const text = (p, s) => p.duo ? s.w : p.word, need = (p, s) => letters(text(p, s)).filter(k => !s.g.includes(k)), wrong = (p, s) => p.duo && !s.set ? 0 : s.g.split('').filter(k => !text(p, s).toLowerCase().includes(k)).length;
+const solved = (p, s) => (!p.duo || s.set) && !need(p, s).length, dead = (p, s) => wrong(p, s) >= p.leaves, ask = (p, k) => k === 0 ? 'Player ' + (p.first ? 2 : 1) : 'Player ' + (p.first ? 1 : 2);
+const meaning = p => p.means || (p.word && !/ /.test(p.word) ? ZOG.means(p.word.toLowerCase()) : '') || '', tell = p => { const m = meaning(p), W = p.say ? `\u201c${p.word}\u201d` : p.word.replace(/^./, c => c.toUpperCase()); return m ? `${W}: ${m.replace(/^./, c => p.say ? c.toLowerCase() : c).replace(/\.$/, '')}` : W; };
+
+/* ---------- Drawing ---------- */
+/** The edge of a crinkly leaf that grows up from 0, 0. */
+const frill = (w, h) => { const P = [], N = 26; for (let i = 0; i <= N; i++) { const t = i / N, a = -Math.PI * .5 + (t - .5) * Math.PI * 1.72, r = 1 + .055 * Math.sin(t * Math.PI * 17), x = Math.cos(a) * w * r, y = -h * .56 + Math.sin(a) * h * .5 * r; P.push([x, y]); } return `M-.05 0Q-.1-.12 ${P[0].map(v => v.toFixed(3)).join(' ')}` + P.slice(1).map((q, i) => { const o = P[i], mx = (o[0] + q[0]) / 2, my = (o[1] + q[1]) / 2, d = i % 2 ? .035 : -.02; return `Q${(mx + mx * d * 2).toFixed(3)} ${(my - d).toFixed(3)} ${q[0].toFixed(3)} ${q[1].toFixed(3)}`; }).join('') + 'Q.1-.12 .05 0z'; };
+const LEAF = frill(.66, 1.9), GREENS = [['#5da63f', '#3f8231', '#a5d873'], ['#79bf4b', '#559a37', '#c0e78e'], ['#a3d765', '#74b445', '#dcf4b0']];
+/* Where the leaves are: [angle, size, which green], the ones in the back first. EAT = in which order they go. */
+const LEAVES = [[-66, .86, 0], [66, .86, 0], [-40, 1, 0], [40, 1, 0], [-14, 1.06, 0], [15, 1.04, 1], [-30, .84, 1], [29, .82, 1], [0, .74, 2]], EAT = [0, 2, 1, 4, 3, 6, 5, 7, 8];
+const leaf = (c, [a, z, g], gone) => { c.save(); c.rotate(a * Math.PI / 180); c.scale(z, z); if (gone) { c.beginPath(); c.rect(-2, -3, 4, 4); for (let i = 0; i < Math.ceil(gone * 7); i++) { const h = -1.85 + i * .27, x = (i % 2 ? .28 : -.3) + (i % 3 - 1) * .1; c.moveTo(x + .5, h); c.arc(x, h, .5, 0, 7, true); } c.clip('evenodd'); } const [m, e, v] = GREENS[g]; c.fillStyle = m; c.strokeStyle = e; c.lineWidth = .045; c.lineJoin = 'round'; const P = ZOG.path(LEAF); c.fill(P); c.stroke(P); c.strokeStyle = v; c.lineCap = 'round'; c.lineWidth = .085; c.beginPath(); c.moveTo(0, -.05); c.quadraticCurveTo(.02, -.8, 0, -1.5); c.stroke(); c.lineWidth = .04; c.beginPath(); for (const [y, w] of [[-.55, .3], [-.85, .36], [-1.15, .32]]) for (const e of [-1, 1]) { c.moveTo(0, y); c.quadraticCurveTo(e * w * .6, y - .1, e * w, y - .28); } c.stroke(); c.restore(); };
+/** The snail, with its foot on 0, 0. reach = how far it stretches, mood = 0 hungry, 1 chewing, 2 full and asleep, 3 off home. */
+function snail(c, reach, mood, t) {
+  const hx = 1.15 + reach * .75, hy = -1.12 - reach * .28 + (mood === 2 ? .55 : 0), skin = '#e7c48f', dark = '#b98d54'; c.lineCap = c.lineJoin = 'round';
+  c.fillStyle = skin; c.strokeStyle = dark; c.lineWidth = .06; c.beginPath(); c.moveTo(-1.75, 0); c.quadraticCurveTo(-1.1, -.42, -.2, -.42); c.lineTo(.75, -.42); c.quadraticCurveTo(1.15, -.35, 1.05, 0); c.closePath(); c.fill(); c.stroke();
+  for (const [col, w] of [[dark, .56], [skin, .45]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(.62, -.28); c.quadraticCurveTo(hx - .05, -.2, hx, hy); c.stroke(); } c.fillStyle = skin; c.beginPath(); c.moveTo(-.3, -.03); c.lineTo(.95, -.03); c.lineTo(.8, -.38); c.lineTo(-.2, -.39); c.fill();
+  for (const q of [-.13, .17]) { c.strokeStyle = dark; c.lineWidth = .1; c.beginPath(); c.moveTo(hx + q * .7, hy - .1); c.lineTo(hx + q * 1.5, hy - .56); c.stroke(); c.strokeStyle = skin; c.lineWidth = .06; c.stroke(); const ex = hx + q * 1.6, ey = hy - .62; if (mood === 2) { c.fillStyle = skin; c.beginPath(); c.arc(ex, ey, .15, 0, 7); c.fill(); c.strokeStyle = '#4a3521'; c.lineWidth = .045; c.beginPath(); c.arc(ex, ey - .02, .09, .3, 2.84); c.stroke(); } else { c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, .155, 0, 7); c.fill(); c.fillStyle = '#2b2320'; c.beginPath(); c.arc(ex + .05, ey + (mood === 3 ? .04 : 0), .08, 0, 7); c.fill(); } }
+  c.strokeStyle = '#6a4726'; c.lineWidth = .05; c.beginPath(); if (mood === 1) { c.fillStyle = '#7a3b2c'; c.ellipse(hx + .14, hy + .06, .09, .05 + .05 * Math.abs(Math.sin(t / 60)), 0, 0, 7); c.fill(); } else if (mood === 3) { c.arc(hx + .13, hy + .14, .09, 3.5, 5.9); c.stroke(); } else { c.arc(hx + .1, hy - .02, .13, .35, 2.1); c.stroke(); }
+  c.fillStyle = '#fff'; c.strokeStyle = '#d8d2c4'; c.lineWidth = .03; c.beginPath(); c.moveTo(hx - .27, hy + .24); c.quadraticCurveTo(hx + .02, hy + .36, hx + .27, hy + .2); c.lineTo(hx + .02, hy + .74); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#d5483a'; for (const [a, b] of [[-.08, .38], [.1, .36], [.01, .54]]) { c.beginPath(); c.arc(hx + a, hy + b, .045, 0, 7); c.fill(); }
+  c.fillStyle = '#c9683a'; c.strokeStyle = '#8c3f1f'; c.lineWidth = .07; c.beginPath(); c.arc(-.32, -.98, mood === 2 ? .92 : .84, 0, 7); c.fill(); c.stroke(); c.strokeStyle = '#f0b27c'; c.lineWidth = .13; c.beginPath(); for (let i = 0; i <= 60; i++) { const a = 1.5 - i * .235, r = .67 * (1 - i / 66); c[i ? 'lineTo' : 'moveTo'](-.32 + Math.cos(a) * r, -.98 + Math.sin(a) * r); } c.stroke();
+  if (mood === 2) for (let i = 0; i < 3; i++) ZOG.caption(c, 'z', hx + .35 + i * .3, hy - .75 - i * .32, .3 + i * .1, '#5b7f45', null);
+}
+const SVGLEAF = (x, y, a, z, g) => `<g transform="translate(${x} ${y}) rotate(${a}) scale(${z})"><path d="${LEAF}" fill="${GREENS[g][0]}" stroke="${GREENS[g][1]}" stroke-width=".05"/><path d="M0-.05Q.02-.8 0-1.500M0-.55Q.2-.65 .3-.83M0-.55Q-.2-.65-.3-.83M0-.95Q.2-1.050 .34-1.230M0-.95Q-.2-1.050-.34-1.230" fill="none" stroke="${GREENS[g][2]}" stroke-width=".07" stroke-linecap="round"/></g>`;
+
+ZOG.add({
+  id: 'lettuceguess', name: 'Lettuce Guess', kind: 'Guess the word', unit: 'word', noUndo: true, room: true,
+  goal: 'Guess the word one letter at a time. But hurry with care: every wrong letter is a leaf for the snail.',
+  theme: { bg: '#e3f1cd', rise: '#cbe0aa', line: '#86ad62', text: '#1f3a1c', dim: '#44633a', hot: '#2d7434', ink: '#ffffff' },
+  art: `<rect width="120" height="90" fill="#bfe3ea"/><circle cx="20" cy="17" r="8" fill="#fff3b8"/><path d="M0 72Q30 66 60 70T120 68V90H0z" fill="#8a5a38"/><path d="M0 72Q30 66 60 70T120 68V73Q90 73 60 75T0 77z" fill="#6f452a"/>${[[-62, .95, 0], [62, .95, 0], [-34, 1.1, 0], [34, 1.1, 0], [0, 1.18, 0], [-22, .9, 1], [22, .9, 1], [0, .8, 2]].map(([a, z, g]) => SVGLEAF(88, 74, a, 26 * z, g)).join('')}<path d="M5 76Q15 67 28 67H48Q55 69 54 76z" fill="#e7c48f"/><path d="M46 72Q55 72 56 54" fill="none" stroke="#e7c48f" stroke-width="9" stroke-linecap="round"/><path d="M54 50L52 40M59 50L62 40" stroke="#e7c48f" stroke-width="2.400" stroke-linecap="round"/><circle cx="51.500" cy="38" r="3.600" fill="#fff"/><circle cx="62.500" cy="38" r="3.600" fill="#fff"/><circle cx="52.700" cy="38" r="1.900" fill="#2b2320"/><circle cx="63.700" cy="38" r="1.900" fill="#2b2320"/><path d="M56 54Q59 56 61 53" fill="none" stroke="#6a4726" stroke-width="1.400" stroke-linecap="round"/><path d="M50 59Q56 63 61 58L56 70z" fill="#fff"/><circle cx="54" cy="62" r="1.100" fill="#d5483a"/><circle cx="57.500" cy="61.500" r="1.100" fill="#d5483a"/><circle cx="56" cy="65" r="1.100" fill="#d5483a"/><circle cx="29" cy="55" r="18" fill="#c9683a" stroke="#8c3f1f" stroke-width="1.500"/><path d="M29 69C13 69 14 43 30 43 43 43 42 62 30 62 21 62 22 50 30 50 35 50 35 56 31 56" fill="none" stroke="#f0b27c" stroke-width="3" stroke-linecap="round"/>`,
+  rules: ['Every blank is a letter. Tap a letter you think is in the word, and it goes in every place where it belongs.', 'Is the letter not in the word? Then the snail eats a <b>leaf</b> of your lettuce. When all the leaves are gone, it\'s over.', 'A, E, I, O and S are good letters to start with, because lots of words have them.', 'Up to Medium you get a clue. There are whole <b>sayings</b> to guess too, and afterward you hear what they mean.', 'With <b>two players</b>, one of you types in something, and the other one guesses. With <b>your own word list</b>, you guess the words you typed in yourself.'],
+  keys: 'Just type the letters.',
+  levels: Object.fromEntries([...Object.entries(LV).map(([k, v]) => [k, { name: v.name || k[0].toUpperCase() + k.slice(1), info: `${v.info}. ${v.leaves} leaves`, little: v.little, head: v.head, ...(v.say ? { unit: 'saying' } : {}) }]),
+    ['duo', { name: 'Two players', head: 'Together', info: 'One of you makes up a word, the other one guesses', noTime: true }], ['daily', ZOG.daily('Word of the day')], ['own', { name: 'Your word list', own: true, info: () => { const L = ZOG.list(); return L ? `${L.n ? L.n + ', ' : ''}${many(L.w.length, 'word')}` : 'Guess this week\'s spelling words'; } }]]),
+  own: lv => lv === 'own' ? ZOG.listKey() : '',
+  make(r, level, breathe, num) {
+    if (level === 'duo') return { duo: true, leaves: 7, first: num % 2 ? 0 : 1 }; const walk = (L, salt) => { const lap = Math.floor((num - 1) / L.length); return shuffle(rng(L.length * 7919 + salt + lap * 31337), L.slice())[(num - 1) % L.length]; };
+    if (level === 'own') { const L = ZOG.list(); if (!L || !L.w.length) return null; const [word, m] = walk(L.w, 0); return { word, leaves: 8, ...(m ? { clue: m, means: m } : {}) }; }
+    const V = LV[level === 'daily' ? ZOG.dayLevel(num) : level]; if (V.say) { const [word, means] = walk(ZOG.sayings[V.say], 11); return { word, means, say: true, leaves: V.leaves }; }
+    for (let i = 0; i < 40; i++) {
+      let word, clue = ''; if (V.clue === 'topic') { const T = ZOG.topics.list.filter(t => !t.trick && !/^(Rhymes|Silent|Hides|Words)/.test(t.name)), t = T[Math.floor(r() * T.length)]; word = t.words[Math.floor(r() * t.words.length)].toLowerCase(); clue = t.name; } else { const A = ZOG.means.all(), q = A[Math.floor(r() * A.length)]; word = q[0]; if (V.clue) clue = q[1]; }
+      if (word.length < V.n[0] || word.length > V.n[1] || !/^[a-z]+$/.test(word) || ZOG.words.rude(word)) continue; const m = misses(word); if (m >= V.miss[0] && m <= V.miss[1]) return { word, leaves: V.leaves, ...(clue ? { clue } : {}) };
+    } return null;
+  },
+  start: () => ({ g: '', w: '', set: 0, clue: 0 }),
+  won: (p, s) => solved(p, s) || !!p.duo && dead(p, s), lost: (p, s) => !p.duo && dead(p, s) && `The snail ate it all. It was ${tell(p)}.`,
+  extra(p, s) { const left = p.leaves - wrong(p, s); if (p.duo) return dead(p, s) ? `${ask(p, 0)} wins! It was ${s.w}.` : `${ask(p, 1)} guessed it, with ${left === 1 ? 'one leaf' : left + ' leaves'} left.`; return `${tell(p)}. ${left === p.leaves ? 'The snail didn\'t get a single leaf.' : `${left === 1 ? 'Only one leaf was' : left + ' leaves were'} left.`}`; },
+  status(p, s, G) {
+    if (G && G.say) return G.say; if (p.duo && !s.set) return `${ask(p, 0)}, type a word or a saying and press Done. ${ask(p, 1)}, no peeking!`; const left = p.leaves - wrong(p, s), more = `${left === 1 ? 'Only one leaf' : left + ' leaves'} left.`, clue = p.clue || s.clue && meaning(p); if (clue) return `Clue: ${clue}. ${more}`; return s.g ? more : p.duo ? `${ask(p, 1)}, it's yours. Which letters are in it?` : p.say ? 'It\'s a saying. Which letters are in it?' : 'Which letters are in it?';
+  },
+  hint(p, s, G) {
+    if (p.duo && !s.set) return { text: 'Anything goes: a word, a name, or a whole saying.', label: '' }; if (!p.duo && !p.say && !p.clue && !s.clue && meaning(p)) return { text: 'Do you want to know what it means?', label: 'Tell me', act: s => { s.clue = 1; } };
+    const T = text(p, s).toLowerCase(), k = need(p, s).sort((a, b) => T.split(b).length - T.split(a).length)[0]; return { k, text: `There's ${/[aefhilmnorsx]/.test(k) ? 'an' : 'a'} ${k.toUpperCase()} in it.`, label: 'Put it in', act: s => { s.g += k; } };
+  },
+  view(G) {
+    const { p, pad } = G, wide = G.tall && G.tall < .9, W = 10, H = wide ? Math.max(6, Math.min(9, G.tall * W)) : ZOG.filled(G, W, 6.2, 11.5, 8.4), still = ZOG.still(), now = () => performance.now(); let raf = 0, last = null, bite = null, off = 0, fresh = null;
+    const typing = () => p.duo && !G.s.set, BIG = 34;
+    pad.innerHTML = ROWS.map((r, i) => `<div class="keys">${i === 2 ? '<button class="key extra" data-k="\u232b" aria-label="Delete">\u232b</button>' : ''}${[...r].map(c => `<button class="key" data-k="${c}">${c.toUpperCase()}</button>`).join('')}${i === 2 ? '<button class="key extra" data-k="\u23ce">Done</button>' : ''}</div>`).join('') + (p.duo ? '<div class="keys extra"><button class="key" data-k=" ">Space</button></div>' : '');
+    /** The words over as few lines as still gives big tiles: [size, lines]. */
+    const lay = room => { const t = text(p, G.s) || ' ', words = t.split(' '), long = Math.max(...words.map(w => w.length)); let best = null; for (let n = long; n <= Math.max(long, t.length); n++) { const L = ['']; for (const w of words) { const q = L[L.length - 1]; if (!q) L[L.length - 1] = w; else if (q.length + 1 + w.length <= n) L[L.length - 1] += ' ' + w; else L.push(w); } const most = Math.max(...L.map(q => q.length)), z = Math.min(1.4, (W - .1) / most, room / L.length / 1.32); if (!best || z > best[0] + .001) best = [z, L]; } return best; };
+    const paint = ZOG.sketch(G, W, H, c => {
+      const s = G.s, t = now(), bad = wrong(p, s), n = p.leaves, over = dead(p, s), win = solved(p, s), h = G.hint; c.clearRect(0, 0, W, H); const [z, L] = lay(Math.min(H - 3.4, H * .56)), textH = L.length * z * 1.32, ground = H - textH - .55, U = Math.min(1.5, (ground - .15) / 2.35);
+      const soil = ZOG.path(`M.15 ${ground - .1}Q2.500 ${ground - .28} 5 ${ground - .14}T9.850 ${ground - .16}Q10 ${ground + .28} 5 ${ground + .3} 0 ${ground + .28} .15 ${ground - .1}z`); c.fillStyle = '#8a5a38'; c.fill(soil);
+      const u = bite ? Math.min(1, (t - bite.t) / 900) : 1, gone = EAT.slice(EAT.length - n); c.save(); c.translate(6.9, ground - .05); c.scale(U, U); LEAVES.forEach((q, i) => { const k = gone.indexOf(i); if (k < 0) return; if (k < bad) { if (bite && k === bad - 1 && u < 1) leaf(c, q, Math.max(.001, (u - .15) / .85)); else { c.save(); c.rotate(q[0] * Math.PI / 180); c.fillStyle = GREENS[q[2]][1]; c.beginPath(); c.moveTo(-.07, 0); c.lineTo(-.1, -.3); c.lineTo(0, -.22); c.lineTo(.1, -.33); c.lineTo(.07, 0); c.fill(); c.restore(); } } else leaf(c, q); }); c.fillStyle = '#e9f6c9'; c.beginPath(); c.ellipse(0, .02, .3, .14, 0, 0, 7); c.fill();
+      if (bite && u < 1) for (let i = 0; i < 6; i++) { const e = (u * 3 + i / 6) % 1; c.globalAlpha = 1 - e; c.fillStyle = '#6eb64a'; c.fillRect(-1.05 + (i % 3) * .16, -1.1 + e * 1.1, .07, .07); } c.globalAlpha = 1; c.restore();
+      const near = Math.min(1, bad / n), lean = bite && u < 1 ? Math.sin(Math.min(1, u * 2.2) * Math.PI / 2) * (u > .85 ? (1 - u) / .15 : 1) : 0, home = win && off ? Math.min(1, (t - off) / 1600) : win ? 1 : 0; c.save(); c.translate(Math.max(1.7, 1.55 * U + near * .55) + (home > 0 ? .42 * U - home * .3 : 0), ground - .06); c.scale(U * .92, U * .92); if (home > 0) c.scale(-1, 1); snail(c, over && !p.duo || over ? 0 : lean, over ? 2 : home ? 3 : lean > .3 ? 1 : 0, t); c.restore();
+      const show = over || win; L.forEach((line, r) => { const y = H - textH + r * z * 1.32 + z * .1, x0 = (W - line.length * z) / 2; [...line].forEach((ch, i) => { if (ch === ' ') return; const x = x0 + i * z, k = ch.toLowerCase(), abc = /[a-z]/.test(k), got = !abc || typing() || s.g.includes(k), hot = fresh && fresh.k === k && t < fresh.t + 500; if (abc) { c.fillStyle = got ? hot ? '#ffe28a' : '#fffef4' : '#cfe3b1'; c.beginPath(); c.roundRect(x + z * .05, y, z * .9, z * 1.12, z * .14); c.fill(); c.fillStyle = got ? '#8fb36a' : '#5d8a48'; c.fillRect(x + z * .14, y + z * .98, z * .72, z * .06); } if (got || show) ZOG.caption(c, ch.toUpperCase(), x + z / 2, y + z * (abc ? .54 : .5), z * .78, got ? '#1f3a1c' : '#c0392b', null); }); });
+      if (typing()) { const line = L[L.length - 1], x = (W + line.trimEnd().length * z) / 2; if (Math.floor(t / 500) % 2 === 0 || still) { c.fillStyle = '#2d7434'; c.fillRect(Math.min(W - .1, x + .04), H - z * 1.2, .06, z); } }
+    });
+    const keys = () => { const s = G.s, t = text(p, s).toLowerCase(), ty = typing(); pad.querySelectorAll('.extra').forEach(b => { b.hidden = !ty; }); pad.querySelectorAll('button').forEach(b => { const k = b.dataset.k; if (k.length === 1 && /[a-z]/.test(k)) { const used = !ty && s.g.includes(k); b.className = 'key' + (used ? t.includes(k) ? ' k2' : ' k0' : '') + (G.hint && G.hint.k === k ? ' on' : ''); b.disabled = !!G.won || used; } else if (k === '\u23ce') b.disabled = letters(s.w).length < 2; }); };
+    G.el.firstChild.style.borderRadius = 0; const run = () => { cancelAnimationFrame(raf); const step = () => { const t = now(); if (bite && t > bite.t + 900) bite = null; if (fresh && t > fresh.t + 500) fresh = null; paint(); if (G.alive() && (bite || fresh || off && t < off + 1700 || typing() && !still)) raf = requestAnimationFrame(step); }; step(); };
+    /** One key, tapped or typed. */
+    const press = k => {
+      const s = G.s; if (G.won) return; G.hint = null; G.say = ''; if (typing()) {
+        if (k === '\u23ce') { if (letters(s.w).length < 2) return; if (s.w.split(' ').some(w => ZOG.words.rude(w.toLowerCase()))) { G.live(); G.say = 'Pick something nicer.'; G.live(); return; } G.commit(s => { s.w = s.w.trim(); s.set = 1; }); return; }
+        if (k === '\u232b') { if (s.w) G.commit(s => { s.w = s.w.slice(0, -1); }); } else if (s.w.length < BIG && (k !== ' ' || s.w && !s.w.endsWith(' '))) G.commit(s => { s.w += k; }); return;
+      } if (!/^[a-z]$/.test(k)) return; if (s.g.includes(k)) { G.say = `You already tried ${k.toUpperCase()}.`; const w = G.say; G.live(); G.say = w; return; } G.commit(s => { s.g += k; });
+    };
+    pad.onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) press(b.dataset.k); };
+    return {
+      w: W, h: H,
+      draw() { const s = G.s, t = now(), n = wrong(p, s); if (last && last.s === s && last.g !== s.g) { const k = s.g[s.g.length - 1]; if (n > last.n) { if (!still) bite = { t }; } else if (!still) fresh = { k, t }; if (solved(p, s) && !still) off = t + 300; } else if (!last || last.s !== s) { bite = fresh = null; off = 0; } last = { s, g: s.g, n }; keys(); run(); },
+      tap() {}, spots: () => [], key(k) { if (/^[a-zA-Z]$/.test(k)) { press(k.toLowerCase()); return true; } if (typing()) { if (k === 'Enter') { press('\u23ce'); return true; } if (k === 'Backspace') { press('\u232b'); return true; } if (k === ' ') { press(' '); return true; } } return false; }
+    };
+  }
+});
+ZOG.get('lettuceguess').parts = { LV, misses, letters, need, wrong, solved, pool, text };
+}
