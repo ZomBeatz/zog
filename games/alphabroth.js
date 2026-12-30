@@ -50,8 +50,8 @@ const seen = (p, s) => new Set([...s.f.flatMap(i => cells(p, p.words[i])), ...s.
 /** Words that crossing words and hints have filled in completely are found too. */
 const settle = (p, s) => { for (let again = true; again;) { again = false; const S = seen(p, s); p.words.forEach((q, i) => { if (!s.f.includes(i) && cells(p, q).every(c => S.has(c))) { s.f.push(i); again = true; } }); } };
 const told = (p, w) => p.m && p.m[w] || ZOG.means(w);
-/** The jar keeps what went in from this bowl, so starting the bowl over can't fill it twice. */
-const drop = (R, of, w) => { const J = R.jar = R.jar || { n: 0 }; if (J.of !== of) { J.of = of; J.w = []; } if (J.w.includes(w)) return 0; J.w.push(w); J.n++; if (J.n < JAR) return 1; J.n = 0; ZOG.pay(1); return 2; };
+/** The jar keeps what went in from each bowl, the last 40 of them, so playing a bowl again can't fill it twice. */
+const drop = (R, of, w) => { const J = R.jar = R.jar || { n: 0 }; if (J.of !== undefined) { J.b = { [J.of]: J.w || [] }; delete J.of; delete J.w; } const B = J.b = J.b || {}; if (!B[of]) { const k = Object.keys(B); if (k.length >= 40) delete B[k[0]]; B[of] = []; } if (B[of].includes(w)) return 0; B[of].push(w); J.n++; if (J.n < JAR) return 1; J.n = 0; ZOG.pay(1); return 2; };
 const SOUP = `<ellipse cx="0" cy=".3" rx="3.2" ry="3" fill="#0b3b39" opacity=".18"/><circle r="3.1" fill="#fffdf6"/><circle r="2.95" fill="none" stroke="#d8432b" stroke-width=".13"/><circle r="2.72" fill="#e9dcc0"/><circle r="2.68" cy=".05" fill="#f0862f"/><circle r="2.68" cy=".05" fill="none" stroke="#c9601a" stroke-width=".1" opacity=".6"/><g fill="#ffb35c" opacity=".75"><ellipse cx="-1.05" cy="-.9" rx=".34" ry=".2"/><ellipse cx="1.15" cy=".5" rx=".28" ry=".17"/><ellipse cx="-.5" cy="1.3" rx=".22" ry=".13"/><ellipse cx=".55" cy="-1.15" rx=".18" ry=".11"/></g><g fill="#5fa83c"><path d="M-1.1 .55q.22-.26.42 0-.2.24-.42 0zM.85-.75q.05-.32.36-.26-.04.32-.36.26zM.45 1.2q.3-.1.38.18-.3.1-.38-.18z"/></g>`;
 
 ZOG.add({
