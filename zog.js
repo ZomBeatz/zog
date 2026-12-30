@@ -1053,6 +1053,7 @@ $('board').onpointerdown = e => {
   if (G && G.view.land) { // games where every moment counts hear about a finger as soon as it lands, and when it lifts
     if (e.button > 0) return; try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ } return G.view.land(...where(e), e.pointerId);
   }
+  if (G && G.won && G.view.after) return e.button > 0 ? undefined : G.view.after(...where(e)); // a finished board that still has something to show
   if (T && T.G === G && G && !G.won && G.view.second) { T.two = true; return G.view.second(); } // a second finger, while the first is steering or waiting to
   if (!G || G.won || T || e.button > 0 && !G.view.hold) return;
   try { $('board').setPointerCapture(e.pointerId); } catch (x) { /* already lifted */ }
