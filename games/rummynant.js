@@ -150,7 +150,7 @@ ZOG.add({
     const strip = i => { const x0 = wide ? 4.1 : 3.72, z = wide ? .78 : .66, gap = Math.min(z * .78, (W - .25 - x0 - z) / 10); return [x0 + i * gap, wide ? .3 : .32, z]; }, stock = [PX[0], PY, TZ], pile = [PX[1], PY, TZ];
     /** Slides a card toward its place, a bit every frame. */
     let moving = false; const slide = (c, to) => { const q = Q.get(c); if (!q || still) { Q.set(c, to.slice(0, 3)); return to; } let far = 0; for (let i = 0; i < 3; i++) { const d = to[i] - q[i]; if (Math.abs(d) > .012) { q[i] += d * .24; far = 1; } else q[i] = to[i]; } if (far) moving = true; return q; };
-    const face = (c, q, x, y, z) => { c.save(); c.translate(x, y); c.scale(z, z); deck.face(c, suit(q), rank(q), 0, 0, G.opt('four')); c.restore(); }, rear = (c, x, y, z) => { c.save(); c.translate(x, y); c.scale(z, z); deck.rear(c, 0, 0, '#a8562f', '#e0a171'); c.restore(); }, frame = (c, x, y, z, col, w = .09) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.roundRect(x - .02, y - .02, z + .04, z * TALL + .04, .15 * z); c.stroke(); };
+    const face = (c, q, x, y, z) => { c.save(); c.translate(x, y); c.scale(z, z); deck.face(c, suit(q), rank(q), 0, 0, G.opt('four'), 0, true); c.restore(); }, rear = (c, x, y, z) => { c.save(); c.translate(x, y); c.scale(z, z); deck.rear(c, 0, 0, '#a8562f', '#e0a171'); c.restore(); }, frame = (c, x, y, z, col, w = .09) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.roundRect(x - .02, y - .02, z + .04, z * TALL + .04, .15 * z); c.stroke(); };
     /** Both hands on the table, sorted into sets, runs and what's left. */
     function table(c, s) {
       const R = s.res, y0 = 2.02, h = (H - y0 - .1) / 2, none = R.who < 0; for (const i of [1, 0]) {

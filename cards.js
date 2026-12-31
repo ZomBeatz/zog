@@ -9,7 +9,7 @@ const PIP = [
 ], BLACK = '#20222b', RED = '#c9202e', FOUR = [BLACK, RED, '#1b7a3d', '#2a5fc4'];
 const pip = (k, u, col, x, y, z) => { k.save(); k.translate(x, y); k.scale(z, z); k.fillStyle = col; k.fill(ZOG.path(PIP[u])); k.restore(); };
 const box = (k, x, y, w, h, r, col, line, t) => { k.beginPath(); k.roundRect(x, y, w, h, r); if (col) { k.fillStyle = col; k.fill(); } if (line) { k.strokeStyle = line; k.lineWidth = t; k.stroke(); } };
-const TALL = 1.45, CARD = [0, 0, 1, TALL], letter = (k, t, x, y, z, col, most) => { k.save(); k.translate(x, y); k.scale(z / 100, z / 100); k.font = '700 100px Roboto,system-ui,sans-serif'; k.fillStyle = col; k.fillText(t, 0, 0, most * 100 / z); k.restore(); };
+const TALL = 1.45, CARD = [0, 0, 1, TALL], BOLD = '700 100px Roboto,system-ui,sans-serif', letter = (k, t, x, y, z, col, most) => { k.save(); k.translate(x, y); k.scale(z / 100, z / 100); k.font = BOLD; k.fillStyle = col; k.fillText(t, 0, 0, most * 100 / z); k.restore(); };
 /** The jack, queen and king: a head and shoulders in a frame. */
 function court(k, r, col) {
   const shape = (d, f) => { k.fillStyle = f; k.fill(ZOG.path(d)); }, gold = '#e9b23c', skin = '#f4cda5', hair = ['#8a4b22', '#d99a3a', '#7d7f88'][r - 10];
@@ -20,9 +20,9 @@ function court(k, r, col) {
   if (r === 10) { shape('M-.19-.17Q-.2-.32.02-.33.2-.33.18-.17z', col); shape('M-.2-.19H.19V-.145H-.2z', gold); shape('M.1-.24Q.2-.42.3-.36.24-.24.12-.2z', gold); } else if (r === 11) { shape('M-.15-.17L-.17-.31-.08-.24 0-.37.08-.24.17-.31.15-.17z', gold); k.fillStyle = col; k.beginPath(); k.arc(0, -.235, .022, 0, 7); k.fill(); } else { shape('M-.17-.15L-.2-.36-.09-.26 0-.4.09-.26.2-.36.17-.15z', gold); shape('M-.17-.2H.17V-.165H-.17z', col); }
   k.restore();
 }
-/** One card, face up: u = its suit, r = its rank from 0 (ace) to 12 (king), four = a color of its own for every suit, tag = a small number in the corner under the letter. */
-const face = (c, u, r, x, y, four, tag) => { const col = four ? FOUR[u] : u & 1 ? RED : BLACK; ZOG.sprite(c, `spf${four ? 4 : ''}${u}-${r}${tag ? '-' + tag : ''}`, CARD, x, y, 1, k => {
-  box(k, .015, .015, .97, TALL - .03, .1, '#fffefa', '#8d9490', .025); letter(k, RANKS[r], .07, .41, .46, col, .5); pip(k, u, col, .765, .26, .36); if (r > 9) court(k, r, col); else pip(k, u, col, .5, .95, .68); if (tag) { k.fillStyle = '#e9e2cf'; k.beginPath(); k.roundRect(.07, .5, .4, .3, .07); k.fill(); letter(k, String(tag), .1, .65, .29, '#4a4436', .34); } }); };
+/** One card, face up: u = its suit, r = its rank from 0 (ace) to 12 (king), four = a color of its own for every suit, tag = a small number in the corner under the letter, fan = the suit close to the letter, for hands where the next card covers the rest. */
+const face = (c, u, r, x, y, four, tag, fan) => { const col = four ? FOUR[u] : u & 1 ? RED : BLACK; ZOG.sprite(c, `spf${four ? 4 : ''}${u}-${r}${tag ? '-' + tag : ''}${fan ? 'f' : ''}`, CARD, x, y, 1, k => {
+  box(k, .015, .015, .97, TALL - .03, .1, '#fffefa', '#8d9490', .025); letter(k, RANKS[r], .07, .41, .46, col, fan ? .37 : .5); k.font = BOLD; pip(k, u, col, ...(fan ? [.24 + Math.min(.37, k.measureText(RANKS[r]).width * .0046), .26, .28] : [.765, .26, .36])); if (r > 9) court(k, r, col); else pip(k, u, col, .5, .95, .68); if (tag) { k.fillStyle = '#e9e2cf'; k.beginPath(); k.roundRect(.07, .5, .4, .3, .07); k.fill(); letter(k, String(tag), .1, .65, .29, '#4a4436', .34); } }); };
 /** The back of a card, in two colors. */
 const rear = (c, x, y, col = '#274f9e', line = '#6f97dd') => ZOG.sprite(c, 'spback' + col, CARD, x, y, 1, k => { box(k, .015, .015, .97, TALL - .03, .1, '#fffefa', '#8d9490', .025); k.save(); k.beginPath(); k.roundRect(.08, .08, .84, TALL - .16, .06); k.fillStyle = col; k.fill(); k.clip(); k.strokeStyle = line; k.lineWidth = .022; k.beginPath(); for (let i = -8; i < 16; i++) { k.moveTo(i * .14, 0); k.lineTo(i * .14 + TALL, TALL); k.moveTo(i * .14, 0); k.lineTo(i * .14 - TALL, TALL); } k.stroke(); k.restore(); });
 /** A frame around a card, or around a pile of them that's h tall. */
