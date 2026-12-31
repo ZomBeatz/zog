@@ -53,9 +53,9 @@ function hint(p, s) {
   const go = s => { act(p, s, q); kept = { id: JSON.stringify([p.w, s.g, s.c]), way: way.slice(1) }; }; if (!q) return { text: `Time to let more ants in. Everyone who's left brings a friend with the same number.`, label: 'Let them in', act: go };
   const [a, b] = q.map(c => s.g[c]); return { nudge: { a: q[0], text: `Look at this ${a}. One of the ants it can see makes ten with it, or has the same number.` }, text: `${a === b ? `These two are both ${a}.` : `${a} and ${b} make ten.`} ${sight(p.w, s.g, q)}`, a: q[0], b: q[1], label: 'Check them out', act: go };
 }
-const T = 'font-family="Roboto,system-ui,sans-serif" font-weight="800"', BUG = '#43180f', LIT = '#ffe09a', DARK = '#6b3020', WALL = '#b85c33';
-const LEGS = 'M.27.45L.12.36M.22.6H.06M.27.76L.13.87M.73.45L.88.36M.78.6H.94M.73.76L.87.87M.44.13Q.4.04.32.05M.56.13Q.6.04.68.05';
-const ant = v => `<path d="${LEGS}" fill="none" stroke="${BUG}" stroke-width=".05" stroke-linecap="round"/><circle cx=".5" cy=".22" r=".125" fill="${BUG}"/><circle cx=".45" cy=".2" r=".032" fill="#fff"/><circle cx=".55" cy=".2" r=".032" fill="#fff"/><ellipse cx=".5" cy=".62" rx=".3" ry=".31" fill="${BUG}"/><text x=".5" y=".785" font-size=".46" text-anchor="middle" fill="#fff" ${T}>${v}</text>`;
+const T = 'font-family="Roboto,system-ui,sans-serif" font-weight="800"', BUG = '#6e2413', LIT = '#ffe09a', DARK = '#6b3020', WALL = '#b85c33';
+const LEGS = 'M.27.56L.15.47.06.5M.24.7L.1.68.04.75M.28.82L.17.87.12.95M.73.56L.85.47.94.5M.76.7L.9.68.96.75M.72.82L.83.87.88.95M.43.16Q.42.05.33.1M.57.16Q.58.05.67.1';
+const ant = v => `<path d="${LEGS}" fill="none" stroke="${BUG}" stroke-width=".042" stroke-linecap="round" stroke-linejoin="round"/><circle cx=".32" cy=".11" r=".038" fill="${BUG}"/><circle cx=".68" cy=".11" r=".038" fill="${BUG}"/><ellipse cx=".5" cy=".26" rx=".185" ry=".155" fill="${BUG}"/><circle cx=".43" cy=".24" r=".055" fill="#fff"/><circle cx=".57" cy=".24" r=".055" fill="#fff"/><circle cx=".44" cy=".245" r=".026" fill="#1c0a05"/><circle cx=".56" cy=".245" r=".026" fill="#1c0a05"/><path d="M.45.34Q.5.375.55.34" fill="none" stroke="#fff" stroke-width=".024" stroke-linecap="round"/><ellipse cx=".5" cy=".69" rx=".28" ry=".27" fill="${BUG}"/><text x=".5" y=".845" font-size=".46" text-anchor="middle" fill="#fff" ${T}>${v}</text>`;
 const room = (fill, edge, w = .035) => `<path d="M.05.94V.3Q.05.05.3.05H.7Q.95.05.95.3V.94z" fill="${fill}" stroke="${edge}" stroke-width="${w}" stroke-linejoin="round"/>`;
 
 ZOG.add({
