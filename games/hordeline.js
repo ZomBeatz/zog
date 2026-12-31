@@ -430,9 +430,12 @@ ZOG.add({
         c.fillStyle = INK; c.beginPath(); if (c.roundRect) c.roundRect(-.44, -.31, .88, .64, .14); else c.rect(-.44, -.31, .88, .64); c.fill();
         if (out > 1 && o === 1) { c.strokeStyle = '#ffcf4a'; c.lineWidth = .06; c.stroke(); } // gold edge: extra lines are draining it
         const max = n >= capOf(p, i); c.font = `800 ${max ? .36 : .54}px ${FONT}`; c.textAlign = 'center'; c.fillStyle = COL[o]; c.fillText(max ? 'MAX' : Math.max(0, Math.floor(n)), 0, max ? .14 : .21);
-        if (o) { const q = Math.max(slots(n), out); for (let e = 0; e < q; e++) { c.beginPath(); c.arc((e - (q - 1) / 2) * .32, .8, .115, 0, 7); c.fillStyle = e < out ? INK : COL[o]; c.fill(); c.strokeStyle = INK; c.lineWidth = .05; c.stroke(); } }
         c.restore();
       }
+      s.o.forEach((o, i) => { // the dots come after all the crypts, so no roof hides them
+        if (!o) return; const [x, y] = p.at[i], n = s.n[i], out = outOf(s, i).length, q = Math.max(slots(n), out), z = (1 + Math.min(n, 60) / 260) * (p.kind[i] === 5 ? 1.12 : 1); if (aim && i !== aim.i && !clear(p, aim.i, i)) c.globalAlpha = .45;
+        for (let e = 0; e < q; e++) { c.beginPath(); c.arc(x + (e - (q - 1) / 2) * .32 * z, y + .8 * z, .115 * z, 0, 7); c.fillStyle = e < out ? INK : COL[o]; c.fill(); c.strokeStyle = INK; c.lineWidth = .05; c.stroke(); } c.globalAlpha = 1;
+      });
       bolts.forEach(q => { // an arrow or a cannonball on its way
         const t = Math.min(1, q.age / .16), X = q.a + (q.x - q.a) * t, Y = q.b + (q.y - q.b) * t; c.globalAlpha = 1; if (q.ball) { c.fillStyle = INK; c.beginPath(); c.arc(X, Y, .17, 0, 7); c.fill(); return; }
         const L = dist(q.x - q.a, q.y - q.b) || 1, ux = (q.x - q.a) / L * .45, uy = (q.y - q.b) / L * .45; c.strokeStyle = INK; c.lineWidth = .13; c.beginPath(); c.moveTo(X - ux, Y - uy); c.lineTo(X, Y); c.stroke(); c.strokeStyle = '#ffe27a'; c.lineWidth = .07; c.stroke();
