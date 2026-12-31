@@ -176,7 +176,7 @@ const turnBy = (R, axis, a) => { const [x, y, z] = axis, c = Math.cos(a), s = Ma
 const at3 = (R, v) => R.map(q => dot3(q, v)), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Rows at right angles again after a lot of turning. */
 const tidy = R => { const n = v => times(v, 1 / Math.sqrt(dot3(v, v))), a = n(R[0]), b = n(plus(R[1], times(a, -dot3(a, R[1])))); return [a, b, cross(a, b)]; };
-const FRONT = () => turnBy(turnBy([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 1, 0], -.74), [1, 0, 0], -.6), STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LIFT = .06, SHINE = 'rgba(255,255,255,.35)';
+const FRONT = () => turnBy(turnBy([[1, 0, 0], [0, 1, 0], [0, 0, 1]], [0, 1, 0], -.74), [1, 0, 0], -.6), STEPS = [[1, 0], [0, 1], [-1, 0], [0, -1]], LIFT = .035, SHINE = 'rgba(255,255,255,.35)';
 /** The part of mouse track q between two points along it (0 is the middle of its first square), cut up by side: { f, pts, end } in squares. Past the last square it goes straight on into the air. tall = how far things stick out, so that the pieces meet at the corners. */
 function strips(n, q, from, to, tall) {
   const Q = shape(n), last = q.t.length - 1, side = c => Q.side[c], mid = c => [Q.X[c] + .5, Q.Y[c] + .5], out = []; let cur = null;
@@ -251,7 +251,7 @@ ZOG.add({
     const off = reach(p, map(p, s), s, i)[1] < 0; return { m: i, label: off ? 'Send it home' : 'Move it up', text: off ? `This ${CALL[p.hue[i]]} mouse can go home now.` : `This ${CALL[p.hue[i]]} mouse can't leave yet, but its tail is in the way. Move it up.`, act: s => { send(p, s, i); } };
   },
   view(G) {
-    const { p } = G, n = p.n, Q = shape(n), { side } = Q, big = Q.big, T = tracks(p), wide = G.tall && G.tall < .82, W = wide ? Math.max(13, Math.min(21, 10.6 / G.tall)) : 10, H = wide ? 10.6 : ZOG.filled(G, 10, 11.6, 14.5, 13), beast = p.bumps > 0, S = wide ? 2.85 : 2.74, CX = wide && beast ? W / 2 - 1.6 : W / 2, TABLE = wide ? 9 : H - 1.9, CY = wide ? 4.75 : TABLE / 2 + .05, TALL = .15, A = 2 * S / Q.size, now = () => at || performance.now(); let at = 0;
+    const { p } = G, n = p.n, Q = shape(n), { side } = Q, big = Q.big, T = tracks(p), wide = G.tall && G.tall < .82, W = wide ? Math.max(13, Math.min(21, 10.6 / G.tall)) : 10, H = wide ? 10.6 : ZOG.filled(G, 10, 11.6, 14.5, 13), beast = p.bumps > 0, S = wide ? 2.85 : 2.74, CX = wide && beast ? W / 2 - 1.6 : W / 2, TABLE = wide ? 9 : H - 1.9, CY = wide ? 4.75 : TABLE / 2 + .05, TALL = .09, A = 2 * S / Q.size, now = () => at || performance.now(); let at = 0;
     if (!G.turn) G.turn = FRONT(); let R = G.turn, raf = 0, waiting = false, glide = null, coast = null, grab = null, prev = G.s.o.slice(), bumps = G.s.b, acts = [], puffs = [], hinted = -1, picked = -1, spy = null, looks = 0, naps = null; const seen = f => at3(R, SIDE[f].w)[2], headSide = i => side[T[i].t[Math.max(0, G.s.o[i]) + T[i].long - 1]], quiet = ZOG.still;
     /* The table never changes and the cat only breathes, so they get canvases of their own. That way the cheese is only drawn again while it's moving. */
     const table = c => {
