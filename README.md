@@ -95,6 +95,31 @@ Endless puzzles and games, made on your device, with three daily trials to win a
 - **Cabbage:** a taxi in a town where everybody is a vegetable, and everybody is late. Pick them up, drive like mad, and stop on the spot, or take the highway and change lanes through the traffic
 - **Fizzbluff:** some of the soda cans are shaken. Open them at a vending machine or drink them yourself. A calm one leaves a pop tab, and tabs buy an umbrella, a towel or a good listen. Soak it first
 
+**Arcade games, with their own twist:**
+
+- **Paddlepus:** two platypuses and one ball. Hit it back with your bill, alone or together on one phone
+- **Puckupine:** a porcupine, a walrus and a slippery puck on the ice
+- **Moovaders:** hungry cows from space are marching down on the farm. Throw hay, and they fly home happy
+- **Swarmadillo:** a swarm of bugs comes diving down on your picnic, one by one
+- **Meteorca:** an orca in space, and a whole lot of ice to crack
+- **Cubunny:** hop on every cube of a pile to light it up, and stay away from the fox
+- **Jaywalk:** hop across the road and the river, and bring a jay home to each nest
+- **Gopherit:** bonk the gophers before they get the carrots, but leave the chicks alone
+- **Barkeep:** four counters full of thirsty dogs. Slide each of them a bowl in time
+- **Newtron:** every newt leaves a glowing trail, and nobody can cross one
+- **Wombomb:** a wombat grows melons that burst. Put them down, and get out of the way
+- **Steady Teddy:** walk a bear to the honey without touching the thorns
+- **Turtillery:** turtles lob fruit at each other over hills that can be dug away. Move, aim, mind the wind, and fire
+
+**Quizzes, and two for the whole family:**
+
+- **Quizzard:** a quiz show. Pick a subject and how many points you dare, against two lizards or with up to four players
+- **Triviper:** questions about twelve subjects, and every right answer is an apple for the viper
+- **Flagmingo:** more than eighty flags, and what road signs and symbols mean
+- **Spinguin:** spin the wheel, call a letter, and work out the hidden saying before the penguins do
+- **Rummarmot:** rummy with tiles. Runs and groups, and everything on the table can be moved around
+- **Cupybara:** an orange under a cup, and the cups go round and round. Keep your eyes on the right one
+
 **Ten games like the ones the ads pretend to be:**
 
 - **Tugpin:** pull the pins in the right order, so the gold gets there and the lava does not
