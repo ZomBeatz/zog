@@ -34,7 +34,7 @@ function pads(G, C, o, begin) {
 
 ZOG.rnd = rnd;
 ZOG.cabinet = o => {
-  const LV = o.levels, W = o.W || 10, D = o.D || 12, H = TOP + D, free = p => !!LV[p.L].endless, full = L => L.lives || 3; for (const k in LV) { if (LV[k].endless) LV[k].best = n => n ? `best: ${o.tell(n)}` : ''; }
+  const LV = o.levels, W = o.W || 10, D = o.D || 12, H = TOP + D, free = p => !!(p && LV[p.L] || {}).endless, full = L => L.lives || 3; for (const k in LV) { if (LV[k].endless) LV[k].best = n => n ? `best: ${o.tell(n)}` : ''; }
   const make = (r, level) => ({ L: level, z: int(r, 1e9) }), start = (p, R = {}) => { const s = { t: 0, score: 0, lives: full(LV[p.L]), wave: 1, done: 0, over: 0, z: p.z, fx: [], ...(free(p) ? { best: R.peak || 0 } : {}) }; o.start(s, LV[p.L], p); return s; };
   /** One tick. After the end the world moves on for a moment, so you see what happened. */
   const tick = (p, s, C) => { const L = LV[p.L]; s.t++; if (s.fx.length) s.fx = s.fx.filter(f => s.t - f.t < 50); if (s.over) { s.over++; if (o.after) o.after(s, L, p); } else if (s.done) { s.done++; if (o.after) o.after(s, L, p); } else o.tick(s, L, C, p); C.hit = {}; C.tap = null; C.dx = C.dy = 0; };
@@ -44,7 +44,7 @@ ZOG.cabinet = o => {
     levels: Object.fromEntries(Object.entries(LV).map(([k, L]) => [k, Object.fromEntries(['name', 'info', 'head', 'unit', 'little', 'best', 'endless'].filter(q => L[q] !== undefined).map(q => [q, L[q]]))])), make, start, // only what the menu should know: a game may use any other word for itself
     won: fine, lost: bad, clock: () => '', // the board shows the score
     status: (p, s, G) => s.over ? o.fell ? o.fell(s, LV[p.L]) : 'Oh no!' : s.done ? 'You did it!' : !s.t ? mouse() ? o.how[1] : o.how[0] : o.say(s, LV[p.L], p),
-    points: (p, s) => s.score, tell: n => o.tell(n), ...(o.miles ? { miles: (p, s) => free(p) && [s.score, o.miles[0], o.miles[1]] } : {}),
+    points: (p, s) => s.score, tell: n => o.tell(n), ...(o.miles ? { miles: (p, s) => (p.endless || free(p)) && [s.score, o.miles[0], o.miles[1]] } : {}),
     rate: o.rate ? (p, s) => free(p) ? 0 : o.rate(s, LV[p.L]) : (p, s) => free(p) || full(LV[p.L]) < 2 ? 0 : [s.lives >= full(LV[p.L]) ? 3 : s.lives * 2 >= full(LV[p.L]) ? 2 : 1, 'Keep every heart for all three stars.'],
     extra: (p, s) => free(p) ? `${o.tell(s.score).replace(/^./, c => c.toUpperCase())}${s.score > (s.best || 0) && s.score ? ', your best so far!' : s.best ? `. Your best is ${o.tell(s.best)}.` : '.'}` : o.cheer(s, LV[p.L]),
     view(G) {
