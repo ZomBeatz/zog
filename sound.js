@@ -164,6 +164,8 @@ const EARS = {
   flagmingo: { up: [[s => s.a.filter(k => k === 0).length, 'splash'], [s => s.a.filter(k => k !== 0).length, 'dull']] },
   quizzard: { up: [[s => s.use.length, 'card'], [s => s.say.filter(q => q[1] === 0 && q[0] === s.who).length, 'chime'], [s => s.say.filter(q => q[1] !== 0 && q[1] < 4 && q[0] === s.who).length, 'dull']] },
   spinguin: { up: [[s => s.n, 'clack'], [s => s.why && s.why[1] === 'hit' ? s.g.length : 0, 'chime'], [s => s.why && s.why[1] === 'miss' ? s.g.length : 0, 'dull'], [s => s.why && s.why[1] === 'splash' ? s.n : 0, 'splash'], [s => s.why && s.why[1] === 'slip' ? s.n : 0, 'boing'], [s => s.typed.length, 'key'], [s => (s.by || []).length, 'best']] },
+  turtillery: { up: [[s => s.n, 'swish'], [s => s.fly ? 0 : s.d.length, 'splat'], [s => s.k || 0, 'coin']] },
+  rummarmot: { up: [[s => s.t.flat().length, 'step'], [s => s.k, 'place'], [s => s.n, 'chime']] },
   bobblebrawl: { fx: { yum: 'gulp', hit: ['bop', .8], down: 'poof', dash: ['swish', .6], ring: 'chime' }, up: [[s => s.A[0].out ? 1 : 0, 'ow']] },
   cabbage: { fx: { bump: 'crash', coin: e => e.n ? 'coin' : 'swish', time: 0, hot: 'whoosh', fix: 'chime', say: e => e.bad ? 'dull' : 'ding' } },
   crumbguard: { fx: e => e.boom ? 'boom' : e.gone ? 'poof' : e.bad ? 'ow' : e.t === 'Crunch!' ? 'crunch' : 'pip', up: [[s => s.shots.length, ['shot', .4]], [s => count(s.g, o => o), 'place']] },
