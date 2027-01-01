@@ -167,10 +167,10 @@ function follow(act) { const q = tips(); if (q[1]) tipped([q[0], q[1], 0, q[3]])
 
 /* ---------- Daily trials: three games a day, the same ones on every device, chosen by the date alone ---------- */
 const DAILY = ['emberlot', 'tallymark', 'tumbledye', 'marshwalk', 'foglight', 'rootwork', 'molehush', 'vaultword', 'skyspell', 'stitchery', 'tombstack', 'slimeslide', 'gravegulp', 'hordeline', 'hauntback',
-  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo', 'pigpenny', 'crabacus', 'guesstimoose', 'addergator', 'pearweight', 'timestable', 'biggerbite', 'sumflower', 'kittenbox', 'tenants', 'foldilocks', 'shatterpillar', 'swapossum', 'tiltapia', 'reelephant', 'raccoonival', 'baarricade', 'catchameleon', 'trapdormouse', 'jackpotamus', 'crosswarthog', 'shedgehog', 'purramid', 'parrotdice', 'crackatoo', 'rookery', 'spellephant', 'alpacards', 'pairanha', 'lettuceguess', 'ladderbug', 'cryptoad', 'hideandsink', 'hartbreak', 'dominoceros', 'rummynant', 'cribbit', 'jumblebee', 'bicepanda']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
+  'numbskull', 'alphabroth', 'suitcase', 'wordkin', 'cardigan', 'wafflock', 'toadstool', 'shellmates', 'batwatch', 'belltoll', 'brewswitch', 'crumbguard', 'bobblebrawl', 'fizzbluff', 'tugpin', 'knightsum', 'quackrush', 'dampduke', 'fixflop', 'finmunch', 'honkout', 'digsplash', 'snowvolley', 'dinomerge', 'bumpiter', 'bubblyak', 'benchfeud', 'screwloose', 'quillpop', 'tailspin', 'llamaslam', 'pocketopus', 'breadroll', 'armadodge', 'flapjackal', 'routerunner', 'javalanche', 'snipmunk', 'souperball', 'hippocopter', 'flingdom', 'slothquake', 'cabbage', 'spider', 'congaroo', 'pigpenny', 'crabacus', 'guesstimoose', 'addergator', 'pearweight', 'timestable', 'biggerbite', 'sumflower', 'kittenbox', 'tenants', 'foldilocks', 'shatterpillar', 'swapossum', 'tiltapia', 'reelephant', 'raccoonival', 'baarricade', 'catchameleon', 'trapdormouse', 'jackpotamus', 'crosswarthog', 'shedgehog', 'purramid', 'parrotdice', 'crackatoo', 'rookery', 'spellephant', 'alpacards', 'pairanha', 'lettuceguess', 'ladderbug', 'cryptoad', 'hideandsink', 'hartbreak', 'dominoceros', 'rummynant', 'cribbit', 'jumblebee', 'bicepanda', 'paddlepus', 'puckupine', 'moovaders', 'meteorca', 'jaywalk', 'swarmadillo', 'cubunny']; // Only add to the end. Every game but Noggin Fair, where there's nothing to win.
 const STEPS = ['easy', 'medium', 'hard'], ALIKE = [['numbskull', 'tallymark', 'pigpenny', 'biggerbite', 'sumflower'], ['kittenbox', 'tenants'], ['tombstack', 'suitcase', 'cardigan', 'spider', 'purramid', 'alpacards'], ['crosswarthog', 'spellephant', 'alphabroth', 'jumblebee'], ['vaultword', 'lettuceguess', 'ladderbug', 'cryptoad'], ['shedgehog', 'hartbreak', 'rummynant', 'cribbit']]; // too alike for one day
 /* Each era deals its own set of games, so new games can join from a set day without changing the days before it. That day is a week or two after the release, so most people have the new version by then. While an era hasn't started yet, more games can still go into it. n = how many of DAILY are in, from = its first day (count from 1970), mix = never three action games in a day, or two that are alike. */
-const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }, { n: 59, from: 20822, mix: true }, { n: 99, from: 20829, mix: true }];
+const DEALT = {}, ERAS = [{ n: 14, from: 20804 }, { n: 58, from: 20815, mix: true }, { n: 59, from: 20822, mix: true }, { n: 106, from: 20829, mix: true }];
 /** One round of dealing, from three shuffled decks: random, but every game turns up three times, never twice in a day or two days running. */
 function deal(e, f) {
   const E = ERAS[e], key = e + '.' + f; if (DEALT[key]) return DEALT[key];
@@ -390,12 +390,13 @@ const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"
 /* What's new, last one first: a game that was added, as [id], or something big in a game that was already there, as [id, version, what].
    A game is new until you've played it, and an update shows only in a game you knew already, until you play it again. Neither stays forever: DAYS says how long at most, counted from the day this device got it. db.news = that day for each of them, or 0 once it's over.
    Take the last ones out when the list gets longer than about ten. */
-const NEWS = [['bobblebrawl', '9.5', 'Now on a spinning record'], ['bicepanda', '9.5', 'A seat at the table'], ['jumblebee'], ['bicepanda'], ['cribbit'], ['rummynant'], ['dominoceros'], ['hartbreak'], ['hideandsink'], ['cryptoad'], ['ladderbug'], ['rookery'], ['spellephant'], ['alpacards'], ['pairanha'], ['lettuceguess'], ['molehush', '8.6', 'Starts on flagging, and turns red to dig']], DAYS = [21, 14];
+const NEWS = [['cubunny'], ['swarmadillo'], ['jaywalk'], ['meteorca'], ['moovaders'], ['puckupine'], ['paddlepus'], ['raccoonival', '9.6', 'Each party game on its own'], ['bobblebrawl', '9.5', 'Now on a spinning record'], ['bicepanda', '9.5', 'A seat at the table'], ['jumblebee'], ['cribbit'], ['rummynant']], DAYS = [21, 14];
 const KINDS = { // Math first, so the learning games are easy to find. Math puzzles are only there, and the sudokus on both shelves
   Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny crabacus guesstimoose addergator pearweight timestable biggerbite sumflower kittenbox tenants foldilocks',
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery wafflock toadstool shellmates bubblyak screwloose honkout tugpin dampduke fixflop tailspin breadroll snipmunk souperball swapossum',
   Words: 'jumblebee crosswarthog spellephant lettuceguess cryptoad ladderbug vaultword alphabroth skyspell wordkin cardigan', Cards: 'spider tombstack suitcase hartbreak purramid alpacards rummynant cribbit shedgehog cardigan', Brain: 'rookery hideandsink dominoceros crackatoo pairanha parrotdice benchfeud hauntback batwatch belltoll brewswitch nogginfair jackpotamus',
-  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo shatterpillar tiltapia reelephant raccoonival baarricade catchameleon trapdormouse digsplash bicepanda', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge'
+  Action: 'gravegulp hordeline crumbguard bobblebrawl fizzbluff finmunch quackrush snowvolley dinomerge bumpiter quillpop llamaslam pocketopus armadodge flapjackal routerunner javalanche hippocopter flingdom slothquake cabbage congaroo shatterpillar tiltapia reelephant raccoonival baarricade catchameleon trapdormouse digsplash bicepanda paddlepus puckupine moovaders meteorca jaywalk swarmadillo cubunny', 'Fake ads': 'screwloose wafflock toadstool tugpin knightsum quackrush dampduke fixflop finmunch honkout digsplash snowvolley dinomerge',
+  Party: 'raccoonival bobblebrawl bicepanda'
 };
 /* School mode: only the games that teach something, no daily trials (they deal action games too), no feedback form, and the sounds off to start.
    A teacher turns it on for a class with a link that ends in ?school. The same link with ?school=off, or Leave school mode on the home screen, turns it off. */
@@ -468,7 +469,13 @@ function tiles() {
   const box = $('tiles'), rows = !query && kind === 'All', fresh = news(); box.innerHTML = ''; box.classList.toggle('rows', rows); if (rows) { $('none').hidden = true; return shelves(box, fresh); }
   const some = KINDS[kind] && KINDS[kind].split(' '), L = (query ? find(query) : kind === 'New' ? newToYou(fresh) : kind === 'Favorites' ? starred().map(id => ZOG.get(id)) : some ? ZOG.games.filter(g => some.includes(g.id)) : ZOG.games).filter(allowed), top = query || kind === 'New' ? [] : liked().map(id => ZOG.get(id)).filter(g => L.includes(g));
   $('none').hidden = !!L.length; $('none').textContent = L.length ? '' : db.school && !(db.play > 0) ? `No game here goes by "${query}". School mode shows only the games that teach something.` : `No game here goes by "${query}". Try a kind of game, like cards or words.`;
-  for (const g of [...top, ...L.filter(g => !top.includes(g))]) box.append(tile(g, fresh));
+  for (const g of [...top, ...L.filter(g => !top.includes(g))]) box.append(tile(g, fresh)); const Q = plain(query), one = query ? singles().filter(([g, lv]) => plain(g.levels[lv].name).some(w => Q.some(q => q.length > 2 && w.startsWith(q)))) : kind === 'Party' ? singles() : []; box.append(...one.map(single)); if (one.length) $('none').hidden = true;
+}
+/* The party games one by one: each has a place of its own here, and opens on its own matches. */
+const singles = () => { const g = ZOG.get('raccoonival'); return allowed(g) ? Object.keys(g.levels).filter(lv => g.levels[lv].art).map(lv => [g, lv]) : []; };
+function single([g, lv]) {
+  const b = document.createElement('button'), L = g.levels[lv], n = numOf(g, lv); b.className = 'tile'; b.style.background = g.theme.rise; b.style.color = g.theme.text;
+  b.innerHTML = `${art(L)}<span>${L.name}<small>${n > L.last ? 'All matches won' : n > 1 || live(g, lv) ? `Match ${n}` : 'Party game'}</small></span>`; b.onclick = () => go({ id: g.id, lv, map: 1 }); return b;
 }
 const slid = {}, ROW = 10; // how far each row has been swiped, and the most games in one
 /** A row for each kind: favorites and the last games you played first, then the new ones. A game that's in view in one row waits further back in the next. */
@@ -487,7 +494,7 @@ function shelves(box, fresh) {
   for (const k of ['New', ...kindsShown()]) {
     if (k === 'Fake ads') continue; // all of these are in another row too
     const all = k === 'New' ? newToYou(fresh) : games(KINDS[k].split(' ')), more = all.filter(g => !once.has(g.id)), mine = more.length > 2 ? more : all, L = k === 'New' ? all.filter(g => !seen.has(g.id)) : [...mine.filter(g => !seen.has(g.id)), ...mine.filter(g => seen.has(g.id))]; L.slice(0, 3).forEach(g => seen.add(g.id));
-    if (k !== 'New') L.slice(0, ROW).forEach(g => once.add(g.id)); row(k === 'New' ? 'New to you' : k, L.slice(0, ROW).map(g => tile(g, fresh)), k, all.length);
+    if (k !== 'New') L.slice(0, ROW).forEach(g => once.add(g.id)); const one = k === 'Party' ? singles() : [], party = [...one.filter(([g, lv]) => numOf(g, lv) > 1), ...one.filter(([g, lv]) => numOf(g, lv) < 2)]; row(k === 'New' ? 'New to you' : k, [...L.slice(0, ROW).map(g => tile(g, fresh)), ...party.slice(0, ROW - L.length).map(single)], k, all.length + one.length);
   }
   const every = document.createElement('button'); every.id = 'every'; every.textContent = `All ${ZOG.games.filter(allowed).length} games in one list`; every.onclick = () => openKind('Every'); box.append(every);
 }
@@ -513,6 +520,13 @@ const DIE = '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" r
 const GLASS = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>';
 /* What else people might call these games. Their names, kinds and level names are looked through too. */
 const ALSO = {
+  cubunny: 'qbert cubes pyramid hop jump rabbit fox isometric arcade classic color',
+  swarmadillo: 'galaga galaxian space shooter bugs bees wasps swarm dive shoot armadillo arcade classic',
+  jaywalk: 'frogger road river cross traffic cars logs bird blue jay hop arcade classic',
+  meteorca: 'asteroids rocks space shoot orca whale ice drift arcade classic squid',
+  moovaders: 'space invaders aliens shoot cows ufo farm hay arcade classic march',
+  puckupine: 'air hockey puck ice table goal porcupine walrus arcade slider',
+  paddlepus: 'pong tennis table ping ball paddle bat platypus classic arcade slider duck',
   jumblebee: 'word search hunt letters honeycomb hexagon bee honey spelling vocabulary timer two players', bicepanda: 'arm wrestling wrestle strong muscles tap fast speed timing buttons panda two players', cribbit: 'cribbage cards fifteen 15 31 pegs board adding sums pairs runs math frog', rummynant: 'gin rummy cards knock sets runs melds cow two players',
   rookery: 'chess checkmate mate puzzle board king queen birds raven crow computer two players', spellephant: 'letter tiles word board spelling elephant computer two players', dominoceros: 'dominoes tiles bones muggins fives pips rhino draw block', hartbreak: 'hearts cards queen of spades trick deer shoot the moon', hideandsink: 'battle ships boats fleet navy sea sink rubber duck foam bubbles bath numbers logic', cryptoad: 'secret code message cipher cryptogram letters sayings facts frog toad spy write your own', ladderbug: 'word ladder letters change one letter ladybug spelling vocabulary', lettuceguess: 'hangman letters words sayings proverbs snail spelling two players', pairanha: 'memory match pairs concentration fish pond lily pads piranha computer two players', alpacards: 'cards solitaire patience mountains peaks one up one down alpaca llama',
   crosswarthog: 'crossword puzzle clues letters across down warthog', shedgehog: 'cards colors numbers wild skip reverse hedgehog computer players', purramid: 'cards solitaire patience thirteen 13 cat egypt', parrotdice: 'dice roll yacht straight full house parrot luck computer', crackatoo: 'code colors logic secret pegs cockatoo safe',
@@ -882,7 +896,7 @@ function map(g, lv, tab) {
   $('tabs').innerHTML = ''; const box = $('stages'), spend = () => { save(); $('wallet').innerHTML = wallet(); };
   if (pages.length) for (const t of ['Stages', ...pages]) { const b = document.createElement('button'); b.textContent = t; b.className = t === tab ? 'on' : ''; b.onclick = () => { history.replaceState({ id: g.id, lv, map: 1, tab: t }, ''); map(g, lv, t); }; $('tabs').append(b); }
   if (pages.includes(tab)) return g.shops[tab](box, R, spend, golden());
-  box.innerHTML = '';
+  box.innerHTML = ''; if (L.how) { const t = document.createElement('p'); t.innerHTML = L.how; box.append(t); }
   const Q = L.per || 10, boss = n => !L.last && n % 10 === 0; for (let c = Math.floor((Math.min(at, L.last || at) - 1) / Q); c >= 0; c--) { // Q stages to a place
     const h = document.createElement('h2'), row = document.createElement('div'); let sum = 0; row.className = 'land'; if (Q === 8) row.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
     for (let n = c * Q + 1; n <= c * Q + Q; n++) {
