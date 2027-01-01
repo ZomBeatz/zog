@@ -12,12 +12,13 @@ const DIRS = { ArrowLeft: ['left', -1, 0], ArrowRight: ['right', 1, 0], ArrowUp:
 const ARROW = { left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', ul: 'M8 17V8h9M8 8l9 9', ur: 'M16 17V8H7M16 8l-9 9', dl: 'M8 7v9h9M8 16l9-9', dr: 'M16 7v9H7M16 16L7 7' }, pic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ARROW[n]}"/></svg>`, SAID = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', ul: 'Up and left', ur: 'Up and right', dl: 'Down and left', dr: 'Down and right' };
 const controls = () => ({ x: 0, y: 0, dx: 0, dy: 0, hit: {}, on: {}, tap: null, held: {} });
 
-/** The controls under the board. o = { stick, arrows, cross, corners, track, buttons: [[what it says, its name, its key]] }. */
+/** The controls under the board. o = { stick, arrows, cross, ud (up and down), corners, track, buttons: [[what it says, its name, its key]], quiet: no buttons on the screen }. */
 function pads(G, C, o, begin) {
+  if (o.quiet) return; // only for the keyboard
   const press = n => { begin(); C.hit[n] = 1; C.on[n] = 1; }, free = n => { delete C.on[n]; };
   const box = document.createElement('div'); box.className = 'pads' + (o.track ? ' tracks' : ''); let html = '';
   if (o.stick) html += '<div class="bobzone"><i><b></b></i></div>'; if (o.arrows) html += `<div class="lr">${['left', 'right'].map(n => `<span class="key" data-n="${n}">${pic(n)}</span>`).join('')}</div>`;
-  if (o.cross) html += `<div class="cross">${['left', 'up', 'down', 'right'].map(n => `<button class="key" data-b="${n}" aria-label="${SAID[n]}">${pic(n)}</button>`).join('')}</div>`; if (o.corners) html += `<div class="corners">${['ul', 'ur', 'dl', 'dr'].map(n => `<button class="key" data-b="${n}" aria-label="${SAID[n]}">${pic(n)}</button>`).join('')}</div>`;
+  if (o.cross) html += `<div class="cross">${['left', 'up', 'down', 'right'].map(n => `<button class="key" data-b="${n}" aria-label="${SAID[n]}">${pic(n)}</button>`).join('')}</div>`; if (o.ud) html += `<div class="ud">${['up', 'down'].map(n => `<button class="key" data-b="${n}" aria-label="${SAID[n]}">${pic(n)}</button>`).join('')}</div>`; if (o.corners) html += `<div class="corners">${['ul', 'ur', 'dl', 'dr'].map(n => `<button class="key" data-b="${n}" aria-label="${SAID[n]}">${pic(n)}</button>`).join('')}</div>`;
   if (o.track) html += `<div class="track">${o.track === true ? 'Slide here' : o.track}</div>`; if (o.buttons && !(mouse() && o.keysOnly)) html += `<div class="bigs">${o.buttons.map(([t, n]) => `<button class="key bump on" data-b="${n}">${t}</button>`).join('')}</div>`;
   if (mouse()) { if (!o.buttons) return; } box.innerHTML = mouse() ? `<div class="bigs">${o.buttons.map(([t, n]) => `<button class="key" data-b="${n}">${t}</button>`).join('')}</div>` : html; G.pad.append(box);
   box.querySelectorAll('[data-b]').forEach(b => { const n = b.dataset.b; b.onpointerdown = e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { /* gone already */ } press(n); }; b.onpointerup = b.onpointercancel = () => free(n); b.onclick = e => { if (!e.detail) { press(n); free(n); } }; b.oncontextmenu = e => e.preventDefault(); });
@@ -40,7 +41,8 @@ ZOG.cabinet = o => {
   const fine = (p, s) => free(p) ? s.over > LAST : s.done > LAST, bad = (p, s) => !free(p) && s.over > LAST ? o.lose ? o.lose(s, LV[p.L]) : 'That was your last heart.' : '';
   ZOG.add({
     arcade: true, noTime: true, unit: 'game', keys: 'Arrow keys or WASD move.', ...Object.fromEntries(['id', 'name', 'kind', 'goal', 'theme', 'art', 'rules', 'main', 'unit', 'keys', 'trial', 'rev', 'aside', 'sets', 'room'].filter(k => o[k] !== undefined).map(k => [k, o[k]])),
-    levels: LV, make, start, won: fine, lost: bad, clock: () => '', // the board shows the score
+    levels: Object.fromEntries(Object.entries(LV).map(([k, L]) => [k, Object.fromEntries(['name', 'info', 'head', 'unit', 'little', 'best', 'endless'].filter(q => L[q] !== undefined).map(q => [q, L[q]]))])), make, start, // only what the menu should know: a game may use any other word for itself
+    won: fine, lost: bad, clock: () => '', // the board shows the score
     status: (p, s, G) => s.over ? o.fell ? o.fell(s, LV[p.L]) : 'Oh no!' : s.done ? 'You did it!' : !s.t ? mouse() ? o.how[1] : o.how[0] : o.say(s, LV[p.L], p),
     points: (p, s) => s.score, tell: n => o.tell(n), ...(o.miles ? { miles: (p, s) => free(p) && [s.score, o.miles[0], o.miles[1]] } : {}),
     rate: o.rate ? (p, s) => free(p) ? 0 : o.rate(s, LV[p.L]) : (p, s) => free(p) || full(LV[p.L]) < 2 ? 0 : [s.lives >= full(LV[p.L]) ? 3 : s.lives * 2 >= full(LV[p.L]) ? 2 : 1, 'Keep every heart for all three stars.'],

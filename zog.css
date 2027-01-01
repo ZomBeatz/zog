@@ -248,3 +248,5 @@ button:disabled{opacity:.4}
 .track{height:112px;border-radius:22px;border:2px dashed var(--line);background:var(--rise);display:grid;place-items:center;color:var(--dim);font-weight:600;font-size:15px;touch-action:none}
 @media (max-height:700px) and (orientation:portrait){.lr .key{height:74px}.bigs .bump{width:88px;height:88px}.track{height:84px}.cross{grid-template-rows:repeat(2,46px)}.corners{grid-template-rows:repeat(2,48px)}.pads .bobzone{height:104px}.pads .bobzone i{width:92px;height:92px}}
 #stages>p{margin:0 0 14px;color:var(--dim)}
+.ud{display:flex;flex-direction:column;gap:8px}.ud .key{width:104px;height:60px;min-height:0;border-radius:18px;touch-action:none;display:grid;place-items:center;padding:0}.ud .key:active{background:var(--hot);color:var(--ink)}
+@media (max-height:700px) and (orientation:portrait){.ud .key{height:48px}}
