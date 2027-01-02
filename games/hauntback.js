@@ -1,7 +1,7 @@
 /* Pollyback (saved as hauntback, its first name): a dual n-back. A parrot pops up in one of nine windows and squawks a letter. Catch every call that's the same as the one N calls ago. */
 {
 const { rng, int, pick, shuffle, range } = ZOG;
-const LETTERS = 'CHKLQRST', NOISES = ['Owl', 'Bell', 'Siren', 'Knock', 'Cat', 'Crow', 'Keys', 'Organ'];
+const LETTERS = 'CHKLQRST', SPOKEN = ['see', 'aitch', 'kay', 'el', 'cue', 'are', 'ess', 'tee'], NOISES = ['Owl', 'Bell', 'Siren', 'Knock', 'Cat', 'Crow', 'Keys', 'Organ'];
 /* n = how many calls back, beats = calls that count, hits = matches in each stream, gap = seconds between calls, lure = how often a call is a near miss, candles = mistakes you can make, plus one.
    There are always more matches than candles in each stream, so nobody gets through by ignoring the windows or the letters. */
 const LV = {
@@ -112,8 +112,8 @@ const Sound = {
   },
   say(k, talk) {
     if (ZOG.quiet()) return;
-    if (talk && this.app() === 1) return window.ZogApp.say(LETTERS[k]); const v = talk && this.voice();
-    if (v) { const u = new SpeechSynthesisUtterance(LETTERS[k]); u.voice = v; u.lang = v.lang; u.rate = .95; this.last = u; if (speechSynthesis.speaking) speechSynthesis.cancel(); return speechSynthesis.speak(u); } // kept in `last`, or some browsers drop it half-said
+    if (talk && this.app() === 1) return window.ZogApp.say(SPOKEN[k]); const v = talk && this.voice();
+    if (v) { const u = new SpeechSynthesisUtterance(SPOKEN[k]); u.voice = v; u.lang = v.lang; u.rate = .95; this.last = u; if (speechSynthesis.speaking) speechSynthesis.cancel(); return speechSynthesis.speak(u); } // the letter's name, because some voices read a lone capital as "capital C"; kept in `last`, or some browsers drop it half-said
     if (!this.ctx) return; if (!this.bank[k]) { const a = spooky(k); this.bank[k] = this.ctx.createBuffer(1, a.length, RATE); this.bank[k].getChannelData(0).set(a); }
     const n = this.ctx.createBufferSource(); n.buffer = this.bank[k]; n.connect(this.ctx.destination); n.start();
   },
