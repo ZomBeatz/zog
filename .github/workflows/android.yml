@@ -29,8 +29,8 @@ jobs:
         env:
           KEY: ${{ secrets.ZOG_KEYSTORE }}
           ZOG_KEYSTORE_PASSWORD: ${{ secrets.ZOG_KEYSTORE_PASSWORD }}
-          # The public fingerprint of the key that signs ZOG. Phones refuse updates signed with any other. (Only 7.9 had a different one.)
-          SIGNER: 44719c96cd740f06afbe89c2de83cf4ce938825a3ec5a6fae99893b5bb13e77d
+          # The public fingerprint of the key that signs ZOG, made Jan 2 2027. Phones refuse updates signed with any other, so an app signed with an older key has to be reinstalled once.
+          SIGNER: 28752ce7b2e7061c1c80ac25f0fe474832fb0707556355c4bae078a5e399d35a
         run: |
           if [ "$KEY" ]; then
             # Windows adds a line before and after, and copying can add spaces or line breaks
