@@ -3,6 +3,7 @@ package com.zombeatz.zog;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.os.Build;
@@ -112,6 +113,10 @@ public class MainActivity extends Activity {
     /** Print the puzzle that's on the page, with Android's own print screen. */
     @JavascriptInterface public void print() {
       runOnUiThread(() -> { PrintManager p = (PrintManager) getSystemService(PRINT_SERVICE); if (p != null) p.print("ZOG", web.createPrintDocumentAdapter("ZOG"), null); });
+    }
+    /** Keep the screen the way it's turned now, or let it turn with the phone again. */
+    @JavascriptInterface public void turn(boolean hold) {
+      runOnUiThread(() -> setRequestedOrientation(hold ? ActivityInfo.SCREEN_ORIENTATION_LOCKED : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
     }
     @JavascriptInterface public void wake() { runOnUiThread(MainActivity.this::findVoice); }
     @JavascriptInterface public int voice() { return speaks; }

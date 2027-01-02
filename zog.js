@@ -295,9 +295,10 @@ async function copied(text) {
 /** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', miss(day) = whether it was played and missed, tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
 function monthly(box, M, back = 0) {
   const now = new Date(M.day * 864e5), first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1) / 864e5, next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back + 1, 1) / 864e5; let won = 0;
-  const cells = ZOG.range(next - first).map(k => { const d = first + k, m = M.mark(d), no = !m && !!M.miss && M.miss(d); if (m) won++; const tag = M.play && !m && !no && d <= M.day && d >= M.start ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : no ? ' miss' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${k + 1}${m}</${tag}>`; }).join('');
+  const cell = (d, other) => { const m = M.mark(d), no = !m && !!M.miss && M.miss(d); if (m && !other) won++; const tag = M.play && !m && !no && d <= M.day && d >= M.start ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : no ? ' miss' : ''}${other ? ' other' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${new Date(d * 864e5).getUTCDate()}${m}</${tag}>`; };
+  const lead = new Date(first * 864e5).getUTCDay(), cells = ZOG.range(lead).map(k => cell(first - lead + k, true)).join('') + ZOG.range(next - first).map(k => cell(first + k)).join(''); // the first week starts with the end of the month before, so a new month doesn't look empty
   box.innerHTML = `<div class="bar"><button class="text" aria-label="Month before" ${M.start < first ? '' : 'disabled'}>Earlier</button><h2>${DATE(first, { month: 'long', year: 'numeric' })}</h2><button class="text" aria-label="Month after" ${back ? '' : 'disabled'}>Later</button></div>
-    <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<b>${d}</b>`).join('')}${'<i></i>'.repeat(new Date(first * 864e5).getUTCDay())}${cells}</div><p>${M.say(won, next - first)}</p>`;
+    <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<b>${d}</b>`).join('')}${cells}</div><p>${M.say(won, next - first)}</p>`;
   if (M.play) box.querySelector('.cal').onclick = e => { const b = e.target.closest('button'); if (b) M.play(+b.dataset.day); };
   const [older, newer] = box.querySelectorAll('.bar button'); older.onclick = () => monthly(box, M, back + 1); newer.onclick = () => monthly(box, M, back - 1);
 }
@@ -390,7 +391,7 @@ const art = g => `<svg viewBox="0 0 120 90" preserveAspectRatio="xMidYMid slice"
 /* What's new, last one first: a game that was added, as [id], or something big in a game that was already there, as [id, version, what].
    A game is new until you've played it, and an update shows only in a game you knew already, until you play it again. Neither stays forever: DAYS says how long at most, counted from the day this device got it. db.news = that day for each of them, or 0 once it's over.
    Take the last ones out when the list gets longer than about ten. */
-const NEWS = [['rummarmot'], ['turtillery'], ['quizzard'], ['spinguin'], ['triviper'], ['flagmingo'], ['wombomb'], ['newtron'], ['barkeep'], ['cupybara'], ['steadyteddy'], ['gopherit'], ['cubunny'], ['swarmadillo'], ['jaywalk'], ['meteorca'], ['moovaders'], ['puckupine'], ['paddlepus']], DAYS = [21, 14];
+const NEWS = [['flingdom', '9.9', 'A busier beach, and every upgrade says what it does'], ['routerunner', '9.9', 'Pop-ups to duck under from Easy on'], ['rummarmot'], ['turtillery'], ['quizzard'], ['spinguin'], ['triviper'], ['flagmingo'], ['wombomb'], ['newtron'], ['barkeep'], ['cupybara'], ['steadyteddy'], ['gopherit'], ['cubunny'], ['swarmadillo'], ['jaywalk'], ['meteorca'], ['moovaders'], ['puckupine'], ['paddlepus']], DAYS = [21, 14];
 const KINDS = { // Math first, so the learning games are easy to find. Math puzzles are only there, and the sudokus on both shelves
   Math: 'numbskull tallymark knightsum quackrush slimeslide finmunch pigpenny crabacus guesstimoose addergator pearweight timestable biggerbite sumflower kittenbox tenants foldilocks',
   Puzzles: 'emberlot numbskull tallymark tumbledye marshwalk foglight rootwork molehush stitchery wafflock toadstool shellmates bubblyak screwloose honkout tugpin dampduke fixflop tailspin breadroll snipmunk souperball swapossum',
@@ -576,7 +577,7 @@ let room = [innerWidth, innerHeight]; addEventListener('resize', () => { if (!/^
 const whichZog = () => { const ua = navigator.userAgent, on = /Android/i.test(ua) ? 'Android' : /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1 ? 'iPad' : /Windows/i.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'an unknown device'; return `ZOG ${$('version').dataset.v}, ${window.ZogApp ? 'the Android app' : matchMedia('(display-mode: standalone)').matches || navigator.standalone ? `installed from the website on ${on}` : `a browser on ${on}`}, screen ${room.join(' by ')}`; };
 function mailPage(id) {
   const g = ZOG.get(id), kinds = () => { $('about').innerHTML = ABOUT.map(([n], i) => `<button aria-pressed="${i === about}">${n}</button>`).join(''); [...$('about').children].forEach((b, i) => { b.onclick = () => { about = i; kinds(); }; }); $('ask2').textContent = ABOUT[about][1]; $('say').placeholder = ABOUT[about][2]; }; kinds();
-  $('which').innerHTML = '<option value="">All of ZOG</option>' + ZOG.games.map(q => [q.name, q.id]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([n, k]) => `<option value="${k}">${n}</option>`).join(''); $('which').value = g ? id : ''; $('posted').textContent = letters().length ? waiting() : '';
+  $('which').innerHTML = '<option value="">All of ZOG</option>' + ZOG.games.map(q => [q.name, q.id]).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([n, k]) => `<option value="${k}">${n}</option>`).join(''); $('which').value = g ? id : ''; $('posted').textContent = letters().length ? waiting() : ''; $('posted').className = letters().length ? 'wait' : ''; $('post').textContent = 'Send';
   shot = ''; $('shot').checked = false; $('shown').hidden = true; offerShot(); if (!db.school && lastBoard) askShots();
 }
 /* A picture of the board you just played, to send along with a message. It's made here, from the board alone. It's there from the start, where you can see it, and one tap leaves it out. */
@@ -624,12 +625,12 @@ async function deliver() {
   posting = false; return how;
 }
 $('post').onclick = async () => {
-  const text = $('say').value.trim(), g = ZOG.get($('which').value), say = t => { $('posted').textContent = t; }; if (!text) { say('Write a few words first.'); return $('say').focus(); }
+  const text = $('say').value.trim(), g = ZOG.get($('which').value), say = (t, ok) => { const e = $('posted'); e.textContent = t; e.className = ok || ''; if (ok) e.scrollIntoView({ block: 'center', behavior: ZOG.still() ? 'auto' : 'smooth' }); }; if (!text) { say('Write a few words first.'); return $('say').focus(); }
   const first = text.replace(/\s+/g, ' '), what = `${ABOUT[about][0]}${g ? ` in ${g.name}` : ''}: ${first.length > 90 ? first.slice(0, 88).replace(/ \S*$/, '') + '\u2026' : first}`, last = g && (db.last || []).find(q => q[0] === g.id), at = last && g.levels[last[1]] ? `\nLast played: ${g.levels[last[1]].full} ${numOf(g, last[1])}` : '', details = `${text}\n\n${whichZog()}${at}`, name = $('who').value.trim();
   if (!POST.form) { location.href = `mailto:${POST.mail}?subject=${encodeURIComponent('ZOG. ' + what)}&body=${encodeURIComponent(details + (name ? '\n' + name : ''))}`; return say(`Your email app should open now. If it doesn't, write to ${POST.mail}.`); }
   if (letters().length > 9) return say(waiting()); if (inking) await inking; let along = {}; if (shot) try { localStorage.setItem(SHOT, shot); along = { shot: 1 }; db.mail = letters().map(({ shot, ...L }) => L); } catch (e) { /* no room for a picture: the words matter more */ } // one picture waits at a time
   db.mail = [...letters(), { name: name || 'A ZOG player', what, details, ...along }]; save(); $('post').disabled = true; say('Sending\u2026');
-  const how = await deliver(); $('post').disabled = false; if (how === 'sent' || how === 'bare' || how === 'later') { $('say').value = ''; left = lastBoard; $('shot').checked = false; shot = ''; $('shown').hidden = true; offerShot(); } say(how === 'sent' ? 'Thank you! Your message has arrived.' : how === 'bare' ? 'Thank you! Your message has arrived, but the picture couldn\'t go along.' : how === 'later' ? `Your message is safe. ${waiting()}` : how);
+  const how = await deliver(); $('post').disabled = false; if (how === 'sent' || how === 'bare' || how === 'later') { $('say').value = ''; left = lastBoard; $('shot').checked = false; shot = ''; $('shown').hidden = true; offerShot(); } say(how === 'sent' ? 'Sent! Thank you, your message has arrived.' : how === 'bare' ? 'Sent! Thank you, your message has arrived, but the picture couldn\'t go along.' : how === 'later' ? `Not sent yet, but your message is safe. ${waiting()}` : how, how === 'sent' || how === 'bare' ? 'ok' : how === 'later' ? 'wait' : ''); if (how === 'sent' || how === 'bare') { /* plain to see that it went: the button says so for a moment too */ $('post').textContent = 'Sent \u2713'; setTimeout(() => { $('post').textContent = 'Send'; }, 4000); }
 };
 $('tell').onclick = () => go({ mail: 1 }); addEventListener('online', () => deliver()); setTimeout(deliver, 4000);
 
@@ -761,6 +762,15 @@ $('print').onclick = () => { if (G && G.g.print) ZOG.paper(G.g.print(G.p, G)); }
 /* ---------- Sounds on or off, from the home screen or a game's own page ---------- */
 const HUSH = on => `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12.500 19V5l-5 4.500z" fill="currentColor"/>${on ? '<path d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/>' : '<path d="M16.500 9.500l5 5M21.500 9.500l-5 5"/>'}</svg>`;
 function hush(flip) { if (flip) { db.mute = !db.mute; save(); } ZOG.sounds(!db.mute, flip); document.querySelectorAll('.hush').forEach(b => { b.innerHTML = HUSH(!db.mute); b.setAttribute('aria-pressed', !db.mute); b.setAttribute('aria-label', 'Sounds'); b.onclick = () => { hush(true); setTimeout(() => ZOG.noise('chime'), 60); }; }); }
+
+/* ---------- Keep the screen the way it's turned, whichever way the phone is held. The app asks Android, and ZOG installed from the website asks the browser, which only lets an installed one do it. A browser tab can't, so there's no button there ---------- */
+const SPIN = on => `<svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/>${on ? '<rect x="9.5" y="11" width="5" height="4" rx=".8" fill="currentColor" stroke="none"/><path d="M10.500 11V9.600a1.500 1.500 0 0 1 3 0V11"/>' : '<path d="M3 9.500a9 9 0 0 1 3-5M21 14.500a9 9 0 0 1-3 5M6 4.500H3.500M18 19.500h2.500"/>'}</svg>`;
+const app = () => !!(window.ZogApp && ZogApp.turn), turnable = () => app() || !!(screen.orientation && screen.orientation.lock && matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches && matchMedia('(pointer: coarse)').matches);
+function spin(flip) {
+  if (flip) { db.held = db.held ? 0 : innerWidth > innerHeight ? 'landscape' : 'portrait'; save(); }
+  const on = !!db.held && turnable(); if (app()) ZogApp.turn(on); else if (turnable()) { if (on) screen.orientation.lock(db.held).catch(() => { db.held = 0; save(); spin(); }); else try { screen.orientation.unlock(); } catch (e) { /* it wasn't held */ } }
+  document.querySelectorAll('.spin').forEach(b => { b.hidden = !turnable(); b.innerHTML = SPIN(on); b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'The screen stays the way it is. Tap to let it turn with the phone again' : 'Keep the screen from turning'); b.title = on ? 'Screen turning is locked' : 'Lock screen turning'; b.onclick = () => spin(true); });
+}
 
 /* ---------- Your stats: everything that's been won, in one place ---------- */
 const spent = s => s < 3600 ? `${Math.max(1, Math.round(s / 60))} min` : s < 36e3 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 3600).toLocaleString('en-US')} h`;
@@ -1097,8 +1107,10 @@ $('undo').onclick = () => {
 let ended = 0; $('note').addEventListener('click', e => { if (G && G.won && runs(G.g, G.lv) && Date.now() - ended < 700) { e.stopPropagation(); e.preventDefault(); } }, true);
 /* Action games and pool can't be undone, so starting over takes a second tap once you're under way. */
 let asked = 0; const unask = () => { clearTimeout(asked); asked = 0; $('swap').textContent = another(); $('clear').textContent = G && (runs(G.g, G.lv) || G.g.noBack) ? 'Start over' : G && G.other ? another() : G && G.g.redeal ? 'Restart' : 'Clear'; }, another = () => `New ${G ? unitOf(G.g, G.lv) : 'puzzle'}`;
+/* A thumb that slides off the movement buttons shouldn't start the game over, so a tap on Start over right after one on those buttons doesn't count. */
+let padAt = 0; $('pad').addEventListener('pointerdown', () => { padAt = Date.now(); }, true);
 $('clear').onclick = () => {
-  if (!G) return; const act = runs(G.g, G.lv) || G.g.noBack; if (G.other) return Date.now() - G.since > 500 ? pass() : undefined; // nothing to clear, so this is the way to another board. A double tap on Clear shouldn't get there
+  if (!G) return; const act = runs(G.g, G.lv) || G.g.noBack; if (act && !G.won && Date.now() - padAt < 700) return; if (G.other) return Date.now() - G.since > 500 ? pass() : undefined; // nothing to clear, so this is the way to another board. A double tap on Clear shouldn't get there
   if (act && !G.g.quick && !G.won && !asked && JSON.stringify(G.s) !== G.first) { $('clear').textContent = 'Sure? Tap again'; asked = setTimeout(unask, 3000); return; }
   const well = underWay(), old = well && tallyOf(G.g, G.lv).slice(); unask(); commit(() => { G.s = G.g.start(G.p, G.rec); if (act) G.first = JSON.stringify(G.s); }); if (well) { tally(false); dropped = { G, n: G.hist.length, old }; save(); }
 };
@@ -1295,5 +1307,5 @@ if (window.__test) window.__test(() => G);
 }
 
 if (!/^#(ZOG|WORDS)[01]\./.test(location.hash)) history.replaceState(null, '');
-hush(); show(null); ZOG.arrive(); takeList();
+hush(); spin(); show(null); ZOG.arrive(); takeList();
 }
