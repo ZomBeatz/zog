@@ -1,4 +1,18 @@
 /* ZOG core: game list, repeatable randomness and board making. No network, no stored levels. */
+/* Older iPhones (iOS 15 and before) can't draw rounded boxes on a canvas, and almost every game does, so drawing stopped partway and buttons went missing. This draws them the same way there. */
+(function () {
+  function roundRect(x, y, w, h, r) {
+    if (w < 0) { x += w; w = -w; } if (h < 0) { y += h; h = -h; }
+    let R = r === undefined ? [0] : Array.isArray(r) ? r : [r]; R = R.map(v => typeof v === 'object' && v ? v.x || 0 : +v || 0);
+    const [a, b, c, d] = R.length === 1 ? [R[0], R[0], R[0], R[0]] : R.length === 2 ? [R[0], R[1], R[0], R[1]] : R.length === 3 ? [R[0], R[1], R[2], R[1]] : R; // top left, top right, bottom right, bottom left
+    const k = Math.min(1, w / (a + b || 1), w / (c + d || 1), h / (a + d || 1), h / (b + c || 1)), [tl, tr, br, bl] = [a, b, c, d].map(v => Math.max(0, v) * k);
+    this.moveTo(x + tl, y); this.lineTo(x + w - tr, y); this.arcTo(x + w, y, x + w, y + tr, tr); this.lineTo(x + w, y + h - br); this.arcTo(x + w, y + h, x + w - br, y + h, br);
+    this.lineTo(x + bl, y + h); this.arcTo(x, y + h, x, y + h - bl, bl); this.lineTo(x, y + tl); this.arcTo(x, y, x + tl, y, tl); this.closePath(); this.moveTo(x, y);
+  }
+  for (const C of [window.CanvasRenderingContext2D, window.Path2D, window.OffscreenCanvasRenderingContext2D]) if (C && !C.prototype.roundRect) C.prototype.roundRect = roundRect;
+  for (const C of [Array, String]) if (!C.prototype.at) Object.defineProperty(C.prototype, 'at', { configurable: true, writable: true, value(i) { i = Math.trunc(i) || 0; if (i < 0) i += this.length; return i < 0 || i >= this.length ? undefined : this[i]; } });
+  if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+})();
 var ZOG = (function () {
   'use strict';
   const games = [];
