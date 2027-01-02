@@ -129,8 +129,8 @@ function surprise(not) {
 /** The extra coins, for the game the die landed on. */
 function lucky(g) { const q = luck(); if (q.id !== g.id || q.n >= LUCKS) return ''; q.n++; delete q.id; db.luck = q; return ` Your surprise:${earn(LUCK)}`; }
 /** What's written down about the hints on a board: [its number, how many, the last one, where that was]. It's kept apart from the half-played board, so starting over doesn't wipe it. */
-const tips = () => { const [B, k] = G.D ? [(G.D.tips || {})[G.day], G.d] : [G.rec.tips, G.slot], q = B && B[k]; return q && q[0] === G.p.num ? q : [G.p.num, 0, 0, 0]; };
-const tipped = q => { if (G.D) { const T = G.D.tips = G.D.tips || {}; (T[G.day] = T[G.day] || {})[G.d] = q; } else (G.rec.tips = G.rec.tips || {})[G.slot] = q; };
+const tips = () => { const [B, k] = G.D ? [(G.day === G.D.day ? (G.D.tips || {})[G.day] : (box(G.D, G.day) || {}).tips), G.d] : [G.rec.tips, G.slot], q = B && B[k]; return q && q[0] === G.p.num ? q : [G.p.num, 0, 0, 0]; };
+const tipped = q => { if (G.D && G.day !== G.D.day) { const S = box(G.D, G.day); if (S) (S.tips = S.tips || {})[G.d] = q; } else if (G.D) { const T = G.D.tips = G.D.tips || {}; (T[G.day] = T[G.day] || {})[G.d] = q; } else (G.rec.tips = G.rec.tips || {})[G.slot] = q; };
 /** Does this hint help you on? Being told to wait is free, and so is the way back out of a dead end. */
 const helps = h => !!h && !h.lost && !h.back && h.label !== 'Start over' && (!!h.act || h.m !== undefined || h.k !== undefined);
 /** Can you undo in this game? */
@@ -196,15 +196,35 @@ function daily() {
   const D = db.daily = db.daily || { log: {}, best: 0 }, day = today(), draw = day < ERAS[1].from ? 2 : drawn(day).join(); // 2 is what the first draw was saved as
   if (D.day !== day || D.draw !== draw) { D.day = day; D.draw = draw; D.games = {}; D.boards = {}; D.tips = {}; } // the draw also changes when an update brings new games. What you've won today stays won.
   D.log[day] = D.log[day] || [null, null, null];
+  D.back = D.back || {}; for (const k in D.back) if (+k < day - WEEK || +k >= day) delete D.back[k]; // a day you paid to go back to stays open while it's still in the last week
   return D;
 }
 const solved = L => (L || []).filter(v => v !== null && v >= 0).length;
 function streak(D, day = today()) { let n = 0, d = solved(D.log[day]) ? day : day - 1; while (solved(D.log[d])) { n++; d--; } return n; }
-function dailyBoard(D, i) {
-  const { g, lv } = picks(D.day)[i], b = D.boards[i], day = D.day, k = 'daily' + day + i + g.id;
+function dailyBoard(D, i, day = D.day) {
+  const S = box(D, day), { g, lv } = picks(day)[i], b = S.boards[i], k = 'daily' + day + i + g.id;
   if (b && fresh(g, b)) return Promise.resolve(b);
-  delete D.games[i];
-  return making[k] = making[k] || ZOG.generate(g, lv, 1e6 + day, () => rush && rush !== 'daily' + i).then(p => { delete making[k]; if (D.day === day && picks(day)[i].g === g) { D.boards[i] = p; save(); } return p; }); // it may have been swapped in the meantime
+  delete S.games[i];
+  return making[k] = making[k] || ZOG.generate(g, lv, 1e6 + day, () => rush && rush !== 'daily' + day + i).then(p => { delete making[k]; if (box(D, day) === S && picks(day)[i].g === g) { S.boards[i] = p; save(); } return p; }); // it may have been swapped in the meantime
+}
+/* ---------- Going back: a day from the last week can be played for BACK_COST coins for each day back. Its wins count like any day's, so they can mend a streak ---------- */
+const WEEK = 7, BACK_COST = 100;
+/** Where a day's half-played games and boards are kept: today's on D itself, and a day you paid to go back to in D.back. */
+const box = (D, day) => day === D.day ? D : D.back && D.back[day];
+const backCost = (D, day) => (D.day - day) * BACK_COST;
+const openDay = (D, day) => { const L = D.log[day]; return day < D.day && day >= D.day - WEEK && day >= ERAS[0].from && (!L || L.includes(null)); };
+/** Asks which earlier day to go back to, or, with a day, whether to pay for it. */
+function backCard(D, day) {
+  const d = $('card'), can = k => coins() >= backCost(D, k), left = k => { const L = D.log[k]; return L ? L.filter(v => v === null).length : 3; }, when = k => DATE(k, { weekday: 'long', month: 'long', day: 'numeric' });
+  const one = day !== undefined && !box(D, day);
+  if (one) d.innerHTML = `<h2 id="cardname">${can(day) ? `Play ${DATE(day, { month: 'long', day: 'numeric' })}?` : 'Not enough coins yet'}</h2><p>${when(day)} was ${ZOG.many(D.day - day, 'day')} ago, so going back costs ${backCost(D, day)} coins. You have ${coins() || 'none'}. ${can(day) ? `You get that day's ${left(day) === 3 ? 'three trials' : left(day) === 1 ? 'last trial' : left(day) + ' trials that are left'}, and what you win counts for its crown and your streak.` : 'Finishing games without hints earns coins.'}</p><div class="row">${can(day) ? `<button class="go" data-pay="${day}">Pay ${backCost(D, day)} coins</button>` : ''}<button class="text">Not now</button>${sack()}</div>`;
+  else { const L = ZOG.range(WEEK).map(k => D.day - 1 - k).filter(k => openDay(D, k)); d.innerHTML = `<h2 id="cardname">Play an earlier day</h2><p>Any day from the last week can be played. It costs ${BACK_COST} coins for each day back, and you have ${coins() || 'none'}. Its wins count for that day's crown and your streak.</p><div class="trades">${L.map(k => `<button class="key" data-day="${k}"${box(D, k) || can(k) ? '' : ' disabled'}><b>${DATE(k, { weekday: 'short', month: 'short', day: 'numeric' })}</b><small>${box(D, k) ? 'Already paid' : backCost(D, k) + ' coins'}, ${left(k) === 3 ? 'not played' : left(k) + ' left'}</small></button>`).join('')}</div><div class="row"><button class="text">Not now</button>${sack()}</div>`; }
+  d.onclick = e => {
+    const b = e.target.closest('button'); if (e.target === d || b && b.matches('.text')) return d.close(); if (!b || b.disabled) return;
+    if (b.dataset.pay) { const k = +b.dataset.pay; d.close(); if (today() !== D.day || !openDay(D, k) || box(D, k) || coins() < backCost(D, k)) return show({ daily: 1 }); db.coins = coins() - backCost(D, k); D.back[k] = { games: {}, boards: {}, tips: {} }; D.log[k] = D.log[k] || [null, null, null]; save(); ZOG.noise('coin', .6); return go({ daily: 1, day: k }); }
+    if (b.dataset.day) { const k = +b.dataset.day; if (box(D, k)) { d.close(); return go({ daily: 1, day: k }); } return backCard(D, k); }
+  };
+  d.onclose = null; if (!d.open) d.showModal(); d.scrollTop = 0;
 }
 /* For TRADE coins, a trial you haven't finished makes way for a random other game, just as hard. It goes with the other two like any trial does, and it isn't one of yesterday's or tomorrow's, or one you've sent away today. */
 const TRADE = 100;
@@ -239,24 +259,30 @@ function todayCard() {
   $('today').innerHTML = `<span class="page"><small>${DATE(D.day, { month: 'short' })}</small>${DATE(D.day, { day: 'numeric' })}</span><span class="say">Daily trials<small>${n ? days(n) + '. ' : ''}${got === 3 ? 'Golden crown won!' : !left ? 'All done for today' : got ? left + ' left today' : 'Win today\'s crown'}</small></span>${crown(got, 50)}`;
   $('today').onclick = () => go({ daily: 1 });
 }
-function dailyPage() {
-  const D = daily(), L = D.log[D.day], n = streak(D), P = picks(D.day), got = solved(L), left = L.filter(v => v === null).length;
-  $('streak').innerHTML = `<div class="ladder">${[1, 2, 3].map(k => `<span class="${got >= k ? 'got' : ''}">${crown(k, 64)}<b>${['', 'Rusty', 'Silver', 'Golden'][k]}</b><small>${k} ${k > 1 ? 'trials' : 'trial'}</small></span>`).join('')}</div><h1>${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'Win a crown'}</h1><p>${got === 3 ? 'All three trials won. See you tomorrow!' : !left ? 'All done for today. New trials arrive at midnight.' : got ? `Win ${left === 1 ? 'the last trial' : 'more trials'} for a better crown.` : "Each of today's trials you win upgrades your crown."}</p>${L.some(v => v !== null) ? '<button class="key" id="brag">Copy today\'s result</button><p id="bragged" aria-live="polite"></p>' : ''}`;
-  if ($('brag')) $('brag').onclick = () => brag(D, P);
+function dailyPage(back) {
+  const D = daily(), day = back !== undefined && box(D, back) && back !== D.day ? back : D.day, past = day !== D.day, L = D.log[day], n = streak(D), P = picks(day), got = solved(L), left = L.filter(v => v === null).length;
+  if (back !== undefined && !past) history.replaceState({ daily: 1 }, ''); // a day that's no longer open shows today
+  $('dailyname').textContent = past ? DATE(day, { weekday: 'long', month: 'short', day: 'numeric' }) : 'Daily trials';
+  $('streak').innerHTML = `<div class="ladder">${[1, 2, 3].map(k => `<span class="${got >= k ? 'got' : ''}">${crown(k, 64)}<b>${['', 'Rusty', 'Silver', 'Golden'][k]}</b><small>${k} ${k > 1 ? 'trials' : 'trial'}</small></span>`).join('')}</div><h1>${got ? CROWNS[got] + (got === 3 ? '!' : '') : 'Win a crown'}</h1><p>${past ? got === 3 ? `All three of ${DATE(day, { month: 'long', day: 'numeric' })}'s trials won.` : !left ? `All done for ${DATE(day, { month: 'long', day: 'numeric' })}.` : `You went back to ${DATE(day, { month: 'long', day: 'numeric' })}. Each trial you win upgrades that day's crown.` : got === 3 ? 'All three trials won. See you tomorrow!' : !left ? 'All done for today. New trials arrive at midnight.' : got ? `Win ${left === 1 ? 'the last trial' : 'more trials'} for a better crown.` : "Each of today's trials you win upgrades your crown."}</p>${L.some(v => v !== null) ? `<button class="key" id="brag">Copy ${past ? 'this day\'s' : 'today\'s'} result</button><p id="bragged" aria-live="polite"></p>` : ''}`;
+  if ($('brag')) $('brag').onclick = () => brag(D, P, day);
   $('three').innerHTML = '';
+  const S = box(D, day);
   P.forEach(({ g, lv, kind }, i) => {
     const b = document.createElement('button'), v = L[i];
     b.className = 'pick'; b.style.background = g.theme.rise; b.style.color = g.theme.text; b.disabled = v !== null;
-    b.innerHTML = `${art(g)}<span>${g.name}<small>${g.levels[lv].name} · ${kind}</small>${v === null && !tried(g) ? '<i>New to you</i>' : ''}</span><em>${v === null ? D.games[i] ? 'Continue' : 'Play' : v < 0 ? 'Missed' : g.noTime ? 'Won' : 'Won ' + time(v)}</em>`;
-    b.onclick = () => { if (today() !== D.day) show({ daily: 1 }); else go({ id: g.id, lv, d: i }); };
+    b.innerHTML = `${art(g)}<span>${g.name}<small>${g.levels[lv].name} · ${kind}</small>${v === null && !tried(g) ? '<i>New to you</i>' : ''}</span><em>${v === null ? S.games[i] ? 'Continue' : 'Play' : v < 0 ? 'Missed' : g.noTime ? 'Won' : 'Won ' + time(v)}</em>`;
+    b.onclick = () => { if (today() !== D.day || !box(D, day)) show({ daily: 1 }); else go(past ? { id: g.id, lv, d: i, day } : { id: g.id, lv, d: i }); };
     $('three').append(b);
   });
-  $('trade').hidden = !left; $('trade').innerHTML = `Swap a game<span class="cost">${TRADE}${COIN}</span>`; $('trade').setAttribute('aria-label', `Swap one of today's games, costs ${TRADE} coins`); $('trade').onclick = () => { if (today() !== D.day) show({ daily: 1 }); else tradeCard(D); }; $('traded').textContent = '';
-  $('dailynote').textContent = `${DATE(D.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Three random games a day, the same for everyone until you swap one. New ones arrive at midnight. Each comes with one hint, and winning all three without any earns ${SPOTLESS} extra coins.`;
+  $('trade').hidden = past || !left; $('trade').innerHTML = `Swap a game<span class="cost">${TRADE}${COIN}</span>`; $('trade').setAttribute('aria-label', `Swap one of today's games, costs ${TRADE} coins`); $('trade').onclick = () => { if (today() !== D.day) show({ daily: 1 }); else tradeCard(D); }; $('traded').textContent = '';
+  const earlier = ZOG.range(WEEK).some(k => openDay(D, D.day - 1 - k));
+  $('goback').hidden = past || !earlier; $('goback').innerHTML = `Play an earlier day<span class="cost">${BACK_COST}${COIN}</span>`; $('goback').setAttribute('aria-label', `Play an earlier day, costs ${BACK_COST} coins for each day back`); $('goback').onclick = () => { if (today() !== D.day) show({ daily: 1 }); else backCard(D); };
+  $('today2').hidden = !past; $('today2').onclick = () => history.back();
+  $('dailynote').textContent = past ? `${DATE(day, { weekday: 'long', month: 'long', day: 'numeric' })}. These are that day's three games. Each comes with one hint, and what you win counts for that day's crown and your streak.` : `${DATE(D.day, { weekday: 'long', month: 'long', day: 'numeric' })}. Three random games a day, the same for everyone until you swap one. New ones arrive at midnight. Each comes with one hint, and winning all three without any earns ${SPOTLESS} extra coins. Missed a day? You can go back up to a week for ${BACK_COST} coins a day.`;
   calendar(D);
   const all = Object.values(D.log).map(solved), games = ZOG.games.filter(tried).length;
   $('hoard').innerHTML = `<h2>Your hoard</h2><div class="ladder">${[1, 2, 3].map(k => `<span class="got">${crown(k, 40)}<b>${all.filter(v => v === k).length}</b></span>`).join('')}</div><p>${n ? `${days(n)}. ` : ''}Longest streak: ${Math.max(D.best, n)} ${Math.max(D.best, n) === 1 ? 'day' : 'days'}. Games tried: ${games} of ${ZOG.games.length}.</p>`;
-  (async () => { for (const i of [0, 1, 2]) if (L[i] === null) await dailyBoard(D, i); })();
+  (async () => { for (const i of [0, 1, 2]) if (L[i] === null) await dailyBoard(D, i, day); })();
 }
 /* ---------- Results to paste in a message, drawn in little squares. Nothing in them gives an answer away ---------- */
 /* A trial or a daily puzzle remembers how busy you were as it went: beat = { t: seconds so far, w: seconds in a slice, n: how much was pressed in each slice, h: the slices with a hint }. */
@@ -272,13 +298,13 @@ function pace(b, k) {
 }
 const HEAT = { 0: '\u{1F7E6}', 1: '\u{1F7EA}', 2: '\u{1F7E5}', h: '\u{1F4A1}' }, heat = q => [...q].map(c => HEAT[c]).join(''), BOOM = '\u{1F4A5}', DARK = '\u2B1B';
 /** Today's trials: a crown with a point for each trial you won, a diamond where you needed no hint, and under it how each game went. */
-function bragging(D, P) {
-  const L = D.log[D.day], got = solved(L), S = D.pace && D.pace.day === D.day ? D.pace : {}, T = (D.tips || {})[D.day] || {}, n = streak(D), [tip, band] = [[DARK, DARK], ['\u{1F7E4}', '\u{1F7EB}'], ['\u26AA', '\u2B1C'], ['\u{1F7E1}', '\u{1F7E8}']][got];
-  return [`ZOG daily trials, ${DATE(D.day, { month: 'long', day: 'numeric' })}`, ...got ? [L.map((v, i) => v === null || v < 0 ? DARK : T[i] && T[i][1] ? tip : '\u{1F48E}').join(DARK), `${band.repeat(5)} ${CROWNS[got]}${got === 3 ? '!' : ''}`] : [],
-    ...P.map(({ g }, i) => { const v = L[i], q = S[i]; return `${v === null ? DARK.repeat(5) : v < 0 ? heat((q || '1111').slice(0, 4)) + BOOM : heat(q || '11111')} ${g.name}${swaps(D.day).got[i] ? ' (swapped in)' : ''}${v === null ? '' : v < 0 ? ', missed' : g.noTime ? '' : ' ' + time(v)}`; }), ...got && n > 1 ? [`\u{1F525} ${ZOG.many(n, 'day')} in a row`] : [], 'zog.zombeatzmedia.com'].join('\n');
+function bragging(D, P, day = D.day) {
+  const B = box(D, day) || {}, L = D.log[day], got = solved(L), S = B.pace && B.pace.day === day ? B.pace : {}, T = (day === D.day ? (D.tips || {})[day] : B.tips) || {}, n = streak(D), [tip, band] = [[DARK, DARK], ['\u{1F7E4}', '\u{1F7EB}'], ['\u26AA', '\u2B1C'], ['\u{1F7E1}', '\u{1F7E8}']][got];
+  return [`ZOG daily trials, ${DATE(day, { month: 'long', day: 'numeric' })}`, ...got ? [L.map((v, i) => v === null || v < 0 ? DARK : T[i] && T[i][1] ? tip : '\u{1F48E}').join(DARK), `${band.repeat(5)} ${CROWNS[got]}${got === 3 ? '!' : ''}`] : [],
+    ...P.map(({ g }, i) => { const v = L[i], q = S[i]; return `${v === null ? DARK.repeat(5) : v < 0 ? heat((q || '1111').slice(0, 4)) + BOOM : heat(q || '11111')} ${g.name}${swaps(day).got[i] ? ' (swapped in)' : ''}${v === null ? '' : v < 0 ? ', missed' : g.noTime ? '' : ' ' + time(v)}`; }), ...got && n > 1 && day === D.day ? [`\u{1F525} ${ZOG.many(n, 'day')} in a row`] : [], 'zog.zombeatzmedia.com'].join('\n');
 }
-async function brag(D, P) {
-  const text = bragging(D, P), ok = await copied(text); $('bragged').innerHTML = `${ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.'}<pre></pre><small>Blue is slow thinking, red is a quick run, and a diamond is a win without a hint.</small>`; $('bragged').querySelector('pre').textContent = text;
+async function brag(D, P, day) {
+  const text = bragging(D, P, day), ok = await copied(text); $('bragged').innerHTML = `${ok ? 'Copied! Paste it in a message to challenge a friend.' : 'This device didn\'t let ZOG copy it.'}<pre></pre><small>Blue is slow thinking, red is a quick run, and a diamond is a win without a hint.</small>`; $('bragged').querySelector('pre').textContent = text;
 }
 /** A daily puzzle's result as text: how it went, but not the answer. Some games draw their own squares. */
 function share(g, p, s, good, secs, hints) {
@@ -295,7 +321,7 @@ async function copied(text) {
 /** One month, one square for each day. back = how many months ago, M = { day: today, start: the first day to go back to, mark(day) = what to show on it, or '', miss(day) = whether it was played and missed, tell(day) = the same in words, say(days marked, days in the month), play(day) = open that day's puzzle }. */
 function monthly(box, M, back = 0) {
   const now = new Date(M.day * 864e5), first = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1) / 864e5, next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back + 1, 1) / 864e5; let won = 0;
-  const cell = (d, other) => { const m = M.mark(d), no = !m && !!M.miss && M.miss(d); if (m && !other) won++; const tag = M.play && !m && !no && d <= M.day && d >= M.start ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : no ? ' miss' : ''}${other ? ' other' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${new Date(d * 864e5).getUTCDate()}${m}</${tag}>`; };
+  const cell = (d, other) => { const m = M.mark(d), no = !m && !!M.miss && M.miss(d); if (m && !other) won++; const tag = M.play && (M.can ? M.can(d) : !m && !no && d <= M.day && d >= M.start) ? 'button' : 'span'; return `<${tag} data-day="${d}" class="${d === M.day ? 'now' : ''}${d > M.day ? ' later' : ''}${m ? ' won' : no ? ' miss' : ''}${other ? ' other' : ''}" aria-label="${DATE(d, { month: 'long', day: 'numeric' })}: ${M.tell(d)}">${new Date(d * 864e5).getUTCDate()}${m}</${tag}>`; };
   const lead = new Date(first * 864e5).getUTCDay(), cells = ZOG.range(lead).map(k => cell(first - lead + k, true)).join('') + ZOG.range(next - first).map(k => cell(first + k)).join(''); // the first week starts with the end of the month before, so a new month doesn't look empty
   box.innerHTML = `<div class="bar"><button class="text" aria-label="Month before" ${M.start < first ? '' : 'disabled'}>Earlier</button><h2>${DATE(first, { month: 'long', year: 'numeric' })}</h2><button class="text" aria-label="Month after" ${back ? '' : 'disabled'}>Later</button></div>
     <div class="cal">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<b>${d}</b>`).join('')}${cells}</div><p>${M.say(won, next - first)}</p>`;
@@ -305,7 +331,7 @@ function monthly(box, M, back = 0) {
 /** The crowns won in the daily trials. */
 function calendar(D) {
   const played = Object.keys(D.log).map(Number).filter(d => D.log[d].some(v => v !== null));
-  monthly($('month'), { day: D.day, start: Math.min(D.day, ...played), mark: d => solved(D.log[d]) ? crown(solved(D.log[d]), 30) : '', tell: d => CROWNS[solved(D.log[d])], say: n => n ? `${n} ${n === 1 ? 'day' : 'days'} with a crown this month.` : 'No crowns this month yet.' });
+  monthly($('month'), { day: D.day, start: Math.min(D.day, ...played), can: d => openDay(D, d), play: d => box(D, d) ? go({ daily: 1, day: d }) : backCard(D, d), mark: d => solved(D.log[d]) ? crown(solved(D.log[d]), 30) : '', tell: d => CROWNS[solved(D.log[d])], say: n => n ? `${n} ${n === 1 ? 'day' : 'days'} with a crown this month.` : 'No crowns this month yet.' });
 }
 
 /* ---------- Moving progress to another device, as a code to copy and paste ---------- */
@@ -372,14 +398,14 @@ function show(st) {
   theme(g ? look(g) : ROOT);
   ZOG.tilt.stop(); if (page !== 'play') { for (const p of PAGES) $(p).hidden = p !== page; $('board').innerHTML = $('pad').innerHTML = ''; } // an empty board also stops whatever was still moving on it
   if (page === 'hub') { kind = st && st.kind || 'All'; hub(); }
-  if (page === 'daily') dailyPage();
+  if (page === 'daily') dailyPage(st.day);
   if ($('card').open) { $('card').onclose = null; $('card').close(); } if (page === 'stats') statsPage();
   if (page === 'mail') mailPage(st.about);
   if (page === 'list') listPage(st.id);
   if (page === 'menu') menu(g);
   if (page === 'map' && st.past) past(g); else if (page === 'map') { map(g, st.lv, wantTab || st.tab || 'Stages'); wantTab = null; }
   if (page === 'help') { $('oops').hidden = !!db.school; $('oops').onclick = () => go({ mail: 1, about: g.id }); $('helpname').textContent = 'How to play ' + g.name; $('rules').innerHTML = [...g.rules, ...(!g.hint ? [] : [`A <b>hint</b> costs ${learning(g) ? PRICE : FUN.hint} coins${Object.values(g.levels).some(L => /easy|quick/i.test(L.name) && !L.little && !L.off) ? `, or ${learning(g) ? 1 : FUN.easy} on Easy` : ''}${Object.values(g.levels).some(L => L.track && !L.solo || L.little) ? `. ${Object.values(g.levels).some(L => L.little && !L.track) ? 'On starter levels' : 'In lessons'} it's free` : ''}. Finishing without hints earns coins. If you're truly stuck, the way back is free.`]), ...(undoable(g) ? [`An <b>undo</b> costs ${ZOG.many(learning(g) ? UNDO : FUN.undo, 'coin')}${Object.values(g.levels).some(L => L.track && !L.solo) ? '. In lessons it\'s free' : ''}.`] : []), ...marks(g), ...(ZOG.mouse() ? [onKeys(g)] : [])].map(r => `<li>${r}</li>`).join(''); }
-  if (page === 'play') play(g, st.lv, st.d, st.n);
+  if (page === 'play') play(g, st.lv, st.d, st.n, st.day);
   else scrollTo(0, page === 'hub' ? hubY[kind] || 0 : 0);
 }
 window.onpopstate = e => show(e.state);
@@ -938,25 +964,25 @@ function map(g, lv, tab) {
 
 /* ---------- Playing ---------- */
 const TRAILS = new WeakMap(); // the moves behind each half-played board, so Undo still works after a look at the rules
-async function play(g, lv, d, n) {
-  const D = d === undefined ? null : daily();
-  if (D && (D.log[D.day][d] !== null || picks(D.day)[d].g !== g)) return history.back(); // already finished, or swapped for another game, or it was yesterday's
+async function play(g, lv, d, n, back) {
+  const D = d === undefined ? null : daily(), day = D && (back === undefined ? D.day : back);
+  if (D && (!box(D, day) || !D.log[day] || D.log[day][d] !== null || picks(day)[d].g !== g)) return history.back(); // already finished, or swapped for another game, or it was yesterday's, or a day that's no longer open
   if (!D && fun(g) && !(db.fun > 0)) { const k = n || numOf(g, lv), old = rec(g).games[slot(g, lv, k)], at = nav; if (!(aside && aside.key === heldKey(g, slot(g, lv, k), k)) && (!old || old.num !== undefined && old.num !== k)) return toll(g, () => { if (at === nav) play(g, lv, d, n); }); } // a game that's under way costs nothing
   const me = nav, slow = setTimeout(() => { if (me === nav) $('wait').hidden = false; }, 120);
-  const L = g.levels[lv], num = n || numOf(g, lv), urgent = rush = D ? 'daily' + d : [g.id, lv, num].join(), p = await (D ? dailyBoard(D, d) : board(g, lv, num));
+  const L = g.levels[lv], num = n || numOf(g, lv), urgent = rush = D ? 'daily' + day + d : [g.id, lv, num].join(), p = await (D ? dailyBoard(D, d, day) : board(g, lv, num));
   clearTimeout(slow); if (rush === urgent) rush = null;
   if (me !== nav) return; // backed out while waiting
   $('wait').hidden = true;
   for (const q of PAGES) $(q).hidden = q !== 'play';
-  const R = rec(g), old = R.games[slot(g, lv, num)], kept = inHand(g, slot(g, lv, num), p, D && D.day) || (D ? D.games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old); R.met = 1; for (const k in db.news) if (k.split(' ')[0] === g.id) db.news[k] = 0; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
-  $('title').textContent = L.called && !D ? L.called(p.num, p) : L.solo && !D ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · ${L.own === 'kin' ? g.levels.own.name : 'Your words'}` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
+  const R = rec(g), old = R.games[slot(g, lv, num)], kept = inHand(g, slot(g, lv, num), p, D && day) || (D ? box(D, day).games[d] : L.stages || L.daily || num !== numOf(g, lv) ? old && old.num === num && old.rev === p.rev && old : live(g, lv) && old); R.met = 1; for (const k in db.news) if (k.split(' ')[0] === g.id) db.news[k] = 0; if (!D && !g.pick && !g.main && !L.daily) db.opt[g.id + '.pick'] = lv; if (!D) db.last = [[g.id, lv], ...(db.last || []).filter(q => q[0] !== g.id)].slice(0, 4);
+  $('title').textContent = L.called && !D ? L.called(p.num, p) : L.solo && !D ? L.name : L.turns ? `${g.name} · Player ${turnOf(g, lv) + 1}` : L.own ? `${g.name} · ${L.own === 'kin' ? g.levels.own.name : 'Your words'}` : L.daily ? DATE(p.num, { month: 'long', day: 'numeric' }) : `${g.name} · ${D ? 'Daily ' + L.name.toLowerCase() + (day === D.day ? '' : ', ' + DATE(day, { month: 'short', day: 'numeric' })) : L.stages ? step_(L) + '\u00a0' + p.num : lone(L) ? L.full : called(g, lv, p.num)}`;
   const el = $('board');
   el.className = 'b-' + g.id; $('play').className = 'screen p-' + g.id; for (const q of [el, $('pad')]) { q.innerHTML = ''; q.removeAttribute('style'); q.onclick = null; } // games share these, so clear what the last one set
   G = { g, lv, p, D, d, slot: slot(g, lv, num), s: kept ? kept.s : g.start(p, R), rec: R, stage: !!L.stages && !D, pair: L.turns ? `Player ${turnOf(g, lv) + 1}` : '', secs: kept ? kept.secs : 0, hist: kept ? TRAILS.get(kept) || untrail(kept) : [], hint: null, won: false, beat: kept && kept.beat || { t: 0, w: 3, n: [], h: [] }, el, pad: $('pad'),
     opt: k => opt(g, k), look: lookOf(g) };
   const mine = G, here = f => (...a) => { if (G === mine) return f(...a); }; // a game that was left can't act on the one that's open now
   Object.assign(G, { commit: here(commit), snap: here(snap), live: here(redraw), draw: here(draw), check: here(after), undo: () => $('undo').onclick(), tip: () => $('hint').onclick() });
-  G.day = D && D.day; G.alive = () => G === mine && !document.hidden; G.point = (i, j) => { K = { G, i, j }; aim(); }; G.aim = () => { if (K && K.G === G) aim(); }; G.pick = id => { if (K && K.G === G) { K.id = id; aim(); } }; G.spot = () => K && K.G === G && K.i !== undefined ? [K.i, K.j] : null; G.keys = () => !!K && K.G === G; G.at = () => K && K.G === G ? K.id : undefined;
+  G.day = D && day; G.alive = () => G === mine && !document.hidden; G.point = (i, j) => { K = { G, i, j }; aim(); }; G.aim = () => { if (K && K.G === G) aim(); }; G.pick = id => { if (K && K.G === G) { K.id = id; aim(); } }; G.spot = () => K && K.G === G && K.i !== undefined ? [K.i, K.j] : null; G.keys = () => !!K && K.G === G; G.at = () => K && K.G === G ? K.id : undefined;
   const act = runs(g, lv), fixed = !!(g.noUndo || L.noUndo); $('undo').hidden = fixed || act || !!g.noBack; $('clear').hidden = fixed; $('hint').hidden = act; unask(); G.first = (act || g.noBack) && !kept && JSON.stringify(G.s); $('pause').hidden = !g.rest; $('print').hidden = !g.print || L.paper === false || !!L.moves || !!p.draw || !!window.ZogApp && !ZogApp.print; $('rest').hidden = true; showClock();
   const more = passable() && !!g.redeal; $('swap').hidden = !more; $('undo').parentNode.classList.toggle('four', more); $('undo').parentNode.classList.toggle('one', (fixed || act && !g.fast) && !g.again); $('undo').parentNode.classList.toggle('two', g.again ? act : !!g.fast || !!g.noBack && !fixed);
   $('again').hidden = !g.again; $('again').textContent = g.again || ''; // plays something back: view.again has on() and go()
@@ -1024,7 +1050,7 @@ function store() {
   if (G) aside = G.g.held && !G.won ? { key: heldKey(G.g, G.slot, G.p.num, G.day), rev: G.p.rev, s: G.s, secs: G.secs } : null;
   if (!G || G.won || G.g.noResume) return; // timed tests can't be picked up halfway
   const now = { num: G.p.num, rev: G.p.rev, s: G.s, secs: G.secs }; TRAILS.set(now, G.hist); if (G.hist.length && !$('undo').hidden) now.h = trail(G.hist, G.s);
-  if (paced()) now.beat = G.beat; if (!G.D) rec(G.g).games[G.slot] = now; else if (G.D.day === G.day) G.D.games[G.d] = now;
+  if (paced()) now.beat = G.beat; if (!G.D) rec(G.g).games[G.slot] = now; else { const S = box(G.D, G.day); if (S) S.games[G.d] = now; }
   save();
 }
 const leave = () => { store(); if (G) save(); }; // the time spent on a game is kept even when its board isn't
@@ -1042,13 +1068,13 @@ function redraw() { draw(); }
 const got3 = (L, d) => L.every((v, i) => i === d || v !== null && v >= 0); // the last of three
 function finishDaily(good) {
   const { g, lv, D, d, day } = G, L = D.log[day], old = streak(D), again = !good && (g.arcade || g.retry || g.trial || g.noBack); // battles and games of chance can be tried again until they're won
-  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; const clean = !tips()[1], open = L[d] === null; if (open && !again) { L[d] = good ? G.secs : -1; if (!D.pace || D.pace.day !== day) D.pace = { day }; D.pace[d] = pace(G.beat, 5); }
-  if (D.day === day) delete D.games[d];
-  const n = streak(D), got = solved(L), T = (D.tips || {})[day] || {}, bare = good && got === 3 && !Object.values(T).some(q => q[1]), pay = good && open ? earn((clean ? d + 1 : 0) + (bare ? SPOTLESS : 0)) : ''; D.best = Math.max(D.best, n); save();
+  ZOG.noise(good ? got3(L, d) ? 'best' : 'win' : 'lose'); ended = Date.now(); G.won = true; G.hint = G.say = null; const clean = !tips()[1], open = L[d] === null; const S = box(D, day) || {}; if (open && !again) { L[d] = good ? G.secs : -1; if (!S.pace || S.pace.day !== day) S.pace = { day }; S.pace[d] = pace(G.beat, 5); }
+  if (S.games) delete S.games[d];
+  const n = streak(D), got = solved(L), T = (day === D.day ? (D.tips || {})[day] : S.tips) || {}, bare = good && got === 3 && !Object.values(T).some(q => q[1]), pay = good && open ? earn((clean ? d + 1 : 0) + (bare ? SPOTLESS : 0)) : ''; D.best = Math.max(D.best, n); save();
   G.el.classList.add(good ? 'won' : 'lost'); draw();
-  $('note').innerHTML = `${good ? `<div class="earned">${crown(got, 54)}<p>${CROWNS[got]}${got === 3 ? '!' : ' won.'} ${g.noTime ? '' : `Won in ${time(G.secs)}. `}${n > old ? days(n) + '!' : got < 3 && L.includes(null) ? 'Win another trial to upgrade it.' : ''}${bare ? ' And not a single hint!' : ''}${pay}</p></div>` : `<p>${g.lost(G.p, G.s)}</p>`}<div class="row"><button class="go" id="next">${again ? 'Try again' : 'Back to daily trials'}</button></div>`;
-  $('next').onclick = () => { if (again) { nav++; play(g, lv, d); } else history.back(); };
-  if (!again && got && !L.includes(null)) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, bragging(D, picks(day))); $('next').after(b); } // all three done
+  $('note').innerHTML = `${good ? `<div class="earned">${crown(got, 54)}<p>${CROWNS[got]}${got === 3 ? '!' : ' won.'} ${g.noTime ? '' : `Won in ${time(G.secs)}. `}${n > old ? days(n) + '!' : got < 3 && L.includes(null) ? 'Win another trial to upgrade it.' : ''}${bare ? ' And not a single hint!' : ''}${pay}</p></div>` : `<p>${g.lost(G.p, G.s)}</p>`}<div class="row"><button class="go" id="next">${again ? 'Try again' : day === D.day ? 'Back to daily trials' : 'Back to ' + DATE(day, { month: 'long', day: 'numeric' })}</button></div>`;
+  $('next').onclick = () => { if (again) { nav++; play(g, lv, d, undefined, day); } else history.back(); };
+  if (!again && got && !L.includes(null)) { const b = document.createElement('button'); b.className = 'text'; b.textContent = 'Copy my result'; b.onclick = () => pass1(b, bragging(D, picks(day), day)); $('next').after(b); } // all three done
 }
 /* Two players on one device, one after the other: the very same board twice, and the better score wins. A level with turns: true works that way, in games with points(p, s) and tell(points), which says them in words.
    duel = { num: the round, a: what the first one got, w: rounds won }. Whoever went first goes second in the next round. */
